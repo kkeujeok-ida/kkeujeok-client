@@ -248,7 +248,7 @@ Future<List<double>> _userUnits(File f) async {
 /// [PdfImportException] when the copy failed.
 Future<({String path, String name})?> takeSharedPdf() async {
   try {
-    final m = await const MethodChannel('com.kkeujeok.app/pdf')
+    final m = await const MethodChannel('com.kkeujeok_ida.app/pdf')
         .invokeMapMethod<String, String>('takePending');
     if (m == null) return null;
     return (path: m['path']!, name: m['name']!);

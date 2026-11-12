@@ -83,7 +83,7 @@ cp config/dev.example.json config/dev.json
 3. OAuth 동의 화면을 만들고(External, Testing) 자기 계정을 테스트 사용자로
    넣는다.
 4. 사용자 인증 정보 → OAuth 클라이언트 ID → **Android**를 만든다. 패키지
-   이름은 `com.kkeujeok.app`, SHA-1은 1번 값이다.
+   이름은 `com.kkeujeok_ida.app`, SHA-1은 1번 값이다.
 5. 같은 프로젝트에 **웹 애플리케이션** OAuth 클라이언트를 하나 더 만들고 그
    ID를 `config/dev.json`의 `GOOGLE_SERVER_CLIENT_ID`에 넣는다.
 6. 동의 화면의 범위에 `.../auth/drive.file`을 추가한다. 앱이 요청하는 권한은

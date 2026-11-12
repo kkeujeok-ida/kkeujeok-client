@@ -53,7 +53,7 @@ Locale resolveLocale(LanguageChoice choice, List<Locale>? device) {
 Future<void> applyAppLocale(LanguageChoice choice) async {
   if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
   try {
-    await const MethodChannel('com.kkeujeok.app/locale').invokeMethod<void>(
+    await const MethodChannel('com.kkeujeok_ida.app/locale').invokeMethod<void>(
       'setApplicationLocales',
       choice == LanguageChoice.system ? null : choice.name,
     );

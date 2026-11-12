@@ -1,4 +1,4 @@
-package com.kkeujeok.app
+package com.kkeujeok_ida.app
 
 import android.app.LocaleManager
 import android.content.Intent
@@ -53,7 +53,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         // Mirrors the in-app language choice into the system per-app language
         // setting (API 33+). A null tag clears it, i.e. "follow system".
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok.app/locale")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok_ida.app/locale")
             .setMethodCallHandler { call, result ->
                 if (call.method != "setApplicationLocales") {
                     result.notImplemented()
@@ -75,7 +75,7 @@ class MainActivity : FlutterActivity() {
 
         // Keeps the system back gesture off the given screen-pixel rects
         // (an empty list lifts it).
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok.app/gesture")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok_ida.app/gesture")
             .setMethodCallHandler { call, result ->
                 if (call.method != "setExclusionRects") {
                     result.notImplemented()
@@ -95,7 +95,7 @@ class MainActivity : FlutterActivity() {
 
         // The PDF another app opened or shared: copied to the cache folder (a
         // stream copy, off the main thread) and handed over once.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok.app/pdf")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok_ida.app/pdf")
             .setMethodCallHandler { call, result ->
                 if (call.method != "takePending") {
                     result.notImplemented()

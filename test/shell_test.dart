@@ -316,7 +316,7 @@ void main() {
       final calls = <MethodCall>[];
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-            const MethodChannel('com.kkeujeok.app/locale'),
+            const MethodChannel('com.kkeujeok_ida.app/locale'),
             (call) async {
               calls.add(call);
               return null;
@@ -325,7 +325,7 @@ void main() {
       addTearDown(
         () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(
-              const MethodChannel('com.kkeujeok.app/locale'),
+              const MethodChannel('com.kkeujeok_ida.app/locale'),
               null,
             ),
       );

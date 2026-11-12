@@ -38,7 +38,7 @@ val checkDesignTokens = tasks.register("checkDesignTokens") {
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(checkDesignTokens) }
 
 android {
-    namespace = "com.kkeujeok.app"
+    namespace = "com.kkeujeok_ida.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -51,7 +51,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.kkeujeok.app"
+        applicationId = "com.kkeujeok_ida.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 29

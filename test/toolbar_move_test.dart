@@ -377,7 +377,7 @@ void main() {
     resetGestureExclusion();
     final calls = <List<Object?>>[];
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.kkeujeok.app/gesture'),
+      const MethodChannel('com.kkeujeok_ida.app/gesture'),
       (c) async {
         calls.add(c.arguments as List<Object?>);
         return null;
@@ -393,7 +393,7 @@ void main() {
     await dockVia(t, 'Right');
     expect(calls.last, isEmpty);
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      const MethodChannel('com.kkeujeok.app/gesture'),
+      const MethodChannel('com.kkeujeok_ida.app/gesture'),
       null,
     );
     debugDefaultTargetPlatformOverride = null;
