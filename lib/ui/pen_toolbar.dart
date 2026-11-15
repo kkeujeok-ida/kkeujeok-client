@@ -703,13 +703,23 @@ class _PenSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final icon = penIcon(
+      pen.tool,
+      pen.color,
+      pen.width,
+      pen.brush?['texture'] as String?,
+    );
     final nib = CustomPaint(
       size: const Size(_nibW, _nibH),
       painter: _ToolGlyphPainter(
-        parseColor(pen.color),
-        [_glyphD(pen.tool)],
+        Theme.of(context).colorScheme.onSurface,
+        [_glyphD(icon.silhouette)],
         20,
         36,
+        null,
+        parseColor(icon.bodyColor),
+        icon.bandStep,
+        icon.grain,
       ),
     );
     // Width number at the nib's lower right (spec/tool-icons.md).
@@ -724,14 +734,17 @@ class _PenSlot extends StatelessWidget {
         color: Theme.of(context).colorScheme.onSurface,
       ),
     );
-    // Straight-line drawing is on: a small ruler right of the nib (~60% of
+    // Straight-line drawing is on: a vertical ruler hugging the nib (~90% of
     // its height), a meaning element with its own label.
     final ruler = pen.lineMode
-        ? Icon(
-            Icons.straighten,
-            size: _nibH * 0.6,
-            semanticLabel: AppLocalizations.of(context).lineDrawOn,
-            color: Theme.of(context).colorScheme.onSurface,
+        ? RotatedBox(
+            quarterTurns: 1,
+            child: Icon(
+              Icons.straighten,
+              size: _nibH * 0.9,
+              semanticLabel: AppLocalizations.of(context).lineDrawOn,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
           )
         : null;
     final lift = selected ? KkjLight.componentsPenSlotSelectedOffset : 0.0;
@@ -778,7 +791,7 @@ class _PenSlot extends StatelessWidget {
                 Positioned(
                   left: fromRight ? null : gap + lift,
                   right: fromRight ? gap + lift : null,
-                  top: 2,
+                  top: (_hit - _nibH * 0.9) / 2,
                   child: ruler,
                 ),
               if (selected)
@@ -807,7 +820,7 @@ class _PenSlot extends StatelessWidget {
             Positioned(left: left, top: -8 + lift, child: nib),
             Positioned(left: left + _nibW + 1, bottom: 3, child: number),
             if (ruler != null)
-              Positioned(left: left + _nibW + 1, top: 2, child: ruler),
+              Positioned(left: left + _nibW, top: 0, child: ruler),
             if (selected)
               Positioned(
                 left: (along - KkjLight.componentsPenSlotSelectedWidth) / 2,
@@ -880,9 +893,21 @@ Path _svgPath(String d, double scale) {
 
 /// Draws spec/tool-icons.md shapes scaled to fit [size] from a [vw] x [vh] box.
 class _ToolGlyphPainter extends CustomPainter {
-  _ToolGlyphPainter(this.color, this.ds, this.vw, this.vh, [this.fill]);
+  _ToolGlyphPainter(
+    this.color,
+    this.ds,
+    this.vw,
+    this.vh, [
+    this.fill,
+    this.body,
+    this.band = 0,
+    this.grain = false,
+  ]);
 
   final Color color;
+  final Color? body; // pen slot: the nib body in the pen color (pen-icon.md)
+  final int band; // width step 1..5, 0 = none
+  final bool grain;
   final Color? fill; // each path is filled first, so it hides what is behind
   final List<String> ds;
   final double vw, vh;
@@ -899,13 +924,37 @@ class _ToolGlyphPainter extends CustomPainter {
     for (final d in ds) {
       final path = _svgPath(d, k);
       if (fill != null) canvas.drawPath(path, Paint()..color = fill!);
+      if (body != null) canvas.drawPath(path, Paint()..color = body!);
       canvas.drawPath(path, paint);
+    }
+    final ink = Paint()..color = color;
+    if (band > 0) {
+      canvas.drawRect(
+        Rect.fromLTWH(3 * k, 10 * k, 14 * k, band * 1.5 * k),
+        ink,
+      );
+    }
+    if (grain) {
+      for (final (x, y) in const [
+        (6, 20),
+        (10, 21),
+        (14, 20),
+        (8, 25),
+        (12, 25),
+      ]) {
+        canvas.drawCircle(Offset(x * k, y * k), k, ink);
+      }
     }
   }
 
   @override
   bool shouldRepaint(_ToolGlyphPainter old) =>
-      old.color != color || old.fill != fill || old.ds.join() != ds.join();
+      old.color != color ||
+      old.fill != fill ||
+      old.body != body ||
+      old.band != band ||
+      old.grain != grain ||
+      old.ds.join() != ds.join();
 }
 
 /// A 24 x 24 spec/tool-icons.md glyph in the surrounding icon color.

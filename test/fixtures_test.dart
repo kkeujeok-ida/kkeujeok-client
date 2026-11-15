@@ -190,6 +190,22 @@ void _penKinds(Case c) {
   }, c['expected']);
 }
 
+void _penIcon(Case c) {
+  final i = c['input'] as Map;
+  final r = penIcon(
+    i['tool'] as String,
+    i['color'] as String,
+    (i['width'] as num).toDouble(),
+    i['texture'] as String?,
+  );
+  _same({
+    'silhouette': r.silhouette,
+    'bodyColor': r.bodyColor,
+    'bandStep': r.bandStep,
+    'grain': r.grain,
+  }, c['expected']);
+}
+
 final Map<String, void Function(Case)> runners = {
   'number.round2': (c) {
     final input = c['input'], expected = c['expected'];
@@ -927,6 +943,7 @@ final Map<String, void Function(Case)> runners = {
   },
   'pen.palette': _penKinds,
   'pen.kinds': _penKinds,
+  'pen.icon': _penIcon,
   'pen.switchKind': (c) {
     final i = c['input'] as Map<String, dynamic>;
     final s = i['slot'] as Map<String, dynamic>;
@@ -1402,8 +1419,6 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Story 34.1: pen.icon runners arrive with 34.2 (Android) and 34.3 (web).
-  'pen.icon',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
 

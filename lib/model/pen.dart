@@ -27,6 +27,29 @@ Pen defaultPenOf(String tool) => switch (tool) {
   _ => defaultPen,
 };
 
+/// Toolbar slot icon facts (spec `pen-icon.md`, rule `pen.icon`).
+({String silhouette, String bodyColor, int bandStep, bool grain}) penIcon(
+  String tool,
+  String color,
+  double width, [
+  String? texture,
+]) {
+  final known = penTools.contains(tool);
+  final t = known ? tool : 'pen';
+  final (lo, hi) = penWidthRange(t);
+  final w = width.clamp(lo, hi);
+  final step = 1 + ((w - lo) * 5 / (hi - lo)).floor().clamp(0, 4);
+  final resolved = texture == 'none' || texture == 'pencil'
+      ? texture
+      : (t == 'pencil' ? 'pencil' : 'none');
+  return (
+    silhouette: t,
+    bodyColor: color,
+    bandStep: step,
+    grain: resolved == 'pencil' && t != 'highlighter' && t != 'tape',
+  );
+}
+
 /// A pen as the toolbar holds it (spec `pen.md` slots).
 class Pen {
   const Pen({
