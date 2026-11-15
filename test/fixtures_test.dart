@@ -13,6 +13,7 @@ import 'package:kkeujeok/model/shape.dart';
 import 'package:kkeujeok/model/straighten.dart';
 import 'package:kkeujeok/library/library_rules.dart';
 import 'package:kkeujeok/library/trash_rules.dart';
+import 'package:kkeujeok/model/canvas_rules.dart';
 import 'package:kkeujeok/model/custom_rules.dart';
 import 'package:kkeujeok/model/image_rules.dart';
 import 'package:kkeujeok/model/invert.dart';
@@ -351,6 +352,40 @@ final Map<String, void Function(Case)> runners = {
       c['expected'],
     );
   },
+  'canvas.kind': (c) {
+    final n = _note((c['input'] as Map)['note']);
+    _same({
+      'kind': n.kind ?? 'note',
+      'mode': canvasMode(n).name,
+    }, c['expected']);
+  },
+  'canvas.size': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(canvasSize(i['width'], i['height']), c['expected']);
+  },
+  'canvas.create': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      _opOutput(
+        createCanvas(
+          title: i['title'] as String,
+          existingTitles: (i['existingTitles'] as List).cast<String>(),
+          width: i['width'] as int,
+          height: i['height'] as int,
+          background: i['background'] as Object,
+          noteId: i['noteId'] as String,
+          pageId: i['pageId'] as String,
+          pageRev: i['pageRev'] as String,
+          metaRev: i['metaRev'] as String,
+          orderRev: i['orderRev'] as String,
+          now: i['now'] as String,
+          editedBy: i['editedBy'] as String,
+        ),
+      ),
+      c['expected'],
+    );
+  },
+  'canvas.ops': _runOp,
   'ops.addStroke': _runOp,
   'ops.reshapeStroke': _runOp,
   'ops.addPage': _runOp,
@@ -1355,11 +1390,7 @@ const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
-  // Story 33.1: canvas rules; runners arrive with the Android stories 33.2, 33.4, 33.6.
-  'canvas.kind',
-  'canvas.size',
-  'canvas.create',
-  'canvas.ops',
+  // Story 33.1: canvas rules; canvas.exportSize runner arrives with Story 33.6.
   'canvas.exportSize',
 };
 

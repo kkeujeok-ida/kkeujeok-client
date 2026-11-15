@@ -30,6 +30,7 @@ import '../storage/pressure_curve_store.dart';
 import '../model/toolbar_pos.dart';
 import '../ops/history.dart';
 import '../ops/ops.dart';
+import '../ops/ops.dart' as ops show createCanvas;
 import '../storage/asset_store.dart';
 import '../storage/image_intake.dart';
 import '../storage/language_store.dart';
@@ -1267,6 +1268,39 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     await ref
         .read(newNoteDefaultsStoreProvider)
         .write(background: background, orientation: orientation, paper: paper);
+    await _place(note, current);
+    return note;
+  }
+
+  /// Story 33.2: creates, saves and lists a one-page canvas (spec
+  /// `canvas.create`). Throws [NoteSaveException].
+  Future<Note> createCanvas({
+    required String title,
+    required int width,
+    required int height,
+    required Object background,
+  }) async {
+    final current = state.value ?? await _load();
+    final r = ops.createCanvas(
+      title: title,
+      existingTitles: [
+        for (final e in current)
+          if (e.note != null) e.note!.title,
+      ],
+      width: width,
+      height: height,
+      background: background,
+      noteId: newId(),
+      pageId: newId(),
+      pageRev: newId(),
+      metaRev: newId(),
+      orderRev: newId(),
+      now: canonicalNow(DateTime.now()),
+      editedBy: deviceEditedBy,
+    );
+    final note = r.note;
+    if (note == null) throw NoteSaveException(r.error ?? 'could not create');
+    await ref.read(noteStoreProvider).write(note);
     await _place(note, current);
     return note;
   }

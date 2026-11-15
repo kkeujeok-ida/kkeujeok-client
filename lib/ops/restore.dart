@@ -1,3 +1,4 @@
+import '../model/canvas_rules.dart';
 import '../model/note.dart' show copyJsonValue;
 import '../sync/merge.dart' show Json, lineageOf, lineageMax;
 
@@ -58,6 +59,17 @@ Map<String, Object?> _restoreNote(
   final conflicts = [for (final c in conflicts0) copyJsonValue(c) as Json];
   if (version['noteId'] != note['noteId']) return {'error': 'noteIdMismatch'};
   final vpages = (version['pages'] as List).cast<Json>();
+  final meta = note['meta'];
+  final kind = meta is Map ? meta['kind'] : null;
+  final vmeta = version['meta'];
+  final vkind = vmeta is Map ? vmeta['kind'] : null;
+  if (kind is String && kind != 'note') {
+    if (canvasModeOf(kind, (note['pages'] as List).cast<Json>()) ==
+        CanvasMode.readOnly) {
+      return {'error': 'readOnly'};
+    }
+    if (vkind != kind || vpages.length != 1) return {'error': 'notForCanvas'};
+  }
   if (vpages.any((p) => p['id'] is! String || p['rev'] is! String) ||
       (ctx['revs'] as List).length < vpages.length) {
     return {'error': 'invalidInput'};

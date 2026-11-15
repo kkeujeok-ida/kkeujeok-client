@@ -42,6 +42,7 @@ import 'cover_art.dart';
 import 'custom_assets.dart' show UserImage;
 import 'library_fab.dart';
 import 'library_sort.dart';
+import 'new_canvas_sheet.dart';
 import 'new_note_sheet.dart';
 import 'note_editor.dart';
 import 'note_order.dart' show NoteArrival;
@@ -567,6 +568,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     if (note != null && mounted) await _afterEditor(_push(note), note);
   });
 
+  Future<void> _newCanvas() => _guarded(() async {
+    final note = await showNewCanvasSheet(context);
+    if (note != null && mounted) await _afterEditor(_push(note), note);
+  });
+
   /// A card of a note with an unresolved conflict opens the editor with the
   /// resolve sheet already up (Story 3.21); the card's own badge state says
   /// so, no extra read.
@@ -1041,6 +1047,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               onImportPdf: () => _importPdf(),
               leftHanded: ref.watch(leftHandedProvider),
               onNewNote: _newNote,
+              onNewCanvas: _newCanvas,
               onNewFolder: () =>
                   createFolderDialog(context, ref, folder ?? 'root'),
             ),
@@ -1339,7 +1346,14 @@ String _badgeText(AppLocalizations l, SyncLabel s) => switch (s) {
 
 /// A card thumbnail with the badge in its corner while [label] is set.
 class _CardThumb extends StatelessWidget {
-  const _CardThumb({required this.thumb, required this.label});
+  const _CardThumb({
+    required this.thumb,
+    required this.label,
+    this.canvas = false,
+  });
+
+  /// A canvas note: the "캔버스" badge in the corner (Story 33.2).
+  final bool canvas;
 
   final Widget thumb;
   final SyncLabel? label;
@@ -1353,6 +1367,26 @@ class _CardThumb extends StatelessWidget {
           top: KkjTokens.spacing2,
           end: KkjTokens.spacing2,
           child: _SyncBadge(label!),
+        ),
+      if (canvas)
+        PositionedDirectional(
+          bottom: KkjTokens.spacing2,
+          start: KkjTokens.spacing2,
+          child: ExcludeSemantics(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Kk.componentsBannerBackground,
+                borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KkjTokens.spacing2,
+                  vertical: KkjTokens.spacing1,
+                ),
+                child: Icon(Icons.draw_outlined, size: 16, color: Kk.colorInkPrimary),
+              ),
+            ),
+          ),
         ),
     ],
   );
@@ -1504,7 +1538,9 @@ class _NoteCardState extends ConsumerState<_NoteCard> {
               .where((c) => c.id == coverId)
               .firstOrNull
               ?.file;
+    final isCanvas = note.kind != null && note.kind != 'note';
     final thumb = _CardThumb(
+      canvas: isCanvas,
       thumb: _Thumb(
         page: note.pages.isEmpty ? null : note.pages.first,
         coverFile: coverFile,
@@ -1584,7 +1620,11 @@ class _NoteCardState extends ConsumerState<_NoteCard> {
       label: note.title,
       // "자료구조, 두 버전, 오늘": the state is part of the value; no date
       // text and no semantics date when unknown.
-      value: [if (label != null) _badgeText(l, label), ?date].join(', '),
+      value: [
+        if (isCanvas) l.canvasBadge,
+        if (label != null) _badgeText(l, label),
+        ?date,
+      ].join(', '),
       excludeSemantics: true,
       onTap: onTap,
       onLongPress: widget.onLongPress,

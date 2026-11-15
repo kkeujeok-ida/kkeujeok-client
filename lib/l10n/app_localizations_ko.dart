@@ -196,6 +196,43 @@ class AppLocalizationsKo extends AppLocalizations {
   String get create => '만들기';
 
   @override
+  String get newCanvas => '새 캔버스';
+
+  @override
+  String get canvasBadge => '캔버스';
+
+  @override
+  String get canvasSize => '크기';
+
+  @override
+  String get canvasWidth => '너비';
+
+  @override
+  String get canvasHeight => '높이';
+
+  @override
+  String get canvasSwap => '가로·세로 바꾸기';
+
+  @override
+  String get canvasBackground => '배경';
+
+  @override
+  String get canvasTransparent => '투명';
+
+  @override
+  String get canvasSizeInvalid => '정수를 입력해 주세요.';
+
+  @override
+  String canvasSizeTooSmall(int n) {
+    return '$n 이상이어야 해요.';
+  }
+
+  @override
+  String canvasSizeTooLarge(int n) {
+    return '$n 이하여야 해요.';
+  }
+
+  @override
   String get noteTitle => '제목';
 
   @override

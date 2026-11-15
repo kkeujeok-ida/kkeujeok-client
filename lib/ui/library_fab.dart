@@ -37,6 +37,7 @@ class LibraryFab extends StatefulWidget {
   const LibraryFab({
     super.key,
     required this.onNewNote,
+    this.onNewCanvas,
     required this.onNewFolder,
     this.onImportPdf,
     this.leftHanded = false,
@@ -48,6 +49,9 @@ class LibraryFab extends StatefulWidget {
   /// Story 9.2; null hides the item.
   final VoidCallback? onImportPdf;
   final VoidCallback onNewNote;
+
+  /// Story 33.2; null hides the item.
+  final VoidCallback? onNewCanvas;
   final VoidCallback onNewFolder;
 
   @override
@@ -84,6 +88,11 @@ class _LibraryFabState extends State<LibraryFab> {
   void _importPdf() {
     _set(false);
     widget.onImportPdf!();
+  }
+
+  void _newCanvas() {
+    _set(false);
+    widget.onNewCanvas!();
   }
 
   void _newFolder() {
@@ -187,6 +196,10 @@ class _LibraryFabState extends State<LibraryFab> {
                         Icons.picture_as_pdf_outlined,
                         _importPdf,
                       ),
+                      const SizedBox(height: KkjLight.componentsFabItemGap),
+                    ],
+                    if (widget.onNewCanvas != null) ...[
+                      _item(l10n.newCanvas, Icons.draw_outlined, _newCanvas),
                       const SizedBox(height: KkjLight.componentsFabItemGap),
                     ],
                     _item(

@@ -201,6 +201,43 @@ class AppLocalizationsEn extends AppLocalizations {
   String get create => 'Create';
 
   @override
+  String get newCanvas => 'New canvas';
+
+  @override
+  String get canvasBadge => 'Canvas';
+
+  @override
+  String get canvasSize => 'Size';
+
+  @override
+  String get canvasWidth => 'Width';
+
+  @override
+  String get canvasHeight => 'Height';
+
+  @override
+  String get canvasSwap => 'Swap width and height';
+
+  @override
+  String get canvasBackground => 'Background';
+
+  @override
+  String get canvasTransparent => 'Transparent';
+
+  @override
+  String get canvasSizeInvalid => 'Enter a whole number.';
+
+  @override
+  String canvasSizeTooSmall(int n) {
+    return 'At least $n.';
+  }
+
+  @override
+  String canvasSizeTooLarge(int n) {
+    return 'At most $n.';
+  }
+
+  @override
   String get noteTitle => 'Title';
 
   @override

@@ -71,6 +71,9 @@ class Note {
   String get metaRev => _json['metaRev'] as String;
   String get title => (_json['meta'] as Map)['title'] as String;
 
+  /// `meta.kind` as read (any JSON value), null when absent.
+  Object? get kind => (_json['meta'] as Map)['kind'];
+
   /// `meta.coverId` when it is a string, else null (also when not known).
   String? get coverId {
     final c = (_json['meta'] as Map)['coverId'];
@@ -169,7 +172,9 @@ bool _validNote(Map<String, dynamic> m) {
 /// kept as it is and read as plain, spec/pdf.md).
 bool _validBackground(Object? b) =>
     backgrounds.contains(b) ||
-    (b is Map && (b['type'] == 'pdf' || b['type'] == 'custom'));
+    b == 'transparent' || // canvas (spec/canvas.md); validity is canvas.kind's
+    (b is Map &&
+        (b['type'] == 'pdf' || b['type'] == 'custom' || b['type'] == 'color'));
 
 bool _validPage(Object? p) {
   if (p is! Map<String, dynamic>) return false;

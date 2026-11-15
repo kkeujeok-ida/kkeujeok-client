@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:math' as math;
 
+import '../model/canvas_rules.dart';
 import '../model/eraser.dart';
 import '../model/image_rules.dart';
 import '../model/note.dart';
@@ -135,7 +136,67 @@ OpResult createNote({
   );
 }
 
-OpResult applyOp(Note note, Map<String, dynamic> op, Ctx ctx) =>
+/// Spec `canvas.create`: a one-page canvas; errors in the spec's order.
+OpResult createCanvas({
+  required String title,
+  required List<String> existingTitles,
+  required int width,
+  required int height,
+  required Object background,
+  required String noteId,
+  required String pageId,
+  required String pageRev,
+  required String metaRev,
+  required String orderRev,
+  required String now,
+  required String editedBy,
+}) {
+  final t = normalizeTitle(title, existingTitles);
+  if (t == null) return const OpResult.error('titleTooLong');
+  if (canvasSize(width, height)['ok'] != true) {
+    return const OpResult.error('invalidSize');
+  }
+  if (!validCanvasBackground(background)) {
+    return const OpResult.error('invalidBackground');
+  }
+  return OpResult.ok(
+    Note.trusted({
+      'formatVersion': supportedFormatVersion,
+      'noteId': noteId,
+      'meta': {'title': t, 'kind': 'canvas'},
+      'metaRev': metaRev,
+      'metaSeq': 1,
+      'orderRev': orderRev,
+      'orderSeq': 1,
+      'pages': [
+        {
+          'id': pageId,
+          'width': width,
+          'height': height,
+          'background': background,
+          'rev': pageRev,
+          'seq': 1,
+          'editedAt': now,
+          'editedBy': editedBy,
+          'elements': <Object?>[],
+        },
+      ],
+    }),
+    {'op': 'deleteNote', 'noteId': noteId},
+  );
+}
+
+OpResult applyOp(Note note, Map<String, dynamic> op, Ctx ctx) {
+  // canvas.ops: checked before any other error of the operation.
+  final mode = canvasMode(note);
+  if (mode == CanvasMode.readOnly) return const OpResult.error('readOnly');
+  if (mode == CanvasMode.canvas && pageOpNames.contains(op['op'])) {
+    return const OpResult.error('notForCanvas');
+  }
+  return _applyOp(note, op, ctx);
+}
+
+OpResult _applyOp(Note note, Map<String, dynamic> op, Ctx ctx) =>
     switch (op['op']) {
       'addStroke' => addStroke(note, op, ctx),
       'removeStroke' => removeStroke(note, op, ctx),

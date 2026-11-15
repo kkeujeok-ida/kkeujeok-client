@@ -464,6 +464,72 @@ abstract class AppLocalizations {
   /// **'Create'**
   String get create;
 
+  /// No description provided for @newCanvas.
+  ///
+  /// In en, this message translates to:
+  /// **'New canvas'**
+  String get newCanvas;
+
+  /// No description provided for @canvasBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Canvas'**
+  String get canvasBadge;
+
+  /// No description provided for @canvasSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get canvasSize;
+
+  /// No description provided for @canvasWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Width'**
+  String get canvasWidth;
+
+  /// No description provided for @canvasHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'Height'**
+  String get canvasHeight;
+
+  /// No description provided for @canvasSwap.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap width and height'**
+  String get canvasSwap;
+
+  /// No description provided for @canvasBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get canvasBackground;
+
+  /// No description provided for @canvasTransparent.
+  ///
+  /// In en, this message translates to:
+  /// **'Transparent'**
+  String get canvasTransparent;
+
+  /// No description provided for @canvasSizeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a whole number.'**
+  String get canvasSizeInvalid;
+
+  /// No description provided for @canvasSizeTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'At least {n}.'**
+  String canvasSizeTooSmall(int n);
+
+  /// No description provided for @canvasSizeTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'At most {n}.'**
+  String canvasSizeTooLarge(int n);
+
   /// No description provided for @noteTitle.
   ///
   /// In en, this message translates to:
