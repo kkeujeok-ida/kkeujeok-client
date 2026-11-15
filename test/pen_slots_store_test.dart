@@ -190,6 +190,18 @@ void main() {
     });
   });
 
+  test('page view: new key wins over the old; old key is kept', () async {
+    final p = await _prefs({
+      'pageViewMode': 'twoPage',
+      'pageView': '{"pagination":"turn","direction":"vertical","pages":1}',
+    });
+    expect(
+      PenSlotsStore(p).readViewMode(),
+      const PageViewMode(pagination: PageViewPagination.turn),
+    );
+    expect(p.getString('pageViewMode'), 'twoPage');
+  });
+
   group('pen only settings', () {
     test('defaults, round trip, session survives log out', () async {
       final p = await _prefs({});
@@ -340,13 +352,16 @@ void main() {
 }
 
 void lineModeTests() {
-  test('lineMode round-trips, stays on a kind change, absent is false', () async {
-    final p = await _prefs({});
-    await PenSlotsStore(p).write([defaultPen.withLineMode(true), _hl]);
-    final back = PenSlotsStore(p).read();
-    expect(back[0].lineMode, isTrue);
-    expect(back[1].lineMode, isFalse);
-    expect(back[0].withTool('tape').lineMode, isTrue);
-    expect(back[0].withWidth(3).withUsePressure(false).lineMode, isTrue);
-  });
+  test(
+    'lineMode round-trips, stays on a kind change, absent is false',
+    () async {
+      final p = await _prefs({});
+      await PenSlotsStore(p).write([defaultPen.withLineMode(true), _hl]);
+      final back = PenSlotsStore(p).read();
+      expect(back[0].lineMode, isTrue);
+      expect(back[1].lineMode, isFalse);
+      expect(back[0].withTool('tape').lineMode, isTrue);
+      expect(back[0].withWidth(3).withUsePressure(false).lineMode, isTrue);
+    },
+  );
 }

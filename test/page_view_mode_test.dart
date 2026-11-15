@@ -211,7 +211,9 @@ void main() {
     );
   });
 
-  testWidgets('phone: no Two pages; stored twoPage shows vertical', (t) async {
+  testWidgets('phone: no Two pages; stored twoPage shows 1 page (horizontal)', (
+    t,
+  ) async {
     seed(_note(3));
     await pumpApp(
       t,
@@ -223,7 +225,8 @@ void main() {
     await settle(t);
     await t.tap(find.text('Lecture'));
     await settle(t);
-    expect(screenRect(t, 1).top, greaterThan(screenRect(t, 0).bottom));
+    // Pages 1: the gap is the page gap, not the 4 spine gap.
+    expect(screenRect(t, 1).left - screenRect(t, 0).right, greaterThan(10));
     await t.tap(find.byTooltip('More'));
     await t.pumpAndSettle();
     expect(find.text('Two pages'), findsNothing);

@@ -1742,7 +1742,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     Offset d, {
     bool abs = false,
   }) {
-    final v = _laidMode == PageViewMode.vertical;
+    final v = _laidMode.isVertical;
     final lost = v
         ? cand.offset.dy - c.offset.dy
         : cand.offset.dx - c.offset.dx;
@@ -1782,9 +1782,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       if (p == 0) return child;
       final shift = _pullShift(p);
       return Transform.translate(
-        offset: _laidMode == PageViewMode.vertical
-            ? Offset(0, shift)
-            : Offset(shift, 0),
+        offset: _laidMode.isVertical ? Offset(0, shift) : Offset(shift, 0),
         child: child,
       );
     },
@@ -1798,7 +1796,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         builder: (context, p, _) {
           if (p == 0) return const SizedBox.shrink();
           final t = (p.abs() / _pullAt).clamp(0.0, 1.0);
-          final vertical = _laidMode == PageViewMode.vertical;
+          final vertical = _laidMode.isVertical;
           final end = p < 0;
           final shift = _pullShift(p).abs();
           final align = vertical
@@ -1934,10 +1932,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   // The view mode the current layout was made for (see [_layout]).
   PageViewMode _laidMode = PageViewMode.vertical;
 
-  ({List<Rect> rects, double w, double h}) _geometry() => layoutPages([
-    for (final p in _pages)
-      Size((p['width'] as num).toDouble(), (p['height'] as num).toDouble()),
-  ], _laidMode);
+  ({List<Rect> rects, double w, double h}) _geometry() {
+    final r = layoutPages([
+      for (final p in _pages)
+        Size((p['width'] as num).toDouble(), (p['height'] as num).toDouble()),
+    ], _laidMode);
+    return (rects: r.rects, w: r.w, h: r.h);
+  }
 
   /// The page nearest the middle of what is on screen: the one that undo,
   /// the read-only mark and "fit page" talk about.
@@ -2697,8 +2698,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       v.clamped(_size, _pageW, _pageH, _padding, extraBottom: _extraBottom);
 
   // Outside vertical a fit keeps the page on screen (vertical goes to the top).
-  int? get _keepPage =>
-      _laidMode == PageViewMode.vertical ? null : _activeIndex();
+  int? get _keepPage => _laidMode.isVertical ? null : _activeIndex();
 
   /// The mode's default fit: page width for vertical, the whole document
   /// height otherwise.
@@ -2709,7 +2709,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final rects = _geometry().rects;
     if (rects.isEmpty) return Rect.zero;
     var g = rects[i];
-    if (_laidMode == PageViewMode.twoPage) {
+    if (_laidMode.pages == 2) {
       for (final r in rects) {
         if (r != rects[i] &&
             (r.left - g.right).abs() <= spineGap + 0.01 &&
@@ -2728,7 +2728,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   // Document height fits the padded view; a lone group is capped to fit the
   // width too, so a landscape page is not cropped.
   double _fitScaleFor(Rect g) {
-    if (_laidMode == PageViewMode.vertical) {
+    if (_laidMode.isVertical) {
       return (_size.width - _padding.horizontal) / _pageW;
     }
     final byH = (_size.height - _padding.vertical) / _pageH;
@@ -2759,7 +2759,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         return _clamp(at.zoomAbout(at.offset + r.topLeft * at.scale, at.scale));
       case _Fit.width:
       case _Fit.free:
-        if (_laidMode == PageViewMode.vertical) {
+        if (_laidMode.isVertical) {
           final v = PageViewport.fitWidth(_size, _pageW, _pageH, _padding);
           // The anchor page's top meets the top of the padded area.
           return _clamp(
@@ -3783,7 +3783,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// the ring empties as fast as it filled; only the rest scrolls the view.
   Offset _unpull(Offset d) {
     final p = _pull.value;
-    final vertical = _laidMode == PageViewMode.vertical;
+    final vertical = _laidMode.isVertical;
     final v = vertical ? d.dy : d.dx;
     if (p == 0 || v * p >= 0) return d;
     final take = v.abs() < p.abs() ? v : -p;
@@ -4417,9 +4417,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
     final stored = ref.watch(pageViewModeProvider);
     final phone = isPhone(MediaQuery.sizeOf(context));
-    final viewMode = stored == PageViewMode.twoPage && phone
-        ? PageViewMode.vertical
-        : stored;
+    final viewMode = stored.effective(phone: phone);
     if (_te != null && keyboard > 0) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _revealCaret(keyboard);
@@ -4771,7 +4769,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       viewMode: viewMode,
                       allowTwoPage: !phone,
                       onViewMode: (m) =>
-                          ref.read(pageViewModeProvider.notifier).set(m),
+                          // Old radios keep the pagination (31.3 replaces them).
+                          ref
+                              .read(pageViewModeProvider.notifier)
+                              .set(m.copyWith(pagination: stored.pagination)),
                       menu: _menu,
                       onPages: _openPages,
                       onVersionHistory: readOnly || receiving
@@ -5051,7 +5052,11 @@ class _MoreMenu extends StatelessWidget {
                 child: Text(l10n.fitPage),
               ),
               const Divider(height: 1),
-              for (final m in PageViewMode.values)
+              for (final m in const [
+                PageViewMode.vertical,
+                PageViewMode.horizontal,
+                PageViewMode.twoPage,
+              ])
                 if (m != PageViewMode.twoPage || allowTwoPage)
                   RadioMenuButton<PageViewMode>(
                     style: item,
@@ -5060,11 +5065,13 @@ class _MoreMenu extends StatelessWidget {
                     onChanged: (v) {
                       if (v != null) onViewMode(v);
                     },
-                    child: Text(switch (m) {
-                      PageViewMode.vertical => l10n.viewModeVertical,
-                      PageViewMode.horizontal => l10n.viewModeHorizontal,
-                      PageViewMode.twoPage => l10n.viewModeTwoPage,
-                    }),
+                    child: Text(
+                      m == PageViewMode.vertical
+                          ? l10n.viewModeVertical
+                          : m == PageViewMode.horizontal
+                          ? l10n.viewModeHorizontal
+                          : l10n.viewModeTwoPage,
+                    ),
                   ),
               const Divider(height: 1),
               MenuItemButton(

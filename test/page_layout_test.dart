@@ -70,10 +70,24 @@ void main() {
     expect(isPhone(const Size(600, 900)), isFalse);
   });
 
-  test('parse falls back to vertical', () {
-    expect(PageViewMode.parse('twoPage'), PageViewMode.twoPage);
-    expect(PageViewMode.parse('x'), PageViewMode.vertical);
-    expect(PageViewMode.parse(3), PageViewMode.vertical);
-    expect(PageViewMode.parse(null), PageViewMode.vertical);
+  test('migrate: old key mapped, valid new key wins', () {
+    expect(PageViewMode.migrate('twoPage', null), PageViewMode.twoPage);
+    expect(PageViewMode.migrate('x', null), PageViewMode.vertical);
+    expect(PageViewMode.migrate(3, {'pagination': 'x'}), PageViewMode.vertical);
+    const t = PageViewMode(pagination: PageViewPagination.turn, pages: 2);
+    expect(PageViewMode.migrate('horizontal', t.toJson()), t);
+  });
+
+  test('phone shows 1 page, stored value kept', () {
+    const m = PageViewMode(pages: 2);
+    expect(m.effective(phone: true).pages, 1);
+    expect(m.effective(phone: false).pages, 2);
+    expect(layoutPages([p, p], m, screen: const Size(500, 900)).pages, 1);
+  });
+
+  test('vertical + 2 pages stacks pairs', () {
+    final r = layoutPages([p, p, p], const PageViewMode(pages: 2));
+    expect(r.rects[1], const Rect.fromLTWH(104, 0, 100, 200));
+    expect(r.rects[2], const Rect.fromLTWH(52, 224, 100, 200));
   });
 }

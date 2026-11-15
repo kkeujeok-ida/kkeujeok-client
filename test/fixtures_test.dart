@@ -22,6 +22,8 @@ import 'package:kkeujeok/model/number.dart';
 import 'package:kkeujeok/l10n/app_localizations_en.dart';
 import 'package:kkeujeok/l10n/app_localizations_ko.dart';
 import 'package:kkeujeok/model/page_bounds.dart';
+import 'package:kkeujeok/model/page_view_mode.dart';
+import 'package:kkeujeok/ui/page_layout.dart';
 import 'package:kkeujeok/model/pdf_rules.dart';
 import 'package:kkeujeok/model/pen.dart';
 import 'package:kkeujeok/model/pen_palette.dart';
@@ -902,6 +904,39 @@ final Map<String, void Function(Case)> runners = {
   'pen.defaultSlots': (c) => _same({
     'slots': [for (final p in defaultPenSlots) p.toJson()],
   }, c['expected']),
+  'pageview.migrate': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(PageViewMode.migrate(i['old'], i['new']).toJson(), c['expected']);
+  },
+  'pageview.layout': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    Size sz(Object? m) => Size((m as Map)['w'].toDouble(), m['h'].toDouble());
+    Map<String, dynamic> rc(Rect r) => {
+      'x': r.left,
+      'y': r.top,
+      'w': r.width,
+      'h': r.height,
+    };
+    final r = layoutPages(
+      [for (final s in i['sizes'] as List) sz(s)],
+      PageViewMode(
+        pagination: PageViewPagination.values.byName(i['pagination']),
+        direction: PageViewDirection.values.byName(i['direction']),
+        pages: i['pages'] as int,
+      ),
+      screen: i['screen'] == null ? null : sz(i['screen']),
+    );
+    _same({
+      'pages': r.pages,
+      'rects': [for (final x in r.rects) rc(x)],
+      'units': [
+        for (final u in r.units)
+          {'first': u.first, 'last': u.last, ...rc(u.box)},
+      ],
+      'w': r.w,
+      'h': r.h,
+    }, c['expected']);
+  },
   'page.outOfBounds': (c) {
     final i = c['input'] as Map<String, dynamic>;
     _same({
@@ -1258,10 +1293,8 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Story 31.1: runners arrive with the 31.2 (Android) stories.
-  'pageview.layout',
+  // Story 31.1: pageview.layout/migrate have runners (31.2); snap arrives with 31.4.
   'pageview.snap',
-  'pageview.migrate',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
 

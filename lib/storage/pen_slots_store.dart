@@ -206,16 +206,22 @@ class PenSlotsStore {
     });
   }
 
-  static const _viewModeKey = 'pageViewMode';
+  static const _viewModeKey = 'pageViewMode'; // old key: read only
+  static const _pageViewKey = 'pageView'; // three axes, JSON
 
   PageViewMode? _viewModeSession;
 
-  /// [PageViewMode.vertical] for a missing or invalid stored value.
+  /// Spec pageview.migrate: the new key wins, else the old one is mapped.
   PageViewMode readViewMode() {
     final session = _viewModeSession;
     if (session != null) return session;
     try {
-      return PageViewMode.parse(_prefs?.get(_viewModeKey));
+      Object? v;
+      try {
+        final raw = _prefs?.getString(_pageViewKey);
+        v = raw == null ? null : jsonDecode(raw);
+      } catch (_) {}
+      return PageViewMode.migrate(_prefs?.get(_viewModeKey), v);
     } catch (_) {
       return PageViewMode.vertical;
     }
@@ -225,7 +231,7 @@ class PenSlotsStore {
     _viewModeSession = m;
     return _pending = _pending.then((_) async {
       try {
-        await _prefs?.setString(_viewModeKey, m.name);
+        await _prefs?.setString(_pageViewKey, jsonEncode(m.toJson()));
       } catch (_) {
         // Save failed: the setting still applies for this session.
       }

@@ -10,50 +10,70 @@ const spineGap = 4.0;
 bool isPhone(Size s) => s.shortestSide < 600;
 
 /// Page rectangles in document coordinates; page sizes are never changed.
-({List<Rect> rects, double w, double h}) layoutPages(
-  List<Size> sizes,
-  PageViewMode mode,
-) {
-  if (sizes.isEmpty) return (rects: const [], w: 0, h: 0);
-  if (mode == PageViewMode.vertical) {
-    final w = sizes.map((s) => s.width).reduce(math.max);
-    var y = 0.0;
-    final rects = <Rect>[];
-    for (final s in sizes) {
-      rects.add(Rect.fromLTWH((w - s.width) / 2, y, s.width, s.height));
-      y += s.height + pageGap;
-    }
-    return (rects: rects, w: w, h: y - pageGap);
+/// [units] are the page groups (a pair or a lone page) in order; [pages] is
+/// the effective pages per unit ([screen] given and a phone shows 1).
+({
+  List<Rect> rects,
+  List<({int first, int last, Rect box})> units,
+  int pages,
+  double w,
+  double h,
+})
+layoutPages(List<Size> sizes, PageViewMode mode, {Size? screen}) {
+  final pages = screen != null && isPhone(screen) ? 1 : mode.pages;
+  if (sizes.isEmpty) {
+    return (rects: const [], units: const [], pages: pages, w: 0, h: 0);
   }
-  // Groups of page indexes laid left to right, centered on the tallest.
   final groups = <List<int>>[];
-  if (mode == PageViewMode.horizontal) {
-    for (var i = 0; i < sizes.length; i++) {
+  bool portrait(int i) => sizes[i].width <= sizes[i].height;
+  for (var i = 0; i < sizes.length; i++) {
+    if (pages == 2 && portrait(i) && i + 1 < sizes.length && portrait(i + 1)) {
+      groups.add([i, i + 1]);
+      i++; // the partner is taken
+    } else {
       groups.add([i]);
     }
-  } else {
-    bool portrait(int i) => sizes[i].width <= sizes[i].height;
-    for (var i = 0; i < sizes.length; i++) {
-      if (portrait(i) && i + 1 < sizes.length && portrait(i + 1)) {
-        groups.add([i, i + 1]);
-        i++; // the partner is taken
-      } else {
-        groups.add([i]);
-      }
-    }
   }
-  final h = sizes.map((s) => s.height).reduce(math.max);
+  Size boxOf(List<int> g) => Size(
+    g.fold(0.0, (a, i) => a + sizes[i].width) + (g.length - 1) * spineGap,
+    g.map((i) => sizes[i].height).reduce(math.max),
+  );
+  final boxes = [for (final g in groups) boxOf(g)];
+  final vertical = mode.isVertical;
+  final cross = boxes
+      .map((b) => vertical ? b.width : b.height)
+      .reduce(math.max);
   final rects = List<Rect>.filled(sizes.length, Rect.zero);
-  var x = 0.0;
-  for (final g in groups) {
+  final units = <({int first, int last, Rect box})>[];
+  var at = 0.0;
+  for (var k = 0; k < groups.length; k++) {
+    final g = groups[k], b = boxes[k];
+    final off = (cross - (vertical ? b.width : b.height)) / 2;
+    final box = vertical
+        ? Rect.fromLTWH(off, at, b.width, b.height)
+        : Rect.fromLTWH(at, off, b.width, b.height);
+    units.add((first: g.first, last: g.last, box: box));
+    var x = box.left;
     for (final i in g) {
       final s = sizes[i];
-      rects[i] = Rect.fromLTWH(x, (h - s.height) / 2, s.width, s.height);
-      x += s.width + (i == g.last ? 0 : spineGap);
+      rects[i] = Rect.fromLTWH(
+        x,
+        box.top + (b.height - s.height) / 2,
+        s.width,
+        s.height,
+      );
+      x += s.width + spineGap;
     }
-    x += pageGap;
+    at += (vertical ? b.height : b.width) + pageGap;
   }
-  return (rects: rects, w: x - pageGap, h: h);
+  final end = at - pageGap;
+  return (
+    rects: rects,
+    units: units,
+    pages: pages,
+    w: vertical ? cross : end,
+    h: vertical ? end : cross,
+  );
 }
 
 /// The page whose rectangle is nearest [mid] (2-D); ties go to the earlier.
