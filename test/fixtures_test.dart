@@ -1355,6 +1355,12 @@ const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
+  // Story 33.1: canvas rules; runners arrive with the Android stories 33.2, 33.4, 33.6.
+  'canvas.kind',
+  'canvas.size',
+  'canvas.create',
+  'canvas.ops',
+  'canvas.exportSize',
 };
 
 final _sep = Platform.pathSeparator;
