@@ -45,11 +45,11 @@ Note _note(int n, {String? coverId}) => createNote(
 ).note!;
 
 void main() {
-  testWidgets('index lists the three covers in order', (t) async {
+  testWidgets('index lists the seven covers in order', (t) async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final list = await t.runAsync(() => c.read(coverIndexProvider.future));
-    expect(list!.map((e) => e.id), ['linen', 'midnight', 'sage']);
+    expect(list!.map((e) => e.id), ['linen', 'midnight', 'sage', 'coral', 'ocean', 'slate', 'rose']);
   });
 
   testWidgets('selected tile reads "Cover, Sage, selected"', (t) async {
