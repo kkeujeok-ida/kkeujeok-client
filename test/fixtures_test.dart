@@ -1126,6 +1126,7 @@ final Map<String, void Function(Case)> runners = {
   ),
   for (final id in const [
     'merge.page3way',
+    'merge.paper',
     'merge.staleSeq',
     'merge.seqAfterMerge',
     'merge.conflictSidecar',
@@ -1311,6 +1312,16 @@ const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
+  // Epic 32 (Story 32.1): runners arrive with 32.2 (Android) and 32.3 (web); formatVersion 3 too.
+  'page.paper',
+  'note.paper',
+  'ops.setPaper',
+  'ops.setNewBackground',
+  'invert.paperColor',
+  'export.paper',
+  'custom.accept',
+  'custom.coverId',
+  'custom.referencedAssets',
 };
 
 final _sep = Platform.pathSeparator;
