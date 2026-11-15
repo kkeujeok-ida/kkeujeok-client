@@ -14,7 +14,7 @@ import '../model/pdf_rules.dart' show isPdfBackground;
 import '../render/page_painter.dart';
 import '../render/pdf_pages.dart';
 import 'handed_menu.dart';
-import '../storage/user_assets.dart' show CustomKind;
+import '../storage/user_assets.dart' show CustomKind, UserAsset;
 import 'providers.dart';
 
 /// What the overview needs from the editor that owns the note: its pages, and
@@ -201,11 +201,10 @@ class _PageOverviewState extends State<PageOverview> {
     _note(text, undo: true);
   }
 
-  Future<String?> _pickBackground() async {
-    final mine = await ProviderScope.containerOf(
+  Future<String?> _pickBackground() {
+    final mineFuture = ProviderScope.containerOf(
       context,
     ).read(userAssetsProvider).list(CustomKind.paper);
-    if (!mounted) return null;
     final l = AppLocalizations.of(context);
     final names = {
       'plain': l.backgroundPlain,
@@ -237,12 +236,26 @@ class _PageOverviewState extends State<PageOverview> {
               onPressed: () => Navigator.of(context).pop('paper:$b'),
               child: Text('${l.pagePaper}: ${papers[b]!}'),
             ),
-          if (mine.isNotEmpty) const Divider(),
-          for (final (i, a) in mine.indexed)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop('custom:${a.hash}'),
-              child: Text('${l.customPaperNew}: ${l.customImageName(i + 1)}'),
-            ),
+          // The list loads while the dialog is already up.
+          FutureBuilder(
+            future: mineFuture,
+            builder: (context, snap) {
+              final mine = snap.data ?? const <UserAsset>[];
+              return Column(
+                children: [
+                  if (mine.isNotEmpty) const Divider(),
+                  for (final (i, a) in mine.indexed)
+                    SimpleDialogOption(
+                      onPressed: () =>
+                          Navigator.of(context).pop('custom:${a.hash}'),
+                      child: Text(
+                        '${l.customPaperNew}: ${l.customImageName(i + 1)}',
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ],
       ),
     );
