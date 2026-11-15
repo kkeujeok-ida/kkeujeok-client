@@ -48,6 +48,8 @@ Future<Uint8List?> renderPageRaster(
   int hPx, {
   required Future<Uint8List?> Function(String hash) readAsset,
   String? Function(Map background)? pdfPath,
+  double scale = 2.5,
+  bool png = false, // PNG file bytes with alpha kept (canvas export)
 }) async {
   final owned = <ui.Image>[];
   final cache = StrokePathCache();
@@ -89,14 +91,16 @@ Future<Uint8List?> renderPageRaster(
       }
     }
     final size = ui.Size(wPx.toDouble(), hPx.toDouble());
-    final vp = PageViewport(2.5, ui.Offset.zero);
+    final vp = PageViewport(scale, ui.Offset.zero);
     ui.Picture draw() {
       final rec = ui.PictureRecorder();
-      final canvas = ui.Canvas(rec)
-        ..drawColor(
+      final canvas = ui.Canvas(rec);
+      if (!png) {
+        canvas.drawColor(
           const ui.Color(0xFFFFFFFF),
           ui.BlendMode.src,
         ); // opaque edge strip
+      }
       PagePainter(
         page: page,
         cache: cache,
@@ -114,7 +118,7 @@ Future<Uint8List?> renderPageRaster(
     final img = await pic.toImage(wPx, hPx);
     pic.dispose();
     try {
-      final data = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final data = await img.toByteData(format: png ? ui.ImageByteFormat.png : ui.ImageByteFormat.rawRgba);
       return data?.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     } finally {
       img.dispose();

@@ -5,6 +5,7 @@ import 'note.dart';
 const canvasMinSide = 64;
 const canvasMaxSide = 4096; // draft until Story 33.8
 const canvasPresets = [(1080, 1080), (1920, 1080), (595, 842)];
+const canvasMaxExportPixels = 33554432; // 2^25, draft
 
 enum CanvasMode { note, canvas, readOnly }
 

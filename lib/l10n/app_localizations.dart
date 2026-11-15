@@ -2684,11 +2684,35 @@ abstract class AppLocalizations {
   /// **'Export PNG'**
   String get exportPngMenu;
 
-  /// No description provided for @exportPngSoon.
+  /// No description provided for @exportPngTitle.
   ///
   /// In en, this message translates to:
-  /// **'PNG export is coming soon'**
-  String get exportPngSoon;
+  /// **'PNG size'**
+  String get exportPngTitle;
+
+  /// No description provided for @exportPngTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Too large to export. Lower the scale and try again.'**
+  String get exportPngTooLarge;
+
+  /// No description provided for @exportPngFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG export failed.'**
+  String get exportPngFailed;
+
+  /// No description provided for @exportPngScale1.
+  ///
+  /// In en, this message translates to:
+  /// **'1x (page size)'**
+  String get exportPngScale1;
+
+  /// No description provided for @exportPngScale2.
+  ///
+  /// In en, this message translates to:
+  /// **'2x (double)'**
+  String get exportPngScale2;
 
   /// No description provided for @exportTitle.
   ///

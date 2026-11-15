@@ -749,6 +749,14 @@ final pdfSharerProvider = Provider<Future<void> Function(File)>(
       ),
 );
 
+/// Hands an exported canvas PNG to the system share sheet (Story 33.6).
+final pngSharerProvider = Provider<Future<void> Function(File)>(
+  (ref) =>
+      (file) => SharePlus.instance.share(
+        ShareParams(files: [XFile(file.path, mimeType: 'image/png')]),
+      ),
+);
+
 /// The notes with changes Drive does not have; null = could not check.
 final unsentIdsProvider = Provider<Future<List<String>?> Function()>(
   (ref) =>

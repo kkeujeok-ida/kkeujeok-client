@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
@@ -2192,10 +2193,46 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   Future<void> _exportPng() async {
     final l10n = AppLocalizations.of(context);
+    final page = _history.note.pages.first;
+    final bg = page['background'];
+    final w = page['width'] as num, h = page['height'] as num;
+    final store = ref.read(assetStoreProvider);
+    final dirOf = ref.read(exportDirProvider);
+    final share = ref.read(pngSharerProvider);
+    final scale = await showDialog<int>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(l10n.exportPngTitle),
+        children: [
+          for (final s in const [1, 2])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, s),
+              child: Text(s == 1 ? l10n.exportPngScale1 : l10n.exportPngScale2),
+            ),
+        ],
+      ),
+    );
+    if (scale == null) return;
+    // Too large at this scale: say so before drawing anything.
+    if (canvasExportSize(w, h, scale, bg)['error'] != null) {
+      if (mounted) _snack(l10n.exportPngTooLarge);
+      return;
+    }
     try {
-      await exportCanvasPng(_history.note.toJson());
-    } on UnimplementedError {
-      if (mounted) _snack(l10n.exportPngSoon);
+      final file = await exportCanvasPng(
+        _history.note.toJson(),
+        scale: scale,
+        dir: await dirOf(),
+        readAsset: (hash) async {
+          final b = await store.read(hash);
+          return b == null ? null : Uint8List.fromList(b);
+        },
+      );
+      await share(file);
+    } on CanvasExportTooLarge {
+      if (mounted) _snack(l10n.exportPngTooLarge);
+    } catch (_) {
+      if (mounted) _snack(l10n.exportPngFailed);
     }
   }
 

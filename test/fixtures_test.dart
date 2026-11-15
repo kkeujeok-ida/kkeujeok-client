@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kkeujeok/drive/duplicates.dart';
 import 'package:kkeujeok/drive/note_summary.dart';
 import 'package:kkeujeok/export/export_rules.dart';
+import 'package:kkeujeok/export/canvas_png.dart';
 import 'package:kkeujeok/model/shape.dart';
 import 'package:kkeujeok/model/straighten.dart';
 import 'package:kkeujeok/library/library_rules.dart';
@@ -362,6 +363,18 @@ final Map<String, void Function(Case)> runners = {
   'canvas.size': (c) {
     final i = c['input'] as Map<String, dynamic>;
     _same(canvasSize(i['width'], i['height']), c['expected']);
+  },
+  'canvas.exportSize': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      canvasExportSize(
+        i['width'] as num,
+        i['height'] as num,
+        i['scale'],
+        i['background'],
+      ),
+      c['expected'],
+    );
   },
   'canvas.create': (c) {
     final i = c['input'] as Map<String, dynamic>;
@@ -1390,8 +1403,6 @@ const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
-  // Story 33.1: canvas rules; canvas.exportSize runner arrives with Story 33.6.
-  'canvas.exportSize',
 };
 
 final _sep = Platform.pathSeparator;

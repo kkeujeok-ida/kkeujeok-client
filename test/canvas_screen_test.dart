@@ -126,7 +126,7 @@ void main() {
     expect(find.text('PNG 내보내기'), findsOneWidget);
     await t.tap(find.text('PNG 내보내기'));
     await t.pumpAndSettle();
-    expect(find.text('PNG 내보내기는 곧 제공됩니다'), findsOneWidget);
+    expect(find.text('PNG 크기'), findsOneWidget);
   });
 
   testWidgets('a note keeps its page UI', (t) async {

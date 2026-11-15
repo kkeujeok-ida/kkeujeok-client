@@ -1512,7 +1512,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportPngMenu => 'Export PNG';
 
   @override
-  String get exportPngSoon => 'PNG export is coming soon';
+  String get exportPngTitle => 'PNG size';
+
+  @override
+  String get exportPngTooLarge =>
+      'Too large to export. Lower the scale and try again.';
+
+  @override
+  String get exportPngFailed => 'PNG export failed.';
+
+  @override
+  String get exportPngScale1 => '1x (page size)';
+
+  @override
+  String get exportPngScale2 => '2x (double)';
 
   @override
   String get exportTitle => 'Export as PDF';

@@ -1441,7 +1441,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportPngMenu => 'PNG 내보내기';
 
   @override
-  String get exportPngSoon => 'PNG 내보내기는 곧 제공됩니다';
+  String get exportPngTitle => 'PNG 크기';
+
+  @override
+  String get exportPngTooLarge => '내보내기에는 너무 커요. 배율을 낮춰 다시 시도해 주세요.';
+
+  @override
+  String get exportPngFailed => 'PNG를 내보내지 못했어요.';
+
+  @override
+  String get exportPngScale1 => '1x (페이지 크기)';
+
+  @override
+  String get exportPngScale2 => '2x (2배)';
 
   @override
   String get exportTitle => 'PDF 내보내기';
