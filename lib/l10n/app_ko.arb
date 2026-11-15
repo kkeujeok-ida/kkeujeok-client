@@ -355,6 +355,8 @@
   },
   "conflictResolveFailed": "정하지 못했어요. 다시 시도해 주세요.",
   "viewOptions": "보기 설정",
+  "pagePrev": "이전 페이지",
+  "pageNext": "다음 페이지",
   "viewScroll": "스크롤",
   "viewTurn": "페이지 넘김",
   "viewVertical": "세로",

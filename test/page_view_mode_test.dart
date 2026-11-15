@@ -164,6 +164,22 @@ void main() {
     expect(find.byType(RadioMenuButton<PageViewMode>), findsNothing);
   });
 
+  testWidgets('page turn: edge buttons move one unit', (t) async {
+    seed(_note(3));
+    await open(t);
+    expect(find.byTooltip('Next page'), findsNothing); // scroll: no buttons
+    await pick(t, 'Page turn+Horizontal');
+    final x0 = screenRect(t, 1).left;
+    await t.tap(find.byTooltip('Next page'));
+    await settle(t);
+    expect(screenRect(t, 1).left, lessThan(x0));
+    final mid = (screenRect(t, 1).center.dx - 450).abs();
+    expect(mid, lessThan(60)); // page 2 centered
+    await t.tap(find.byTooltip('Previous page'));
+    await settle(t);
+    expect((screenRect(t, 0).center.dx - 450).abs(), lessThan(60));
+  });
+
   testWidgets('horizontal: one row fitted to the height, stroke on page 2', (
     t,
   ) async {

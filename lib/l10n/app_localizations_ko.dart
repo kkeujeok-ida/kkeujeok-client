@@ -700,6 +700,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get viewOptions => '보기 설정';
 
   @override
+  String get pagePrev => '이전 페이지';
+
+  @override
+  String get pageNext => '다음 페이지';
+
+  @override
   String get viewScroll => '스크롤';
 
   @override

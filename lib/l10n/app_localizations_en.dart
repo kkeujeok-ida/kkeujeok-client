@@ -751,6 +751,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewOptions => 'View options';
 
   @override
+  String get pagePrev => 'Previous page';
+
+  @override
+  String get pageNext => 'Next page';
+
+  @override
   String get viewScroll => 'Scroll';
 
   @override

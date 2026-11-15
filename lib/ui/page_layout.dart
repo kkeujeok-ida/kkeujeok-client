@@ -92,3 +92,61 @@ int activeIndexOf(List<Rect> rects, Offset mid) {
   }
   return best;
 }
+
+/// Index of the unit whose center is nearest to the viewport center; a tie
+/// goes to the earlier one (spec pageview.snap rule 3).
+int nearestUnit(
+  List<({double start, double size})> units,
+  double viewport,
+  double offset,
+) {
+  final mid = offset + viewport / 2;
+  var best = 0;
+  for (var i = 1; i < units.length; i++) {
+    final d = (units[i].start + units[i].size / 2 - mid).abs();
+    final b = (units[best].start + units[best].size / 2 - mid).abs();
+    if (d < b) best = i;
+  }
+  return best;
+}
+
+/// Final offset for [target] (spec pageview.snap rule 4): a unit that fits
+/// is centered; a longer one keeps [offset] clamped when it is the current
+/// unit, else shows its near edge.
+double turnOffset(
+  List<({double start, double size})> units,
+  double viewport,
+  int target,
+  int current,
+  double offset,
+) {
+  final u = units[target];
+  if (u.size <= viewport) return u.start + u.size / 2 - viewport / 2;
+  final last = u.start + u.size - viewport;
+  if (target == current) return offset.clamp(u.start, last).toDouble();
+  return target > current ? u.start : last;
+}
+
+/// Where a `turn` view settles on release (spec pageview.snap).
+({int target, double offset}) pageSnap(
+  List<({double start, double size})> units,
+  double viewport,
+  double offset,
+  double velocity,
+  int current,
+) {
+  if (units.isEmpty) return (target: 0, offset: offset);
+  final c = units[current];
+  final zoomedIn =
+      c.size > viewport &&
+      offset >= c.start &&
+      offset <= c.start + c.size - viewport;
+  if (zoomedIn) return (target: current, offset: offset);
+  final target = velocity.abs() >= 600
+      ? (current + (velocity > 0 ? 1 : -1)).clamp(0, units.length - 1)
+      : nearestUnit(units, viewport, offset);
+  return (
+    target: target,
+    offset: turnOffset(units, viewport, target, current, offset),
+  );
+}

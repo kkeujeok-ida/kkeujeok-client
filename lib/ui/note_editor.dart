@@ -264,6 +264,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   )..addListener(_animate);
   PageViewport? _from, _to;
 
+  // Page turn (spec pageview.snap): the unit shown when a move began, whether
+  // a finger moved the view, the pan speed along the axis (px/s) and when.
+  bool _turned = false;
+  int _turnFrom = 0;
+  double _turnVel = 0;
+  Duration _turnT = Duration.zero, _upT = Duration.zero;
+
   final _slotFocus = FocusNode();
   final _canvasFocus = FocusNode();
   bool _sheetOpen = false;
@@ -2806,7 +2813,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   /// Moves the view to [to]; at once when the system asks for no animation.
-  void _goTo(PageViewport to, _Fit fit) {
+  void _goTo(PageViewport to, _Fit fit, {int ms = 180}) {
     // Not under a stroke or a pinch.
     if (_pointer != null || _mode == _Mode.gesture) return;
     final from = _vp;
@@ -2819,8 +2826,115 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _fit = fit;
     _from = from;
     _to = to;
+    _anim.duration = Duration(milliseconds: ms);
     _anim.forward(from: 0);
   }
+
+  bool get _isTurn => _laidMode.pagination == PageViewPagination.turn;
+
+  /// Unit boxes along the direction axis, in the scrolled space at [scale]
+  /// (the view's padded area starts at 0 when the offset is 0).
+  List<({double start, double size})> _turnUnits(double scale) {
+    final v = _laidMode.isVertical;
+    return [
+      for (final u in layoutPages([
+        for (final p in _pages)
+          Size((p['width'] as num).toDouble(), (p['height'] as num).toDouble()),
+      ], _laidMode).units)
+        (
+          start: (v ? u.box.top : u.box.left) * scale,
+          size: (v ? u.box.height : u.box.width) * scale,
+        ),
+    ];
+  }
+
+  double get _turnLen => _laidMode.isVertical
+      ? _size.height - _padding.vertical
+      : _size.width - _padding.horizontal;
+
+  double _turnOffsetOf(PageViewport v) => _laidMode.isVertical
+      ? _padding.top - v.offset.dy
+      : _padding.left - v.offset.dx;
+
+  void _turnGo(PageViewport v, double offset) {
+    final o = _laidMode.isVertical
+        ? Offset(v.offset.dx, _padding.top - offset)
+        : Offset(_padding.left - offset, v.offset.dy);
+    _goTo(_clamp(PageViewport(v.scale, o)), _Fit.free, ms: 250);
+  }
+
+  void _turnBegin() {
+    if (_turned || !_isTurn || _vp == null) return;
+    _turned = true;
+    _turnVel = 0;
+    _turnT = Duration.zero;
+    final us = _turnUnits(_vp!.scale);
+    _turnFrom = us.isEmpty ? 0 : nearestUnit(us, _turnLen, _turnOffsetOf(_vp!));
+  }
+
+  /// A finger let go of a moved view: settle on a unit.
+  void _turnSettle() {
+    if (!_turned) return;
+    _turned = false;
+    final vp = _vp;
+    if (vp == null || !_isTurn) return;
+    final us = _turnUnits(vp.scale);
+    if (us.isEmpty) return;
+    final fresh = _upT - _turnT < const Duration(milliseconds: 100);
+    final r = pageSnap(
+      us,
+      _turnLen,
+      _turnOffsetOf(vp),
+      fresh ? _turnVel : 0,
+      _turnFrom.clamp(0, us.length - 1),
+    );
+    _turnGo(vp, r.offset);
+  }
+
+  /// The edge buttons: one unit on; a press during a slide counts from the
+  /// unit being slid to.
+  void _turnBy(int d) {
+    final vp = (_anim.isAnimating ? _to : null) ?? _vp;
+    if (vp == null || _pointer != null) return;
+    final us = _turnUnits(vp.scale);
+    if (us.isEmpty) return;
+    final cur = nearestUnit(us, _turnLen, _turnOffsetOf(vp));
+    final t = (cur + d).clamp(0, us.length - 1);
+    if (t == cur) return;
+    _turnGo(vp, turnOffset(us, _turnLen, t, cur, _turnOffsetOf(vp)));
+  }
+
+  Widget _turnButton(AppLocalizations l10n, int d) {
+    final v = _laidMode.isVertical;
+    final next = d > 0;
+    return Positioned(
+      top: v ? (next ? null : _padding.top) : 0,
+      bottom: v ? (next ? 0 : null) : 0,
+      left: v ? 0 : (next ? null : 0),
+      right: v ? 0 : (next ? 0 : null),
+      child: v
+          ? Align(
+              alignment: Alignment.topCenter,
+              heightFactor: 1,
+              child: _turnIcon(l10n, d),
+            )
+          : Center(child: _turnIcon(l10n, d)),
+    );
+  }
+
+  Widget _turnIcon(AppLocalizations l10n, int d) => IconButton(
+    tooltip: d > 0 ? l10n.pageNext : l10n.pagePrev,
+    constraints: const BoxConstraints(
+      minWidth: KkjTokens.spacingHitMinAndroid,
+      minHeight: KkjTokens.spacingHitMinAndroid,
+    ),
+    icon: Icon(
+      _laidMode.isVertical
+          ? (d > 0 ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up)
+          : (d > 0 ? Icons.chevron_right : Icons.chevron_left),
+    ),
+    onPressed: () => _turnBy(d),
+  );
 
   /// Ends a running zoom animation at its target.
   void _snap() {
@@ -3761,6 +3875,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final pa = _touches[_gA], pb = _touches[_gB];
     if (pa == null || pb == null) return;
     final focal = (pa + pb) / 2;
+    _turnBegin();
+    _turnVel = 0; // a pinch release settles by position
     // The request counts from the unsnapped start scale, so a long pinch
     // leaves the snap (spec zoom.snap, "Releasing").
     // Once a pull has begun the gesture stays a scroll: the spread of the
@@ -3845,6 +3961,15 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           e.pointer == _firstId &&
           _touches.length == 1 &&
           _pages.length > 1) {
+        _turnBegin();
+        if (_isTurn) {
+          final dt = e.timeStamp - _turnT;
+          if (_turnT > Duration.zero && dt > Duration.zero) {
+            final a = _laidMode.isVertical ? e.delta.dy : e.delta.dx;
+            _turnVel = _turnVel * 0.5 - 0.5 * a / (dt.inMicroseconds / 1e6);
+          }
+          _turnT = e.timeStamp;
+        }
         _panBy(e.delta, pull: true);
         return;
       }
@@ -3873,6 +3998,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   void _up(PointerUpEvent e) {
     final vp = _vp;
+    _upT = e.timeStamp;
     _noteStylus(e);
     _three.release(e.pointer);
     if (e.pointer == _lpPointer) {
@@ -3998,6 +4124,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_touches.isEmpty && _pointer == null) {
       _mode = _Mode.none;
       _endPull();
+      _turnSettle();
     }
   }
 
@@ -4587,6 +4714,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                   ),
                 ),
               ),
+              if (_isTurn && _pages.length > 1) ...[
+                _turnButton(l10n, -1),
+                _turnButton(l10n, 1),
+              ],
               if (_chip != null)
                 Positioned(
                   top: minTop,

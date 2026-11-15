@@ -402,6 +402,8 @@
   },
   "conflictResolveFailed": "Could not resolve. Try again.",
   "viewOptions": "View options",
+  "pagePrev": "Previous page",
+  "pageNext": "Next page",
   "viewScroll": "Scroll",
   "viewTurn": "Page turn",
   "viewVertical": "Vertical",

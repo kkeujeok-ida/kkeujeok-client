@@ -1364,6 +1364,18 @@ abstract class AppLocalizations {
   /// **'View options'**
   String get viewOptions;
 
+  /// No description provided for @pagePrev.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get pagePrev;
+
+  /// No description provided for @pageNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get pageNext;
+
   /// No description provided for @viewScroll.
   ///
   /// In en, this message translates to:
