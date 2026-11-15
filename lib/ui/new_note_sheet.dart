@@ -64,6 +64,7 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
   final _title = TextEditingController();
   late String _background;
   late String _orientation;
+  late String _paper;
   String? _coverId;
   bool _saving = false;
   bool _failed = false;
@@ -74,6 +75,7 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
     final d = ref.read(newNoteDefaultsStoreProvider).read();
     _background = d.background;
     _orientation = d.orientation;
+    _paper = d.paper;
   }
 
   @override
@@ -95,6 +97,7 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
             title: _title.text,
             background: _background,
             orientation: _orientation,
+            paper: _paper,
             coverId: _coverId,
           );
       if (mounted) Navigator.of(context).pop(note);
@@ -123,6 +126,14 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
       'lined': l10n.backgroundLined,
       'grid': l10n.backgroundGrid,
       'dot': l10n.backgroundDot,
+      'grid-s': l10n.backgroundGridSmall,
+      'cornell': l10n.backgroundCornell,
+      'lined-wide': l10n.backgroundLinedWide,
+    };
+    final papers = {
+      'white': l10n.paperWhite,
+      'cream': l10n.paperCream,
+      'black': l10n.paperBlack,
     };
     final orientations = {
       'portrait': l10n.orientationPortrait,
@@ -187,9 +198,20 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
                     value: _background,
                     options: backgrounds,
                     landscape: _orientation == 'landscape',
+                    paper: _paper,
                     enabled: !_saving,
                     onChanged: (v) => setState(() => _background = v),
                   ),
+                  const SizedBox(height: KkjTokens.spacing3),
+                  _Group(
+                    title: l10n.pagePaper,
+                    value: _paper,
+                    options: papers,
+                    enabled: !_saving,
+                    onChanged: (v) => setState(() => _paper = v),
+                  ),
+                  if (_paper == 'black')
+                    Text(l10n.paperBlackHint, style: theme.textTheme.bodySmall),
                   const SizedBox(height: KkjTokens.spacing3),
                   _Group(
                     title: l10n.pageOrientation,
@@ -357,6 +379,7 @@ class _BackgroundGroup extends StatelessWidget {
     required this.value,
     required this.options,
     required this.landscape,
+    required this.paper,
     required this.enabled,
     required this.onChanged,
   });
@@ -365,6 +388,7 @@ class _BackgroundGroup extends StatelessWidget {
   final String value;
   final Map<String, String> options;
   final bool landscape;
+  final String paper;
   final bool enabled;
   final ValueChanged<String> onChanged;
 
@@ -427,6 +451,7 @@ class _BackgroundGroup extends StatelessWidget {
                               e.key,
                               pageW,
                               pageH,
+                              paper,
                             ),
                           ),
                         ),
@@ -454,8 +479,9 @@ class _BackgroundGroup extends StatelessWidget {
 /// Paints the `page.background` rule scaled to the preview. Hairlines are kept
 /// at least one logical pixel so they stay visible at thumbnail size.
 class _BackgroundPreviewPainter extends CustomPainter {
-  _BackgroundPreviewPainter(this.kind, this.pageW, this.pageH);
+  _BackgroundPreviewPainter(this.kind, this.pageW, this.pageH, this.paper);
   final String kind;
+  final String paper;
   final double pageW, pageH;
 
   static Color _hex(String h) =>
@@ -463,7 +489,7 @@ class _BackgroundPreviewPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bg = pageBackground(kind, pageW, pageH);
+    final bg = pageBackground(kind, pageW, pageH, paper);
     final k = size.width / pageW;
     canvas.clipRect(Offset.zero & size);
     canvas.drawRect(
@@ -489,5 +515,8 @@ class _BackgroundPreviewPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BackgroundPreviewPainter old) =>
-      old.kind != kind || old.pageW != pageW || old.pageH != pageH;
+      old.kind != kind ||
+      old.paper != paper ||
+      old.pageW != pageW ||
+      old.pageH != pageH;
 }

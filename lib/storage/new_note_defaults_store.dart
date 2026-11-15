@@ -4,7 +4,7 @@ import '../model/note.dart';
 
 const _orientations = {'portrait', 'landscape'};
 
-/// Background and orientation of the note created last on this device.
+/// Background, paper color and orientation of the note created last on this device.
 /// A device setting (SharedPreferences), not note data: it survives log out
 /// and disconnect.
 class NewNoteDefaultsStore {
@@ -16,37 +16,42 @@ class NewNoteDefaultsStore {
 
   static const _bgKey = 'newNoteBackground';
   static const _orKey = 'newNoteOrientation';
+  static const _paperKey = 'newNotePaper';
 
   // Set by write(): this run's choice wins even if persisting it failed.
-  ({String background, String orientation})? _session;
+  ({String background, String orientation, String paper})? _session;
 
   /// `plain`/`portrait` when nothing valid is stored.
-  ({String background, String orientation}) read() {
+  ({String background, String orientation, String paper}) read() {
     final session = _session;
     if (session != null) return session;
     try {
       final b = _prefs?.getString(_bgKey);
       final o = _prefs?.getString(_orKey);
-      if (b != null || o != null) {
+      final pa = _prefs?.getString(_paperKey);
+      if (b != null || o != null || pa != null) {
         return (
           background: backgrounds.contains(b) ? b! : 'plain',
           orientation: _orientations.contains(o) ? o! : 'portrait',
+          paper: papers.contains(pa) ? pa! : 'white',
         );
       }
     } catch (_) {
       // A value of the wrong type is treated as nothing stored.
     }
-    return (background: 'plain', orientation: 'portrait');
+    return (background: 'plain', orientation: 'portrait', paper: 'white');
   }
 
   Future<void> write({
     required String background,
     required String orientation,
+    String paper = 'white',
   }) async {
-    _session = (background: background, orientation: orientation);
+    _session = (background: background, orientation: orientation, paper: paper);
     try {
       await _prefs?.setString(_bgKey, background);
       await _prefs?.setString(_orKey, orientation);
+      await _prefs?.setString(_paperKey, paper);
     } catch (_) {
       // Save failed: the values still apply for this session.
     }

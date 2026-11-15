@@ -1778,4 +1778,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String settingsSearchCount(int count) {
     return '결과 $count개';
   }
+
+  @override
+  String get backgroundGridSmall => '촘촘한 모눈';
+
+  @override
+  String get backgroundCornell => '코넬';
+
+  @override
+  String get backgroundLinedWide => '넓은 줄';
+
+  @override
+  String get pagePaper => '속지색';
+
+  @override
+  String get paperWhite => '흰색';
+
+  @override
+  String get paperCream => '크림';
+
+  @override
+  String get paperBlack => '검정';
+
+  @override
+  String get paperBlackHint => '검은 속지에서는 흰색 같은 밝은 펜색이 잘 보여요.';
+
+  @override
+  String pagePaperChanged(int n) {
+    return '$n페이지 속지색을 바꿨어요';
+  }
+
+  @override
+  String pagesPaperChanged(int count) {
+    return '$count장의 속지색을 바꿨어요';
+  }
 }

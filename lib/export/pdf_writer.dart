@@ -159,7 +159,7 @@ Future<Uint8List> buildPdf({
 }
 
 void _background(PdfGraphics g, Map<String, dynamic> p, double w, double h) {
-  final bg = pageBackground(patternOf(p['background']), w, h);
+  final bg = pageBackground(patternOf(p['background']), w, h, p['paper']);
   final lines = bg['lines'] as List, dots = bg['dots'] as List;
   if (lines.isNotEmpty) {
     g.setStrokeColor(_color(bg['lineColor']));

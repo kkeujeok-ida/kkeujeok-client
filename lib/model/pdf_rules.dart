@@ -11,7 +11,15 @@ const pdfMaxPages = 500;
 /// First 5 bytes of a PDF (`%PDF-`) as hex.
 const pdfHeadHex = '255044462d';
 
-const _patterns = {'plain', 'lined', 'grid', 'dot'};
+const _patterns = {
+  'plain',
+  'lined',
+  'grid',
+  'dot',
+  'grid-s',
+  'cornell',
+  'lined-wide',
+};
 
 bool _num(Object? v) => v is num && v.isFinite;
 bool _rect(Object? v) => v is List && v.length == 4 && v.every(_num);

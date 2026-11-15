@@ -1216,6 +1216,7 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     required String title,
     required String background,
     required String orientation,
+    String paper = 'white',
     String? coverId,
   }) async {
     final current = state.value ?? await _load();
@@ -1227,6 +1228,7 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
       ],
       background: background,
       orientation: orientation,
+      paper: paper,
       noteId: newId(),
       pageId: newId(),
       pageRev: newId(),
@@ -1241,7 +1243,7 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     await ref.read(noteStoreProvider).write(note);
     await ref
         .read(newNoteDefaultsStoreProvider)
-        .write(background: background, orientation: orientation);
+        .write(background: background, orientation: orientation, paper: paper);
     await _place(note, current);
     return note;
   }

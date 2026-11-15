@@ -124,6 +124,45 @@ Map<String, dynamic> _textEntry(Map<String, dynamic> e, Set<String> fonts) {
   };
 }
 
+/// `export.paper`: paper colors and pattern counts per page.
+Map<String, dynamic> exportPaper(Map<String, dynamic> input) {
+  final entries = <Map<String, dynamic>>[];
+  final custom = <String>{};
+  for (final p in (input['pages'] as List).cast<Map<String, dynamic>>()) {
+    final bgv = p['background'];
+    if (isCustomBackground(bgv)) {
+      final a = (bgv as Map)['asset'] as String;
+      custom.add(a);
+      entries.add({
+        'background': 'custom',
+        'custom': {'asset': a},
+        'lines': 0,
+        'dots': 0,
+      });
+      continue;
+    }
+    final name = patternOf(bgv);
+    final bg = pageBackground(
+      name,
+      p['width'] as num,
+      p['height'] as num,
+      p['paper'],
+    );
+    entries.add({
+      'background': name,
+      'paper': bg['paper'],
+      'lineColor': bg['lineColor'],
+      'dotColor': bg['dotColor'],
+      'lines': (bg['lines'] as List).length,
+      'dots': (bg['dots'] as List).length,
+    });
+  }
+  return {
+    'pages': entries,
+    if (custom.isNotEmpty) 'customAssets': custom.toList()..sort(),
+  };
+}
+
 /// `export.plan`: the PDF content, or `{error}` (range error, or
 /// `assetMissing` with the missing hashes).
 Map<String, dynamic> exportPlan(
@@ -146,7 +185,7 @@ Map<String, dynamic> exportPlan(
       (e) => e is Map && e['type'] == 'stroke' && e['tool'] == 'tape',
     );
     if (ref != null && !raster) pdfAssets.add(ref['asset'] as String);
-    final bg = pageBackground(patternOf(p['background']), w, h);
+    final bg = pageBackground(patternOf(p['background']), w, h, p['paper']);
     // A PDF page has no paper, no pattern: the original page is the ground.
     final nLines = isPdf ? 0 : (bg['lines'] as List).length;
     final nDots = isPdf ? 0 : (bg['dots'] as List).length;
@@ -230,11 +269,7 @@ Map<String, dynamic> exportPlan(
       'height': h,
       'orientation': w > h ? 'landscape' : 'portrait',
       'paper': ?(isPdf ? null : bg['paper']),
-      'background': isPdf
-          ? 'pdf'
-          : const {'lined', 'grid', 'dot'}.contains(p['background'])
-          ? p['background']
-          : 'plain',
+      'background': isPdf ? 'pdf' : patternOf(p['background']),
       'lines': nLines,
       'dots': nDots,
       'shapes': {'min': min, 'max': max},

@@ -1871,4 +1871,39 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get backgroundGridSmall => 'Small grid';
+
+  @override
+  String get backgroundCornell => 'Cornell';
+
+  @override
+  String get backgroundLinedWide => 'Wide lined';
+
+  @override
+  String get pagePaper => 'Paper color';
+
+  @override
+  String get paperWhite => 'White';
+
+  @override
+  String get paperCream => 'Cream';
+
+  @override
+  String get paperBlack => 'Black';
+
+  @override
+  String get paperBlackHint =>
+      'On black paper, light pen colors such as white show best.';
+
+  @override
+  String pagePaperChanged(int n) {
+    return 'Changed paper color of page $n';
+  }
+
+  @override
+  String pagesPaperChanged(int count) {
+    return 'Changed paper color of $count pages';
+  }
 }

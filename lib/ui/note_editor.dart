@@ -5306,6 +5306,14 @@ class _OverviewHost implements PageOverviewHost {
   });
 
   @override
+  String? setPaper(List<String> ids, String paper) => _do({
+    'op': 'setPaper',
+    'items': [
+      for (final id in ids) {'pageId': id, 'paper': paper},
+    ],
+  });
+
+  @override
   String? setOrientation(String id, String orientation) => _do({
     'op': 'setPageOrientation',
     'pageId': id,

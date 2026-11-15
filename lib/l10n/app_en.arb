@@ -1119,5 +1119,29 @@
         "type": "int"
       }
     }
+  },
+  "backgroundGridSmall": "Small grid",
+  "backgroundCornell": "Cornell",
+  "backgroundLinedWide": "Wide lined",
+  "pagePaper": "Paper color",
+  "paperWhite": "White",
+  "paperCream": "Cream",
+  "paperBlack": "Black",
+  "paperBlackHint": "On black paper, light pen colors such as white show best.",
+  "pagePaperChanged": "Changed paper color of page {n}",
+  "@pagePaperChanged": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesPaperChanged": "Changed paper color of {count} pages",
+  "@pagesPaperChanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

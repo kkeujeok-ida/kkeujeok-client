@@ -50,6 +50,7 @@ abstract class PageOverviewHost {
 
   /// Story 6.8. One undo step however many pages.
   String? setBackground(List<String> ids, String background);
+  String? setPaper(List<String> ids, String paper);
   String? setOrientation(String id, String orientation);
 }
 
@@ -62,7 +63,16 @@ class PageOverviewResult {
   final List<String> select;
 }
 
-const _backgroundNames = ['plain', 'lined', 'grid', 'dot'];
+const _backgroundNames = [
+  'plain',
+  'lined',
+  'grid',
+  'dot',
+  'grid-s',
+  'cornell',
+  'lined-wide',
+];
+const _paperNames = ['white', 'cream', 'black'];
 
 /// Story 6.2: the full-screen page overview. Pops with the tapped page index,
 /// or null when closed. Story 6.4: [+] and the ⋯ menu add, duplicate and
@@ -193,6 +203,14 @@ class _PageOverviewState extends State<PageOverview> {
       'lined': l.backgroundLined,
       'grid': l.backgroundGrid,
       'dot': l.backgroundDot,
+      'grid-s': l.backgroundGridSmall,
+      'cornell': l.backgroundCornell,
+      'lined-wide': l.backgroundLinedWide,
+    };
+    final papers = {
+      'white': l.paperWhite,
+      'cream': l.paperCream,
+      'black': l.paperBlack,
     };
     return showDialog<String>(
       context: context,
@@ -204,6 +222,12 @@ class _PageOverviewState extends State<PageOverview> {
               onPressed: () => Navigator.of(context).pop(b),
               child: Text(names[b]!),
             ),
+          const Divider(),
+          for (final b in _paperNames)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop('paper:$b'),
+              child: Text('${l.pagePaper}: ${papers[b]!}'),
+            ),
         ],
       ),
     );
@@ -214,11 +238,21 @@ class _PageOverviewState extends State<PageOverview> {
     if (b == null || !mounted) return;
     final l = AppLocalizations.of(context);
     final first = host.pages.indexWhere((p) => p['id'] == ids.first);
-    final text = ids.length == 1
-        ? l.pageBackgroundChanged(first + 1)
-        : l.pagesBackgroundChanged(ids.length);
+    final paper = b.startsWith('paper:') ? b.substring(6) : null;
+    var text = paper != null
+        ? (ids.length == 1
+              ? l.pagePaperChanged(first + 1)
+              : l.pagesPaperChanged(ids.length))
+        : (ids.length == 1
+              ? l.pageBackgroundChanged(first + 1)
+              : l.pagesBackgroundChanged(ids.length));
+    // Black paper: only a hint about pen colors, nothing is changed.
+    if (paper == 'black') text = '$text ${l.paperBlackHint}';
     final d = host.undoDepth;
-    if (host.setBackground(ids, b) != null) return;
+    final err = paper != null
+        ? host.setPaper(ids, paper)
+        : host.setBackground(ids, b);
+    if (err != null) return;
     _leaveSelection();
     // Nothing changed: no record, so no message and no Undo for another edit.
     if (host.undoDepth > d) _note(text, undo: true);

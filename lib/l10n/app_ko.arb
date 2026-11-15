@@ -1048,5 +1048,29 @@
         "type": "int"
       }
     }
+  },
+  "backgroundGridSmall": "촘촘한 모눈",
+  "backgroundCornell": "코넬",
+  "backgroundLinedWide": "넓은 줄",
+  "pagePaper": "속지색",
+  "paperWhite": "흰색",
+  "paperCream": "크림",
+  "paperBlack": "검정",
+  "paperBlackHint": "검은 속지에서는 흰색 같은 밝은 펜색이 잘 보여요.",
+  "pagePaperChanged": "{n}페이지 속지색을 바꿨어요",
+  "@pagePaperChanged": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesPaperChanged": "{count}장의 속지색을 바꿨어요",
+  "@pagesPaperChanged": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'note.dart' show effectivePaper, isCustomBackground;
 import 'pdf_rules.dart' show isPdfBackground;
 
 // spec/invert.md (All Dark): display-only color rules. Never stored or exported.
@@ -121,13 +122,32 @@ Map<String, Object?> invertBackground(Object? background) => {
   if (background == 'dot') 'dot': invertColor(dotHex),
 };
 
-/// `invert.layers`.
+/// All Dark inverts a page only when it is a white-paper pattern page: not a
+/// PDF, not a custom image, not cream or black paper (`invert.paperColor`).
+bool pageInverts(Map page) =>
+    !isPdfBackground(page['background']) &&
+    !isCustomBackground(page['background']) &&
+    effectivePaper(page['paper']) == 'white';
+
+const _paperHex = {'cream': '#fbf5df', 'black': '#16171a'};
+
+/// `invert.layers` (with `invert.paperColor`).
 Map<String, Object?> invertLayers(Map<String, Object?> i) {
   const none = {'invert': false, 'how': 'none'};
   final layer = i['layer'];
   if (layer == 'cover' || layer == 'pdf') return none;
   final page = i['page'];
   if (page is Map && isPdfBackground(page['background'])) return none;
+  if (page is Map && !pageInverts(page)) {
+    final hex = _paperHex[effectivePaper(page['paper'])];
+    return {
+      ...none,
+      if (layer == 'paper' &&
+          hex != null &&
+          !isCustomBackground(page['background']))
+        'color': hex,
+    };
+  }
   if (layer == 'paper') return {'invert': true, 'how': 'paper'};
   if (layer == 'pattern') return {'invert': true, 'how': 'pattern'};
   final e = i['element'];

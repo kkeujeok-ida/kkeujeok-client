@@ -1,9 +1,31 @@
 import 'number.dart';
 
 /// Highest `formatVersion` this client reads and writes.
-const supportedFormatVersion = 2;
+const supportedFormatVersion = 3;
 
-const backgrounds = {'plain', 'lined', 'grid', 'dot'};
+const backgrounds = {
+  'plain',
+  'lined',
+  'grid',
+  'dot',
+  'grid-s',
+  'cornell',
+  'lined-wide',
+};
+
+const papers = ['white', 'cream', 'black'];
+
+/// The page `paper` as drawn: one of [papers], else `white` (spec/page-background.md).
+String effectivePaper(Object? paper) =>
+    paper is String && papers.contains(paper) ? paper : 'white';
+
+/// A `type: "custom"` background with a 64-hex `asset` (spec/custom.md); a
+/// malformed one is read as plain. Drawing the image is Story 32.5.
+bool isCustomBackground(Object? bg) =>
+    bg is Map &&
+    bg['type'] == 'custom' &&
+    bg['asset'] is String &&
+    RegExp(r'^[0-9a-f]{64}$').hasMatch(bg['asset'] as String);
 
 enum ReadStatus { ok, unsupportedVersion, unreadable }
 
@@ -143,10 +165,11 @@ bool _validNote(Map<String, dynamic> m) {
       pages.every(_validPage);
 }
 
-/// A pattern name, or a `type: "pdf"` object of any shape (a malformed one is
+/// A pattern name, or a `type: "pdf"` or `"custom"` object of any shape (a malformed one is
 /// kept as it is and read as plain, spec/pdf.md).
 bool _validBackground(Object? b) =>
-    backgrounds.contains(b) || (b is Map && b['type'] == 'pdf');
+    backgrounds.contains(b) ||
+    (b is Map && (b['type'] == 'pdf' || b['type'] == 'custom'));
 
 bool _validPage(Object? p) {
   if (p is! Map<String, dynamic>) return false;

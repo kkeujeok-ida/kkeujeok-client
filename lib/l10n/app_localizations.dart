@@ -3289,6 +3289,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 result} other{{count} results}}'**
   String settingsSearchCount(int count);
+
+  /// No description provided for @backgroundGridSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small grid'**
+  String get backgroundGridSmall;
+
+  /// No description provided for @backgroundCornell.
+  ///
+  /// In en, this message translates to:
+  /// **'Cornell'**
+  String get backgroundCornell;
+
+  /// No description provided for @backgroundLinedWide.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide lined'**
+  String get backgroundLinedWide;
+
+  /// No description provided for @pagePaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper color'**
+  String get pagePaper;
+
+  /// No description provided for @paperWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get paperWhite;
+
+  /// No description provided for @paperCream.
+  ///
+  /// In en, this message translates to:
+  /// **'Cream'**
+  String get paperCream;
+
+  /// No description provided for @paperBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get paperBlack;
+
+  /// No description provided for @paperBlackHint.
+  ///
+  /// In en, this message translates to:
+  /// **'On black paper, light pen colors such as white show best.'**
+  String get paperBlackHint;
+
+  /// No description provided for @pagePaperChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed paper color of page {n}'**
+  String pagePaperChanged(int n);
+
+  /// No description provided for @pagesPaperChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed paper color of {count} pages'**
+  String pagesPaperChanged(int count);
 }
 
 class _AppLocalizationsDelegate

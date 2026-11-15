@@ -1,4 +1,5 @@
-import '../model/note.dart' show copyJsonValue, supportedFormatVersion;
+import '../model/note.dart'
+    show backgrounds, copyJsonValue, isCustomBackground, supportedFormatVersion;
 import '../model/pdf_rules.dart' show isPdfBackground;
 
 /// Spec `merge`: page by page, then page order, then note fields. Pure: no
@@ -19,7 +20,7 @@ const _knownTop = {
   'pages',
 };
 const _knownMeta = ['title', 'coverId'];
-const _backgrounds = {'plain', 'lined', 'grid', 'dot'};
+
 const lineageMax = 16;
 
 /// Spec `merge`: `{result: merged, ...}`, `{result: unsupportedVersion}` or
@@ -289,8 +290,9 @@ Map<String, Object?> _merge(
   final readOnly = [
     for (final id in u)
       if (result.containsKey(id) &&
-          !(_backgrounds.contains(result[id]!['background']) ||
-              isPdfBackground(result[id]!['background'])))
+          !(backgrounds.contains(result[id]!['background']) ||
+              isPdfBackground(result[id]!['background']) ||
+              isCustomBackground(result[id]!['background'])))
         id,
   ];
   var seen = (ctx['lastSeenRemoteSeq'] as num);

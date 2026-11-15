@@ -944,7 +944,7 @@ class PagePainter extends CustomPainter {
       ..scale(vp.scale)
       ..clipRect(Rect.fromLTWH(0, 0, w, h));
 
-    final inv = invert && !isPdfBackground(page['background']);
+    final inv = invert && pageInverts(page);
     Color shown(Object? hex) => inv
         ? Color.fromARGB(
             255,
@@ -953,7 +953,12 @@ class PagePainter extends CustomPainter {
             invertColor('$hex')[2],
           )
         : parseColor(hex);
-    final bg = _bg ??= pageBackground(patternOf(page['background']), w, h);
+    final bg = _bg ??= pageBackground(
+      patternOf(page['background']),
+      w,
+      h,
+      page['paper'],
+    );
     canvas.drawRect(
       Rect.fromLTWH(0, 0, w, h),
       Paint()

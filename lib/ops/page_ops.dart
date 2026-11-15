@@ -11,10 +11,9 @@ const pageOpNames = {
   'movePages',
   'setPageOrder',
   'setPageBackground',
+  'setPaper',
   'setPageOrientation',
 };
-
-const _backgrounds = ['plain', 'lined', 'grid', 'dot'];
 
 OpResult _err(String code) => OpResult.error(code);
 OpResult _unchanged(Note n) => OpResult.ok(n, null);
@@ -51,6 +50,7 @@ OpResult applyPageOp(Note note, Map<String, dynamic> op, Ctx ctx) =>
       'movePages' => _movePages(note, op, ctx),
       'setPageOrder' => _setPageOrder(note, op, ctx),
       'setPageBackground' => _setPageBackground(note, op, ctx),
+      'setPaper' => _setPaper(note, op, ctx),
       'setPageOrientation' => _setPageOrientation(note, op, ctx),
       _ => _err('unknownOp'),
     };
@@ -68,7 +68,7 @@ OpResult _addPage(Note note, Map<String, dynamic> op, Ctx ctx) {
     'id': ctx.pageIds[0],
     'width': ref['width'],
     'height': ref['height'],
-    'background': _backgrounds.contains(ref['background'])
+    'background': backgrounds.contains(ref['background'])
         ? ref['background']
         : 'plain',
     'rev': '',
@@ -235,7 +235,7 @@ OpResult _setPageBackground(Note note, Map<String, dynamic> op, Ctx ctx) {
   if (_hasDup([for (final it in items) it['pageId']])) {
     return _err('duplicateId');
   }
-  if (items.any((it) => !_backgrounds.contains(it['background']))) {
+  if (items.any((it) => !backgrounds.contains(it['background']))) {
     return _err('invalidBackground');
   }
   // A PDF page keeps its background: the whole list is refused.
@@ -245,6 +245,13 @@ OpResult _setPageBackground(Note note, Map<String, dynamic> op, Ctx ctx) {
   };
   if (items.any((it) => pdfIds.contains(it['pageId']))) {
     return _err('pdfBackground');
+  }
+  final customIds = {
+    for (final p in note.pages)
+      if (isCustomBackground(p['background'])) p['id'],
+  };
+  if (items.any((it) => customIds.contains(it['pageId']))) {
+    return _err('customBackground');
   }
   final want = {for (final it in items) it['pageId']: it['background']};
   final json = note.copyJson();
@@ -262,6 +269,47 @@ OpResult _setPageBackground(Note note, Map<String, dynamic> op, Ctx ctx) {
     'op': 'setPageBackground',
     'items': back,
   });
+}
+
+OpResult _setPaper(Note note, Map<String, dynamic> op, Ctx ctx) {
+  final items = (op['items'] as List).cast<Map>();
+  final have = {for (final p in note.pages) p['id']};
+  if (items.any((it) => !have.contains(it['pageId']))) {
+    return _err('pageNotFound');
+  }
+  if (_hasDup([for (final it in items) it['pageId']])) {
+    return _err('duplicateId');
+  }
+  if (items.any((it) => !papers.contains(it['paper']))) {
+    return _err('invalidPaper');
+  }
+  final paperless = {
+    for (final p in note.pages)
+      if (isPdfBackground(p['background']) ||
+          isCustomBackground(p['background']))
+        p['id'],
+  };
+  if (items.any((it) => paperless.contains(it['pageId']))) {
+    return _err('paperlessBackground');
+  }
+  final want = {for (final it in items) it['pageId']: it['paper']};
+  final json = note.copyJson();
+  final back = <Map<String, dynamic>>[];
+  var k = 0;
+  for (final page in _pagesOf(json)) {
+    final w = want[page['id']];
+    final old = effectivePaper(page['paper']);
+    if (w == null || w == old) continue;
+    back.add({'pageId': page['id'], 'paper': old});
+    if (w == 'white') {
+      page.remove('paper');
+    } else {
+      page['paper'] = w;
+    }
+    _stamp(page, ctx, ctx.revs[k++]);
+  }
+  if (back.isEmpty) return _unchanged(note);
+  return OpResult.ok(Note.trusted(json), {'op': 'setPaper', 'items': back});
 }
 
 OpResult _setPageOrientation(Note note, Map<String, dynamic> op, Ctx ctx) {

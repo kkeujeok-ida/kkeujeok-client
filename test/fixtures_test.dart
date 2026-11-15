@@ -968,6 +968,24 @@ final Map<String, void Function(Case)> runners = {
   'export.fileName': (c) =>
       _same(exportFileName(_json(c['input'])), c['expected']),
   'export.plan': _exportPlanCase,
+  'page.paper': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      pageBackground(
+        i['background'] as String,
+        i['width'] as num,
+        i['height'] as num,
+        i['paper'],
+      ),
+      c['expected'],
+    );
+  },
+  'note.paper': (c) => runners['note.formatVersion']!(c),
+  'ops.setPaper': _runOp,
+  'ops.setNewBackground': _runOp,
+  'invert.paperColor': (c) =>
+      _same(invertLayers(_json(c['input'])), c['expected']),
+  'export.paper': (c) => _same(exportPaper(_json(c['input'])), c['expected']),
   'page.background': (c) {
     final i = c['input'] as Map<String, dynamic>;
     _same(
@@ -1312,13 +1330,7 @@ const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
-  // Epic 32 (Story 32.1): runners arrive with 32.2 (Android) and 32.3 (web); formatVersion 3 too.
-  'page.paper',
-  'note.paper',
-  'ops.setPaper',
-  'ops.setNewBackground',
-  'invert.paperColor',
-  'export.paper',
+  // Epic 32 (Story 32.1): the paper rules have runners (32.2); the custom.* ones arrive with 32.5.
   'custom.accept',
   'custom.coverId',
   'custom.referencedAssets',
