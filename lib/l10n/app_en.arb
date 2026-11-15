@@ -883,6 +883,8 @@
     }
   },
   "exportMenu": "Export",
+  "exportPngMenu": "Export PNG",
+  "exportPngSoon": "PNG export is coming soon",
   "exportTitle": "Export as PDF",
   "exportRangeAll": "All pages",
   "exportRangeCurrent": "Current page",

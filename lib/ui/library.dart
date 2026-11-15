@@ -1276,6 +1276,7 @@ class _PageThumbState extends ConsumerState<_PageThumb> {
         cache: _cache,
         pdf: _pdf,
         repaint: _pdf,
+        checker: true,
       ),
     ),
   );

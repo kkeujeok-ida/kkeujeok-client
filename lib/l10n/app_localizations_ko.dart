@@ -1438,6 +1438,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportMenu => '내보내기';
 
   @override
+  String get exportPngMenu => 'PNG 내보내기';
+
+  @override
+  String get exportPngSoon => 'PNG 내보내기는 곧 제공됩니다';
+
+  @override
   String get exportTitle => 'PDF 내보내기';
 
   @override

@@ -1509,6 +1509,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportMenu => 'Export';
 
   @override
+  String get exportPngMenu => 'Export PNG';
+
+  @override
+  String get exportPngSoon => 'PNG export is coming soon';
+
+  @override
   String get exportTitle => 'Export as PDF';
 
   @override

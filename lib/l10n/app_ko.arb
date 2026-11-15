@@ -829,6 +829,8 @@
     }
   },
   "exportMenu": "내보내기",
+  "exportPngMenu": "PNG 내보내기",
+  "exportPngSoon": "PNG 내보내기는 곧 제공됩니다",
   "exportTitle": "PDF 내보내기",
   "exportRangeAll": "전체",
   "exportRangeCurrent": "현재 페이지",

@@ -45,6 +45,8 @@ import '../ops/resolve_conflict.dart';
 import '../render/asset_images.dart';
 import '../render/pdf_pages.dart';
 import '../model/pdf_rules.dart' show isPdfBackground;
+import '../model/canvas_rules.dart';
+import '../export/canvas_png.dart';
 import '../render/page_painter.dart';
 import '../render/selection_painter.dart';
 import '../render/zoom_snap.dart';
@@ -1751,6 +1753,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     Offset d, {
     bool abs = false,
   }) {
+    if (_isCanvas) return; // one fixed page: nothing to pull in
     final v = _laidMode.isVertical;
     final lost = v
         ? cand.offset.dy - c.offset.dy
@@ -2178,7 +2181,23 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   /// The note was made in a newer format: shown, never edited (Story 3.17).
   bool get _readOnly =>
-      ref.read(noteSyncProvider(widget.note.noteId)).newVersion;
+      ref.read(noteSyncProvider(widget.note.noteId)).newVersion ||
+      _modeReadOnly;
+
+  // spec/canvas.md canvas.kind: a canvas has no page UI; an unknown kind or
+  // invalid canvas is viewed only and never written back.
+  CanvasMode get _cmode => canvasMode(_history.note);
+  bool get _isCanvas => _cmode == CanvasMode.canvas;
+  bool get _modeReadOnly => _cmode == CanvasMode.readOnly;
+
+  Future<void> _exportPng() async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await exportCanvasPng(_history.note.toJson());
+    } on UnimplementedError {
+      if (mounted) _snack(l10n.exportPngSoon);
+    }
+  }
 
   /// `lastSeenRemoteSeq` is taken; the answer is the page ids with an
   /// unresolved conflict, or null when `sync.json` could not be read (the
@@ -2703,15 +2722,29 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     return low ? _toolbarHeight + KkjTokens.spacing3 : KkjTokens.spacing3;
   }
 
-  PageViewport _clamp(PageViewport v) =>
-      v.clamped(_size, _pageW, _pageH, _padding, extraBottom: _extraBottom);
+  // A canvas never zooms out past its whole-canvas fit.
+  double get _minZoom => _isCanvas
+      ? PageViewport.fit(_size, _pageW, _pageH, _padding).scale
+      : PageViewport.zoomMin;
+
+  PageViewport _clamp(PageViewport v) {
+    if (v.scale < _minZoom) v = PageViewport(_minZoom, v.offset);
+    return v.clamped(
+      _size,
+      _pageW,
+      _pageH,
+      _padding,
+      extraBottom: _extraBottom,
+    );
+  }
 
   // Outside vertical a fit keeps the page on screen (vertical goes to the top).
   int? get _keepPage => _laidMode.isVertical ? null : _activeIndex();
 
   /// The mode's default fit: page width for vertical, the whole document
   /// height otherwise.
-  double get _fitScale => _fitScaleFor(_group(_activeIndex()));
+  double get _fitScale =>
+      _isCanvas ? _minZoom : _fitScaleFor(_group(_activeIndex()));
 
   /// Page [i] with its book partner in two-page mode (they sit 4 apart).
   Rect _group(int i) {
@@ -2753,6 +2786,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// [anchor] is the page to keep in view (default: the one on screen for a
   /// page fit, the first otherwise).
   PageViewport _laidOut(_Fit f, [int? anchor]) {
+    if (_isCanvas) f = _Fit.page;
     final rects = _geometry().rects;
     if (rects.isEmpty) return _vp ?? PageViewport(1, _padding.topLeft);
     final i = (anchor ?? (f == _Fit.page ? _activeIndex() : 0)).clamp(
@@ -2765,7 +2799,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         // The page on screen (the only one of a one-page note), whole.
         final v = PageViewport.fit(_size, r.width, r.height, _padding);
         final at = PageViewport(v.scale, v.offset - r.topLeft * v.scale);
-        return _clamp(at.zoomAbout(at.offset + r.topLeft * at.scale, at.scale));
+        return _clamp(
+          at.zoomAbout(
+            at.offset + r.topLeft * at.scale,
+            at.scale,
+            min: _minZoom,
+          ),
+        );
       case _Fit.width:
       case _Fit.free:
         if (_laidMode.isVertical) {
@@ -2949,7 +2989,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final vp = _anim.isAnimating ? _to : _vp;
     if (vp == null || _page == null) return;
     final s = zoomSnap(vp.scale * factor, _fitScale);
-    _goTo(_clamp(vp.zoomAbout(_size.center(Offset.zero), s)), _Fit.free);
+    _goTo(
+      _clamp(vp.zoomAbout(_size.center(Offset.zero), s, min: _minZoom)),
+      _Fit.free,
+    );
   }
 
   void _down(PointerDownEvent e) {
@@ -4532,9 +4575,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     const gap = KkjTokens.spacing3;
     final page = _page;
     final locked = _pageLocked;
-    final readOnly = ref.watch(
-      noteSyncProvider(widget.note.noteId).select((v) => v.newVersion),
-    );
+    final readOnly =
+        ref.watch(
+          noteSyncProvider(widget.note.noteId).select((v) => v.newVersion),
+        ) ||
+        _modeReadOnly;
+    final isCanvas = _isCanvas;
     final receiving = ref.watch(
       receiveStateProvider.select(
         (r) => r.receiving.contains(widget.note.noteId),
@@ -4892,7 +4938,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                     final right = _MoreMenu(
                       noteId: widget.note.noteId,
                       percent: ((_vp?.scale ?? 1) * 100).round(),
-                      canZoomOut: (_vp?.scale ?? 1) > PageViewport.zoomMin,
+                      canZoomOut: (_vp?.scale ?? 1) > _minZoom + 1e-9,
                       canZoomIn: (_vp?.scale ?? 1) < PageViewport.zoomMax,
                       onZoomOut: () => _zoomBy(1 / _zoomStep),
                       onZoomIn: () => _zoomBy(_zoomStep),
@@ -4910,6 +4956,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                           ? null
                           : _openHistory,
                       onExport: _openExport,
+                      canvas: isCanvas,
+                      onExportPng: _exportPng,
                     );
                     // Left-handed: the corner bundles swap sides.
                     final lefty = ref.watch(leftHandedProvider);
@@ -5081,7 +5129,12 @@ class _MoreMenu extends StatelessWidget {
     required this.onVersionHistory,
     required this.onExport,
     required this.onPages,
+    this.canvas = false,
+    this.onExportPng,
   });
+
+  final bool canvas; // no page items, PNG export (Story 33.4)
+  final VoidCallback? onExportPng;
 
   final VoidCallback onPages;
   final MenuController menu;
@@ -5116,23 +5169,25 @@ class _MoreMenu extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SyncIndicator(noteId: noteId),
-          ViewOptionsButton(
-            mode: viewMode,
-            phone: phone,
-            onChanged: onViewMode,
-          ),
-          IconButton(
-            tooltip: l10n.pageOverviewOpen,
-            constraints: const BoxConstraints(
-              minWidth: _toolbarHeight,
-              minHeight: _toolbarHeight,
+          if (!canvas)
+            ViewOptionsButton(
+              mode: viewMode,
+              phone: phone,
+              onChanged: onViewMode,
             ),
-            style: cornerButtonStyle,
-            padding: EdgeInsets.zero,
-            iconSize: 18,
-            icon: const Icon(Icons.grid_view),
-            onPressed: onPages,
-          ),
+          if (!canvas)
+            IconButton(
+              tooltip: l10n.pageOverviewOpen,
+              constraints: const BoxConstraints(
+                minWidth: _toolbarHeight,
+                minHeight: _toolbarHeight,
+              ),
+              style: cornerButtonStyle,
+              padding: EdgeInsets.zero,
+              iconSize: 18,
+              icon: const Icon(Icons.grid_view),
+              onPressed: onPages,
+            ),
           MenuAnchor(
             controller: menu,
             style: MenuStyle(
@@ -5195,8 +5250,8 @@ class _MoreMenu extends StatelessWidget {
               ),
               MenuItemButton(
                 style: item,
-                onPressed: onExport,
-                child: Text(l10n.exportMenu),
+                onPressed: canvas ? onExportPng : onExport,
+                child: Text(canvas ? l10n.exportPngMenu : l10n.exportMenu),
               ),
             ],
             builder: (context, controller, _) => IconButton(

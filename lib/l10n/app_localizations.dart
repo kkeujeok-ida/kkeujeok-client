@@ -2678,6 +2678,18 @@ abstract class AppLocalizations {
   /// **'Export'**
   String get exportMenu;
 
+  /// No description provided for @exportPngMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PNG'**
+  String get exportPngMenu;
+
+  /// No description provided for @exportPngSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG export is coming soon'**
+  String get exportPngSoon;
+
   /// No description provided for @exportTitle.
   ///
   /// In en, this message translates to:
