@@ -1057,6 +1057,34 @@
   "paperCream": "크림",
   "paperBlack": "검정",
   "paperBlackHint": "검은 속지에서는 흰색 같은 밝은 펜색이 잘 보여요.",
+  "customAddCover": "표지 추가",
+  "customAddPaper": "속지 추가",
+  "customMine": "내 이미지",
+  "customDelete": "삭제",
+  "customDeleteTitle": "이 이미지를 목록에서 삭제할까요?",
+  "customDeleteBody": "이미 사용 중인 노트는 그대로 보여요.",
+  "customUnsupported": "PNG 또는 JPEG 이미지만 추가할 수 있어요.",
+  "customTooLarge": "2MB보다 큰 이미지는 추가할 수 없어요.",
+  "customTooSmall": "이미지가 너무 작아요. 가로와 세로가 64픽셀 이상이어야 해요.",
+  "customTooManyPixels": "이미지가 너무 커요. 가로와 세로가 4096픽셀 이하여야 해요.",
+  "customLimitReached": "20개까지 추가할 수 있어요. 하나를 삭제한 뒤 다시 해 주세요.",
+  "customPaperPage": "{name} 속지 페이지를 추가했어요",
+  "@customPaperPage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "customPaperNew": "이 속지로 새 페이지 추가",
+  "customImageName": "내 이미지 {n}",
+  "@customImageName": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "pagePaperChanged": "{n}페이지 속지색을 바꿨어요",
   "@pagePaperChanged": {
     "placeholders": {

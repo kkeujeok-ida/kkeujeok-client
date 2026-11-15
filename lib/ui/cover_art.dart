@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'kk.dart';
 
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -11,6 +12,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../library/library_rules.dart';
+import '../model/custom_rules.dart' show userCoverPrefix;
+import '../storage/user_assets.dart';
+import 'custom_assets.dart';
+import 'providers.dart';
 
 const _coverDir = 'lib/design_tokens/covers/';
 
@@ -62,7 +67,9 @@ class CoverChoice extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final covers = ref.watch(coverIndexProvider).value ?? const [];
-    Widget tile(String? id, String name, Widget art) {
+    final users =
+        ref.watch(userAssetListProvider(CustomKind.cover)).value ?? const [];
+    Widget tile(String? id, String name, Widget art, {VoidCallback? onDelete}) {
       final on = id == selected;
       return Semantics(
         inMutuallyExclusiveGroup: true,
@@ -71,8 +78,13 @@ class CoverChoice extends ConsumerWidget {
         label: on ? l.coverOptionSelected(name) : l.coverOptionUnselected(name),
         excludeSemantics: true,
         onTap: enabled ? () => onChanged(id) : null,
+        customSemanticsActions: {
+          if (onDelete != null)
+            CustomSemanticsAction(label: l.customDelete): onDelete,
+        },
         child: InkWell(
           onTap: enabled ? () => onChanged(id) : null,
+          onLongPress: onDelete,
           borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
           child: Padding(
             padding: const EdgeInsets.all(KkjTokens.spacing1),
@@ -113,6 +125,34 @@ class CoverChoice extends ConsumerWidget {
         tile(null, l.coverNone, const Center(child: Icon(Icons.block))),
         for (final c in covers)
           tile(c.id, coverName(context, c), CoverArt(c.file)),
+        for (final (i, a) in users.indexed)
+          tile(
+            '$userCoverPrefix${a.hash}',
+            l.customImageName(i + 1),
+            UserImage(a.hash),
+            onDelete: () async {
+              final id = '$userCoverPrefix${a.hash}';
+              if (await deleteUserAsset(
+                    context,
+                    ref,
+                    CustomKind.cover,
+                    a.hash,
+                  ) &&
+                  id == selected) {
+                onChanged(null);
+              }
+            },
+          ),
+        addImageTile(
+          context,
+          l.customAddCover,
+          !enabled
+              ? null
+              : () async {
+                  final a = await addUserAsset(context, ref, CustomKind.cover);
+                  if (a != null) onChanged('$userCoverPrefix${a.hash}');
+                },
+        ),
       ],
     );
   }

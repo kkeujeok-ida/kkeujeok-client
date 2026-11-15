@@ -27,6 +27,7 @@ import 'folder_picker_sheet.dart';
 import 'folder_actions.dart';
 import 'folder_sidebar.dart' show NameDialog, showConfirmDialog;
 import '../l10n/app_localizations.dart';
+import '../model/custom_rules.dart' show userCoverAsset;
 import '../model/library_view.dart';
 import '../model/note.dart';
 import '../model/pdf_rules.dart' show isPdfBackground;
@@ -38,6 +39,7 @@ import '../sync/receive_scheduler.dart';
 import '../sync/upload_coordinator.dart' show UploadCoordinator;
 import 'cannot_open_sheet.dart';
 import 'cover_art.dart';
+import 'custom_assets.dart' show UserImage;
 import 'library_fab.dart';
 import 'library_sort.dart';
 import 'new_note_sheet.dart';
@@ -1141,12 +1143,21 @@ BoxDecoration _coverBox({Color? border}) => BoxDecoration(
 /// The 3:4 thumbnail place: the first page, drawn by the same painter as the
 /// writing screen, kept in its own proportions inside the card.
 class _Thumb extends StatelessWidget {
-  const _Thumb({this.page, this.disabled = false, this.child, this.coverFile});
+  const _Thumb({
+    this.page,
+    this.disabled = false,
+    this.child,
+    this.coverFile,
+    this.coverAsset,
+  });
 
   final Map<String, dynamic>? page;
 
   /// A known cover's file: drawn instead of the first page.
   final String? coverFile;
+
+  /// A user cover's image (`cover:user-<sha256>`).
+  final String? coverAsset;
   final bool disabled;
   final Widget? child;
 
@@ -1154,7 +1165,7 @@ class _Thumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = (page?['width'] as num?)?.toDouble();
     final h = (page?['height'] as num?)?.toDouble();
-    if (child == null && coverFile != null) {
+    if (child == null && (coverFile != null || coverAsset != null)) {
       return AspectRatio(
         aspectRatio: 3 / 4,
         child: DecoratedBox(
@@ -1168,7 +1179,9 @@ class _Thumb extends StatelessWidget {
             borderRadius: BorderRadius.circular(
               KkjLight.componentsCoverCardRounded,
             ),
-            child: CoverArt(coverFile!),
+            child: coverAsset != null
+                ? UserImage(coverAsset!)
+                : CoverArt(coverFile!),
           ),
         ),
       );
@@ -1495,6 +1508,7 @@ class _NoteCardState extends ConsumerState<_NoteCard> {
       thumb: _Thumb(
         page: note.pages.isEmpty ? null : note.pages.first,
         coverFile: coverFile,
+        coverAsset: userCoverAsset(coverId),
       ),
       label: label,
     );

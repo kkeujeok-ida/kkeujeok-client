@@ -39,6 +39,7 @@ import '../storage/note_store.dart';
 import '../storage/pdf_intake.dart';
 import '../storage/pen_slots_store.dart';
 import '../storage/session_hint.dart';
+import '../storage/user_assets.dart';
 import '../storage/sync_info.dart' show SyncState;
 import '../storage/sync_device_store.dart';
 import '../sync/asset_sync.dart';
@@ -439,6 +440,17 @@ final assetSyncProvider = Provider<AssetSync>((ref) {
   ref.onDispose(s.dispose);
   return s;
 });
+
+/// The user covers and papers this device lists (Story 32.5).
+final userAssetsProvider = Provider<UserAssets>(
+  (ref) => UserAssets(ref.read(noteDataProvider), ref.read(assetStoreProvider)),
+);
+
+/// The list of one kind; invalidate it after an add or a remove.
+final userAssetListProvider =
+    FutureProvider.family<List<UserAsset>, CustomKind>(
+      (ref, kind) => ref.read(userAssetsProvider).list(kind),
+    );
 
 /// Gallery, camera and the format check of the image insert.
 final imageIntakeProvider = Provider<ImageIntake>((ref) => PluginImageIntake());
@@ -1218,6 +1230,7 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     required String orientation,
     String paper = 'white',
     String? coverId,
+    String? customPaper,
   }) async {
     final current = state.value ?? await _load();
     final r = createNote(
@@ -1238,9 +1251,19 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
       editedBy: deviceEditedBy,
       coverId: coverId,
     );
-    final note = r.note;
+    var note = r.note;
     if (note == null) throw NoteSaveException(r.error ?? 'could not create');
+    if (customPaper != null) {
+      // A user paper: the first page's ground is the image (spec/custom.md).
+      final json = note.copyJson();
+      ((json['pages'] as List).first as Map<String, dynamic>)['background'] = {
+        'type': 'custom',
+        'asset': customPaper,
+      };
+      note = Note.trusted(json);
+    }
     await ref.read(noteStoreProvider).write(note);
+    // A user paper is not a default: the pattern and color stay as chosen.
     await ref
         .read(newNoteDefaultsStoreProvider)
         .write(background: background, orientation: orientation, paper: paper);

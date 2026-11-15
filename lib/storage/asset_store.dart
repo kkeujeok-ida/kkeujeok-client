@@ -73,6 +73,15 @@ class AssetStore {
     return await f.exists() ? f.path : null;
   }
 
+  /// The extension of the stored file of [hash], or null.
+  Future<String?> extOf(String hash) async {
+    if (!isAssetHash(hash)) return null;
+    for (final ext in _exts) {
+      if (await (await _file(hash, ext)).exists()) return ext;
+    }
+    return null;
+  }
+
   /// Stores [bytes] only when their SHA-256 is [hash]; false otherwise.
   Future<bool> writeVerified(String hash, String ext, List<int> bytes) async {
     if (sha256Hex(bytes) != hash) return false;

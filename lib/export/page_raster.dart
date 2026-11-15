@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../model/image_rules.dart' show AssetState;
+import '../model/note.dart' show isCustomBackground;
 import '../model/pdf_rules.dart' show isPdfBackground;
 import '../render/asset_images.dart' show PageImages;
 import '../render/page_painter.dart';
@@ -61,8 +62,15 @@ Future<Uint8List?> renderPageRaster(
         if (b != null) owned.add(images[hash] = await _decode(b));
       } catch (_) {} // undecodable: the grey placeholder, as on screen
     }
-    ui.Image? ground;
     final bg = page['background'];
+    if (isCustomBackground(bg)) {
+      final hash = (bg as Map)['asset'] as String;
+      try {
+        final b = await readAsset(hash);
+        if (b != null) owned.add(images[hash] = await _decode(b));
+      } catch (_) {} // undecodable: plain white
+    }
+    ui.Image? ground;
     final path = isPdfBackground(bg) ? pdfPath?.call(bg as Map) : null;
     if (path != null) {
       final bgm = bg as Map;

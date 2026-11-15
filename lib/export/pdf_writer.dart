@@ -109,7 +109,26 @@ Future<Uint8List> buildPdf({
     g.drawRect(0, 0, w, h);
     g.clipPath();
     // A PDF page is a transparent overlay: the original page goes under it.
-    if (pp['background'] != 'pdf') {
+    if (pp['background'] == 'custom') {
+      // The image fills the page, cover fit (spec/custom.md); the page
+      // clip above cuts the overflow.
+      final hash = (pp['custom'] as Map)['asset'] as String;
+      var img = images[hash];
+      if (img == null) {
+        final bytes = await readAsset(hash);
+        if (bytes == null) throw ExportAssetMissing([hash]);
+        img = images[hash] = PdfImage.file(doc, bytes: bytes);
+      }
+      final k = math.max(w / img.width, h / img.height);
+      final iw = img.width * k, ih = img.height * k;
+      g.saveContext();
+      g.setTransform(
+        Matrix4.translationValues((w - iw) / 2, (h - ih) / 2 + ih, 0) *
+            Matrix4.diagonal3Values(1, -1, 1),
+      );
+      g.drawImage(img, 0, 0, iw, ih);
+      g.restoreContext();
+    } else if (pp['background'] != 'pdf') {
       g.setFillColor(_color(pp['paper']));
       g.drawRect(0, 0, w, h);
       g.fillPath();

@@ -10,6 +10,8 @@ import '../l10n/app_localizations.dart';
 import '../model/note.dart';
 import '../model/note_title.dart';
 import '../render/page_background.dart';
+import '../storage/user_assets.dart';
+import 'custom_assets.dart';
 import 'cover_art.dart';
 import 'providers.dart';
 
@@ -66,6 +68,7 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
   late String _orientation;
   late String _paper;
   String? _coverId;
+  String? _customPaper; // a user paper's hash, instead of the pattern
   bool _saving = false;
   bool _failed = false;
 
@@ -99,6 +102,7 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
             orientation: _orientation,
             paper: _paper,
             coverId: _coverId,
+            customPaper: _customPaper,
           );
       if (mounted) Navigator.of(context).pop(note);
     } catch (_) {
@@ -212,6 +216,66 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
                   ),
                   if (_paper == 'black')
                     Text(l10n.paperBlackHint, style: theme.textTheme.bodySmall),
+                  const SizedBox(height: KkjTokens.spacing3),
+                  Text(l10n.customMine, style: theme.textTheme.bodySmall),
+                  const SizedBox(height: KkjTokens.spacing2),
+                  Wrap(
+                    spacing: KkjTokens.spacing3,
+                    runSpacing: KkjTokens.spacing3,
+                    children: [
+                      for (final (i, a)
+                          in (ref
+                                      .watch(
+                                        userAssetListProvider(CustomKind.paper),
+                                      )
+                                      .value ??
+                                  const <UserAsset>[])
+                              .indexed)
+                        userImageTile(
+                          context,
+                          name: l10n.customImageName(i + 1),
+                          art: UserImage(a.hash),
+                          selected: _customPaper == a.hash,
+                          onTap: _saving
+                              ? null
+                              : () => setState(
+                                  () => _customPaper = _customPaper == a.hash
+                                      ? null
+                                      : a.hash,
+                                ),
+                          onDelete: _saving
+                              ? null
+                              : () async {
+                                  if (await deleteUserAsset(
+                                        context,
+                                        ref,
+                                        CustomKind.paper,
+                                        a.hash,
+                                      ) &&
+                                      _customPaper == a.hash &&
+                                      mounted) {
+                                    setState(() => _customPaper = null);
+                                  }
+                                },
+                        ),
+                      addImageTile(
+                        context,
+                        l10n.customAddPaper,
+                        _saving
+                            ? null
+                            : () async {
+                                final a = await addUserAsset(
+                                  context,
+                                  ref,
+                                  CustomKind.paper,
+                                );
+                                if (a != null && mounted) {
+                                  setState(() => _customPaper = a.hash);
+                                }
+                              },
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: KkjTokens.spacing3),
                   _Group(
                     title: l10n.pageOrientation,

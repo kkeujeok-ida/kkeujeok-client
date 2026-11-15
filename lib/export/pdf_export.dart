@@ -37,6 +37,9 @@ Future<File> exportNotePdf({
         for (final e in (p['elements'] as List))
           if (e is Map && e['type'] == 'image' && e['asset'] is String)
             e['asset'] as String,
+      for (final p in note.pages)
+        if (isCustomBackground(p['background']))
+          (p['background'] as Map)['asset'] as String,
     };
     // A PDF is checked by its file (it may be 100 MB: never read whole).
     final pdfPaths = <String, String>{};

@@ -9,6 +9,7 @@ import '../drive/duplicates.dart';
 import '../drive/note_summary.dart';
 import '../library/library_rules.dart' show trashNoteRule;
 import '../model/ids.dart' as mid;
+import '../model/custom_rules.dart' show userCoverAsset;
 import '../model/image_rules.dart';
 import '../model/kkj_codec.dart';
 import '../model/note.dart';
@@ -1465,7 +1466,12 @@ class NoteUploader {
     String? folder;
     for (var round = 0; round < 3; round++) {
       final note = (await store.read(noteId))?.note ?? working0;
-      final referenced = referencedAssets(note);
+      // A user cover's image goes up with the note that names it (custom.md).
+      final cover = userCoverAsset(note.coverId);
+      final referenced = [
+        ...referencedAssets(note),
+        if (cover != null) cover,
+      ]..sort();
       if (referenced.isEmpty) return note;
       final exts = <String, String>{
         for (final p in note.pages)
@@ -1517,7 +1523,13 @@ class NoteUploader {
           }),
         );
         for (final h in upload) {
-          await _putAsset(noteId, folder, h, exts[h] ?? 'jpg', bytes[h]!);
+          await _putAsset(
+            noteId,
+            folder,
+            h,
+            exts[h] ?? await assets?.extOf(h) ?? 'jpg',
+            bytes[h]!,
+          );
           confirmed.add(h);
           onAssetConfirmed?.call(h);
         }

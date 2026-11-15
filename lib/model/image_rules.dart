@@ -64,8 +64,8 @@ Map<String, num> imageInitialSize(
   };
 }
 
-/// `image.referencedAssets`: the `asset` of every image element and PDF
-/// background, sorted,
+/// `image.referencedAssets` (with `custom.referencedAssets`): the `asset` of
+/// every image element, PDF and custom background, sorted,
 /// without duplicates; a malformed one is kept (as `""` when not a string).
 List<String> referencedAssets(Note note) {
   final out = <String>{};
@@ -77,7 +77,7 @@ List<String> referencedAssets(Note note) {
       }
     }
     final bg = p['background'];
-    if (bg is Map && bg['type'] == 'pdf') {
+    if (bg is Map && (bg['type'] == 'pdf' || bg['type'] == 'custom')) {
       final a = bg['asset'];
       out.add(a is String ? a : '');
     }

@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../model/brush.dart';
 import '../model/curve.dart' show opacityPressureCurve;
 import '../model/invert.dart';
+import '../model/note.dart' show isCustomBackground;
 import '../model/pressure_curve.dart';
 import '../model/shape.dart' show shapeRings;
 import '../model/smooth.dart';
@@ -953,12 +954,14 @@ class PagePainter extends CustomPainter {
             invertColor('$hex')[2],
           )
         : parseColor(hex);
+    final custom = isCustomBackground(page['background']);
     final bg = _bg ??= pageBackground(
-      patternOf(page['background']),
+      custom ? 'plain' : patternOf(page['background']),
       w,
       h,
-      page['paper'],
+      custom ? 'white' : page['paper'],
     );
+    final customImg = custom ? images?.image(page['background'] as Map<String, dynamic>) : null;
     canvas.drawRect(
       Rect.fromLTWH(0, 0, w, h),
       Paint()
@@ -983,6 +986,22 @@ class PagePainter extends CustomPainter {
     for (final d in bg['dots'] as List) {
       final n = (d as List).cast<num>();
       canvas.drawCircle(Offset(n[0].toDouble(), n[1].toDouble()), r, dot);
+    }
+    if (customImg != null) {
+      // Cover fit, centered, overflow clipped (spec/custom.md); never inverted.
+      final iw = customImg.width.toDouble(), ih = customImg.height.toDouble();
+      final k = math.max(w / iw, h / ih);
+      final src = Rect.fromCenter(
+        center: Offset(iw / 2, ih / 2),
+        width: w / k,
+        height: h / k,
+      );
+      canvas.drawImageRect(
+        customImg,
+        src,
+        Rect.fromLTWH(0, 0, w, h),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
     }
 
     final pdfPages = pdf;

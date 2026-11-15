@@ -310,6 +310,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       if (bg is Map && bg['type'] == 'pdf' && bg['asset'] is String) {
         m[bg['asset'] as String] = 'pdf';
       }
+      if (isCustomBackground(bg)) m[bg['asset'] as String] = '';
     }
     if (m.isNotEmpty) unawaited(_assetSync.ensure(m));
   }
@@ -5287,6 +5288,31 @@ class _OverviewHost implements PageOverviewHost {
       s._ovDirty = true;
     }
     return err;
+  }
+
+  @override
+  String? addCustomPage(int index, String asset) {
+    final pages = s._pages;
+    final ref = pages[index > 0 ? index - 1 : 0];
+    return _do({
+      'op': 'insertPages',
+      'items': [
+        {
+          'index': index,
+          'page': {
+            'id': newId(),
+            'width': ref['width'],
+            'height': ref['height'],
+            'background': {'type': 'custom', 'asset': asset},
+            'rev': '',
+            'seq': 0,
+            'editedAt': '',
+            'editedBy': '',
+            'elements': <Object?>[],
+          },
+        },
+      ],
+    });
   }
 
   @override

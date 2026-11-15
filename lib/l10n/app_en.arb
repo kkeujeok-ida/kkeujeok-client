@@ -1128,6 +1128,34 @@
   "paperCream": "Cream",
   "paperBlack": "Black",
   "paperBlackHint": "On black paper, light pen colors such as white show best.",
+  "customAddCover": "Add cover",
+  "customAddPaper": "Add paper",
+  "customMine": "My images",
+  "customDelete": "Delete",
+  "customDeleteTitle": "Remove this image from the list?",
+  "customDeleteBody": "Notes that already use it keep showing it.",
+  "customUnsupported": "Only PNG or JPEG images can be added.",
+  "customTooLarge": "Images larger than 2 MB cannot be added.",
+  "customTooSmall": "The image is too small. Both sides must be at least 64 pixels.",
+  "customTooManyPixels": "The image is too large. Both sides must be at most 4096 pixels.",
+  "customLimitReached": "You can add up to 20. Delete one and try again.",
+  "customPaperPage": "Added a page with {name}",
+  "@customPaperPage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "customPaperNew": "Add a page with this paper",
+  "customImageName": "My image {n}",
+  "@customImageName": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "pagePaperChanged": "Changed paper color of page {n}",
   "@pagePaperChanged": {
     "placeholders": {

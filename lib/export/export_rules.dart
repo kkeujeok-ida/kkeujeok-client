@@ -185,13 +185,17 @@ Map<String, dynamic> exportPlan(
       (e) => e is Map && e['type'] == 'stroke' && e['tool'] == 'tape',
     );
     if (ref != null && !raster) pdfAssets.add(ref['asset'] as String);
+    final isCustom = isCustomBackground(p['background']);
+    if (isCustom) assets.add((p['background'] as Map)['asset'] as String);
     final bg = pageBackground(patternOf(p['background']), w, h, p['paper']);
-    // A PDF page has no paper, no pattern: the original page is the ground.
-    final nLines = isPdf ? 0 : (bg['lines'] as List).length;
-    final nDots = isPdf ? 0 : (bg['dots'] as List).length;
+    // A PDF or custom-image page has no paper, no pattern: the ground is the
+    // original page or the image.
+    final nLines = isPdf || isCustom ? 0 : (bg['lines'] as List).length;
+    final nDots = isPdf || isCustom ? 0 : (bg['dots'] as List).length;
     final elements = <Map<String, dynamic>>[], omitted = <String>[];
-    var min = isPdf ? 0 : 1 + (nLines + nDots > 0 ? 1 : 0);
-    var max = isPdf ? 0 : 1 + nLines + nDots, images = 0;
+    final bare = isPdf || isCustom;
+    var min = bare ? 0 : 1 + (nLines + nDots > 0 ? 1 : 0);
+    var max = bare ? 0 : 1 + nLines + nDots, images = 0;
     for (final e in (p['elements'] as List).cast<Map<String, dynamic>>()) {
       if (!_visible(e, w, h)) {
         omitted.add(e['id'] as String);
@@ -268,8 +272,14 @@ Map<String, dynamic> exportPlan(
       'width': w,
       'height': h,
       'orientation': w > h ? 'landscape' : 'portrait',
-      'paper': ?(isPdf ? null : bg['paper']),
-      'background': isPdf ? 'pdf' : patternOf(p['background']),
+      'paper': ?(isPdf || isCustom ? null : bg['paper']),
+      'background': isPdf
+          ? 'pdf'
+          : isCustom
+          ? 'custom'
+          : patternOf(p['background']),
+      if (isCustom)
+        'custom': {'asset': (p['background'] as Map)['asset']},
       'lines': nLines,
       'dots': nDots,
       'shapes': {'min': min, 'max': max},

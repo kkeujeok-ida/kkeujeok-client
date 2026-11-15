@@ -1898,6 +1898,55 @@ class AppLocalizationsEn extends AppLocalizations {
       'On black paper, light pen colors such as white show best.';
 
   @override
+  String get customAddCover => 'Add cover';
+
+  @override
+  String get customAddPaper => 'Add paper';
+
+  @override
+  String get customMine => 'My images';
+
+  @override
+  String get customDelete => 'Delete';
+
+  @override
+  String get customDeleteTitle => 'Remove this image from the list?';
+
+  @override
+  String get customDeleteBody => 'Notes that already use it keep showing it.';
+
+  @override
+  String get customUnsupported => 'Only PNG or JPEG images can be added.';
+
+  @override
+  String get customTooLarge => 'Images larger than 2 MB cannot be added.';
+
+  @override
+  String get customTooSmall =>
+      'The image is too small. Both sides must be at least 64 pixels.';
+
+  @override
+  String get customTooManyPixels =>
+      'The image is too large. Both sides must be at most 4096 pixels.';
+
+  @override
+  String get customLimitReached =>
+      'You can add up to 20. Delete one and try again.';
+
+  @override
+  String customPaperPage(String name) {
+    return 'Added a page with $name';
+  }
+
+  @override
+  String get customPaperNew => 'Add a page with this paper';
+
+  @override
+  String customImageName(int n) {
+    return 'My image $n';
+  }
+
+  @override
   String pagePaperChanged(int n) {
     return 'Changed paper color of page $n';
   }

@@ -14,6 +14,7 @@ import '../model/pdf_rules.dart' show isPdfBackground;
 import '../render/page_painter.dart';
 import '../render/pdf_pages.dart';
 import 'handed_menu.dart';
+import '../storage/user_assets.dart' show CustomKind;
 import 'providers.dart';
 
 /// What the overview needs from the editor that owns the note: its pages, and
@@ -52,6 +53,10 @@ abstract class PageOverviewHost {
   String? setBackground(List<String> ids, String background);
   String? setPaper(List<String> ids, String paper);
   String? setOrientation(String id, String orientation);
+
+  /// Story 32.5: a new page at [index] whose ground is the user paper
+  /// [asset] (a custom page is never made by changing another page).
+  String? addCustomPage(int index, String asset) => 'unsupported';
 }
 
 /// What the overview closes with when a thumbnail was tapped: the page to
@@ -196,7 +201,11 @@ class _PageOverviewState extends State<PageOverview> {
     _note(text, undo: true);
   }
 
-  Future<String?> _pickBackground() {
+  Future<String?> _pickBackground() async {
+    final mine = await ProviderScope.containerOf(
+      context,
+    ).read(userAssetsProvider).list(CustomKind.paper);
+    if (!mounted) return null;
     final l = AppLocalizations.of(context);
     final names = {
       'plain': l.backgroundPlain,
@@ -228,6 +237,12 @@ class _PageOverviewState extends State<PageOverview> {
               onPressed: () => Navigator.of(context).pop('paper:$b'),
               child: Text('${l.pagePaper}: ${papers[b]!}'),
             ),
+          if (mine.isNotEmpty) const Divider(),
+          for (final (i, a) in mine.indexed)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop('custom:${a.hash}'),
+              child: Text('${l.customPaperNew}: ${l.customImageName(i + 1)}'),
+            ),
         ],
       ),
     );
@@ -237,6 +252,13 @@ class _PageOverviewState extends State<PageOverview> {
     final b = await _pickBackground();
     if (b == null || !mounted) return;
     final l = AppLocalizations.of(context);
+    if (b.startsWith('custom:')) {
+      final at = host.pages.indexWhere((p) => p['id'] == ids.last) + 1;
+      if (host.addCustomPage(at, b.substring(7)) != null) return;
+      _leaveSelection();
+      _note(l.customPaperPage(l.customMine), undo: true);
+      return;
+    }
     final first = host.pages.indexWhere((p) => p['id'] == ids.first);
     final paper = b.startsWith('paper:') ? b.substring(6) : null;
     var text = paper != null

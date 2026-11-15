@@ -3338,6 +3338,90 @@ abstract class AppLocalizations {
   /// **'On black paper, light pen colors such as white show best.'**
   String get paperBlackHint;
 
+  /// No description provided for @customAddCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Add cover'**
+  String get customAddCover;
+
+  /// No description provided for @customAddPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Add paper'**
+  String get customAddPaper;
+
+  /// No description provided for @customMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My images'**
+  String get customMine;
+
+  /// No description provided for @customDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get customDelete;
+
+  /// No description provided for @customDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this image from the list?'**
+  String get customDeleteTitle;
+
+  /// No description provided for @customDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes that already use it keep showing it.'**
+  String get customDeleteBody;
+
+  /// No description provided for @customUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Only PNG or JPEG images can be added.'**
+  String get customUnsupported;
+
+  /// No description provided for @customTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Images larger than 2 MB cannot be added.'**
+  String get customTooLarge;
+
+  /// No description provided for @customTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'The image is too small. Both sides must be at least 64 pixels.'**
+  String get customTooSmall;
+
+  /// No description provided for @customTooManyPixels.
+  ///
+  /// In en, this message translates to:
+  /// **'The image is too large. Both sides must be at most 4096 pixels.'**
+  String get customTooManyPixels;
+
+  /// No description provided for @customLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add up to 20. Delete one and try again.'**
+  String get customLimitReached;
+
+  /// No description provided for @customPaperPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Added a page with {name}'**
+  String customPaperPage(String name);
+
+  /// No description provided for @customPaperNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a page with this paper'**
+  String get customPaperNew;
+
+  /// No description provided for @customImageName.
+  ///
+  /// In en, this message translates to:
+  /// **'My image {n}'**
+  String customImageName(int n);
+
   /// No description provided for @pagePaperChanged.
   ///
   /// In en, this message translates to:

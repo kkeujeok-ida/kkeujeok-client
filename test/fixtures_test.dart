@@ -13,6 +13,7 @@ import 'package:kkeujeok/model/shape.dart';
 import 'package:kkeujeok/model/straighten.dart';
 import 'package:kkeujeok/library/library_rules.dart';
 import 'package:kkeujeok/library/trash_rules.dart';
+import 'package:kkeujeok/model/custom_rules.dart';
 import 'package:kkeujeok/model/image_rules.dart';
 import 'package:kkeujeok/model/invert.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
@@ -418,6 +419,30 @@ final Map<String, void Function(Case)> runners = {
     );
   },
   'image.referencedAssets': (c) => _same(
+    referencedAssets(_note((c['input'] as Map)['note'])),
+    c['expected'],
+  ),
+  'custom.accept': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      customAccept(
+        i['head'] as String,
+        i['size'] as int,
+        i['width'] as int,
+        i['height'] as int,
+        i['count'] as int,
+      ),
+      c['expected'],
+    );
+  },
+  'custom.coverId': (c) {
+    final a = userCoverAsset((c['input'] as Map)['coverId']);
+    _same(
+      a == null ? {'kind': 'none'} : {'kind': 'user', 'asset': a},
+      c['expected'],
+    );
+  },
+  'custom.referencedAssets': (c) => _same(
     referencedAssets(_note((c['input'] as Map)['note'])),
     c['expected'],
   ),
@@ -1330,10 +1355,6 @@ const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
-  // Epic 32 (Story 32.1): the paper rules have runners (32.2); the custom.* ones arrive with 32.5.
-  'custom.accept',
-  'custom.coverId',
-  'custom.referencedAssets',
 };
 
 final _sep = Platform.pathSeparator;

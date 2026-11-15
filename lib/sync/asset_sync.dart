@@ -145,8 +145,12 @@ class AssetSync extends ChangeNotifier {
           if (found.isEmpty) throw const DriveError('network'); // not up yet
           final f = found.first;
           final bytes = await drive.downloadFile(f.id);
+          // A user cover or paper is named by hash only: the ext is the bytes'.
+          final e = ext.isNotEmpty
+              ? ext
+              : (bytes.isNotEmpty && bytes[0] == 0xff ? 'jpg' : 'png');
           if ((f.size != null && f.size != bytes.length) ||
-              !await store.writeVerified(hash, ext, bytes)) {
+              !await store.writeVerified(hash, e, bytes)) {
             throw const DriveError('network'); // dropped, fetched again
           }
           _local.add(hash);

@@ -1804,6 +1804,52 @@ class AppLocalizationsKo extends AppLocalizations {
   String get paperBlackHint => '검은 속지에서는 흰색 같은 밝은 펜색이 잘 보여요.';
 
   @override
+  String get customAddCover => '표지 추가';
+
+  @override
+  String get customAddPaper => '속지 추가';
+
+  @override
+  String get customMine => '내 이미지';
+
+  @override
+  String get customDelete => '삭제';
+
+  @override
+  String get customDeleteTitle => '이 이미지를 목록에서 삭제할까요?';
+
+  @override
+  String get customDeleteBody => '이미 사용 중인 노트는 그대로 보여요.';
+
+  @override
+  String get customUnsupported => 'PNG 또는 JPEG 이미지만 추가할 수 있어요.';
+
+  @override
+  String get customTooLarge => '2MB보다 큰 이미지는 추가할 수 없어요.';
+
+  @override
+  String get customTooSmall => '이미지가 너무 작아요. 가로와 세로가 64픽셀 이상이어야 해요.';
+
+  @override
+  String get customTooManyPixels => '이미지가 너무 커요. 가로와 세로가 4096픽셀 이하여야 해요.';
+
+  @override
+  String get customLimitReached => '20개까지 추가할 수 있어요. 하나를 삭제한 뒤 다시 해 주세요.';
+
+  @override
+  String customPaperPage(String name) {
+    return '$name 속지 페이지를 추가했어요';
+  }
+
+  @override
+  String get customPaperNew => '이 속지로 새 페이지 추가';
+
+  @override
+  String customImageName(int n) {
+    return '내 이미지 $n';
+  }
+
+  @override
   String pagePaperChanged(int n) {
     return '$n페이지 속지색을 바꿨어요';
   }
