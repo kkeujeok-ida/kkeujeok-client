@@ -61,6 +61,7 @@ import 'pen_toolbar.dart';
 import '../storage/hint_store.dart';
 import 'providers.dart';
 import 'selection_menu.dart';
+import 'view_options.dart';
 import 'sync_banner.dart';
 import 'sync_display.dart';
 import 'sync_indicator.dart';
@@ -4767,12 +4768,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                           _goTo(_laidOut(_Fit.width, _keepPage), _Fit.width),
                       onFitPage: () => _goTo(_laidOut(_Fit.page), _Fit.page),
                       viewMode: viewMode,
-                      allowTwoPage: !phone,
-                      onViewMode: (m) =>
-                          // Old radios keep the pagination (31.3 replaces them).
-                          ref
-                              .read(pageViewModeProvider.notifier)
-                              .set(m.copyWith(pagination: stored.pagination)),
+                      phone: phone,
+                      onViewMode: (f) => ref
+                          .read(pageViewModeProvider.notifier)
+                          .set(f(ref.read(pageViewModeProvider))),
                       menu: _menu,
                       onPages: _openPages,
                       onVersionHistory: readOnly || receiving
@@ -4944,7 +4943,7 @@ class _MoreMenu extends StatelessWidget {
     required this.onFitWidth,
     required this.onFitPage,
     required this.viewMode,
-    required this.allowTwoPage,
+    required this.phone,
     required this.onViewMode,
     required this.menu,
     required this.onVersionHistory,
@@ -4956,8 +4955,8 @@ class _MoreMenu extends StatelessWidget {
   final MenuController menu;
 
   final PageViewMode viewMode;
-  final bool allowTwoPage;
-  final ValueChanged<PageViewMode> onViewMode;
+  final bool phone;
+  final ValueChanged<PageViewMode Function(PageViewMode)> onViewMode;
 
   final String noteId;
   final int percent;
@@ -4985,6 +4984,11 @@ class _MoreMenu extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           SyncIndicator(noteId: noteId),
+          ViewOptionsButton(
+            mode: viewMode,
+            phone: phone,
+            onChanged: onViewMode,
+          ),
           IconButton(
             tooltip: l10n.pageOverviewOpen,
             constraints: const BoxConstraints(
@@ -5051,28 +5055,6 @@ class _MoreMenu extends StatelessWidget {
                 onPressed: onFitPage,
                 child: Text(l10n.fitPage),
               ),
-              const Divider(height: 1),
-              for (final m in const [
-                PageViewMode.vertical,
-                PageViewMode.horizontal,
-                PageViewMode.twoPage,
-              ])
-                if (m != PageViewMode.twoPage || allowTwoPage)
-                  RadioMenuButton<PageViewMode>(
-                    style: item,
-                    value: m,
-                    groupValue: viewMode,
-                    onChanged: (v) {
-                      if (v != null) onViewMode(v);
-                    },
-                    child: Text(
-                      m == PageViewMode.vertical
-                          ? l10n.viewModeVertical
-                          : m == PageViewMode.horizontal
-                          ? l10n.viewModeHorizontal
-                          : l10n.viewModeTwoPage,
-                    ),
-                  ),
               const Divider(height: 1),
               MenuItemButton(
                 style: item,

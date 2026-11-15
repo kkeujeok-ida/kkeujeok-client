@@ -1358,23 +1358,47 @@ abstract class AppLocalizations {
   /// **'Could not resolve. Try again.'**
   String get conflictResolveFailed;
 
-  /// No description provided for @viewModeVertical.
+  /// No description provided for @viewOptions.
   ///
   /// In en, this message translates to:
-  /// **'Vertical scroll'**
-  String get viewModeVertical;
+  /// **'View options'**
+  String get viewOptions;
 
-  /// No description provided for @viewModeHorizontal.
+  /// No description provided for @viewScroll.
   ///
   /// In en, this message translates to:
-  /// **'Horizontal scroll'**
-  String get viewModeHorizontal;
+  /// **'Scroll'**
+  String get viewScroll;
 
-  /// No description provided for @viewModeTwoPage.
+  /// No description provided for @viewTurn.
   ///
   /// In en, this message translates to:
-  /// **'Two pages'**
-  String get viewModeTwoPage;
+  /// **'Page turn'**
+  String get viewTurn;
+
+  /// No description provided for @viewVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical'**
+  String get viewVertical;
+
+  /// No description provided for @viewHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Horizontal'**
+  String get viewHorizontal;
+
+  /// No description provided for @viewPages1.
+  ///
+  /// In en, this message translates to:
+  /// **'1 page'**
+  String get viewPages1;
+
+  /// No description provided for @viewPages2.
+  ///
+  /// In en, this message translates to:
+  /// **'2 pages'**
+  String get viewPages2;
 
   /// No description provided for @versionHistory.
   ///

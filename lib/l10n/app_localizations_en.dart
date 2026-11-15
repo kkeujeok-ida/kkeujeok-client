@@ -748,13 +748,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conflictResolveFailed => 'Could not resolve. Try again.';
 
   @override
-  String get viewModeVertical => 'Vertical scroll';
+  String get viewOptions => 'View options';
 
   @override
-  String get viewModeHorizontal => 'Horizontal scroll';
+  String get viewScroll => 'Scroll';
 
   @override
-  String get viewModeTwoPage => 'Two pages';
+  String get viewTurn => 'Page turn';
+
+  @override
+  String get viewVertical => 'Vertical';
+
+  @override
+  String get viewHorizontal => 'Horizontal';
+
+  @override
+  String get viewPages1 => '1 page';
+
+  @override
+  String get viewPages2 => '2 pages';
 
   @override
   String get versionHistory => 'Version history';

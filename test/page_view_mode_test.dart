@@ -131,9 +131,11 @@ void main() {
   }
 
   Future<void> pick(WidgetTester t, String label) async {
-    await t.tap(find.byTooltip('More'));
+    await t.tap(find.byTooltip('View options'));
     await t.pumpAndSettle();
-    await t.tap(find.text(label));
+    for (final l in label.split('+')) {
+      await t.tap(find.byTooltip(l));
+    }
     await t.pumpAndSettle();
   }
 
@@ -144,18 +146,22 @@ void main() {
         Size((pg['width'] as num) * vp.scale, (pg['height'] as num) * vp.scale);
   }
 
-  testWidgets('menu has three modes, vertical selected by default', (t) async {
+  testWidgets('view popover has icon choices; no text radios in More', (
+    t,
+  ) async {
     seed(_note(3));
     await open(t);
+    await t.tap(find.byTooltip('View options'));
+    await t.pumpAndSettle();
+    for (final l in ['Scroll', 'Page turn', 'Vertical', 'Horizontal']) {
+      expect(find.byTooltip(l), findsOneWidget);
+    }
+    expect(find.byTooltip('2 pages'), findsOneWidget);
+    await t.tapAt(const Offset(5, 5));
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('More'));
     await t.pumpAndSettle();
-    expect(find.text('Vertical scroll'), findsOneWidget);
-    expect(find.text('Horizontal scroll'), findsOneWidget);
-    expect(find.text('Two pages'), findsOneWidget);
-    final r = t.widget<RadioMenuButton<PageViewMode>>(
-      find.widgetWithText(RadioMenuButton<PageViewMode>, 'Vertical scroll'),
-    );
-    expect(r.groupValue, PageViewMode.vertical);
+    expect(find.byType(RadioMenuButton<PageViewMode>), findsNothing);
   });
 
   testWidgets('horizontal: one row fitted to the height, stroke on page 2', (
@@ -163,7 +169,7 @@ void main() {
   ) async {
     seed(_note(3));
     await open(t);
-    await pick(t, 'Horizontal scroll');
+    await pick(t, 'Horizontal');
     final r0 = screenRect(t, 0), r1 = screenRect(t, 1);
     expect(r1.left, greaterThan(r0.right));
     expect(r1.top, closeTo(r0.top, 0.01));
@@ -180,7 +186,7 @@ void main() {
   testWidgets('two pages: (1,2)(3) with a 4 spine gap', (t) async {
     seed(_note(3));
     await open(t);
-    await pick(t, 'Two pages');
+    await pick(t, 'Horizontal+2 pages');
     final s = painters()[0].viewport!.scale;
     final a = screenRect(t, 0), b = screenRect(t, 1), c = screenRect(t, 2);
     expect(b.left - a.right, closeTo(4 * s, 0.01));
@@ -191,7 +197,7 @@ void main() {
     seed(_note(3));
     await open(t);
     await scroll(t, 1500); // page 2 is on screen
-    await pick(t, 'Horizontal scroll');
+    await pick(t, 'Horizontal');
     final screen = Offset.zero & const Size(900, 700);
     expect(screen.overlaps(screenRect(t, 1)), isTrue);
   });
@@ -199,7 +205,7 @@ void main() {
   testWidgets('rotation keeps the page in view', (t) async {
     seed(_note(3));
     await open(t);
-    await pick(t, 'Horizontal scroll');
+    await pick(t, 'Horizontal');
     await scroll(t, 400);
     final before = painters().length;
     expect(before, 3);
@@ -227,10 +233,10 @@ void main() {
     await settle(t);
     // Pages 1: the gap is the page gap, not the 4 spine gap.
     expect(screenRect(t, 1).left - screenRect(t, 0).right, greaterThan(10));
-    await t.tap(find.byTooltip('More'));
+    await t.tap(find.byTooltip('View options'));
     await t.pumpAndSettle();
-    expect(find.text('Two pages'), findsNothing);
-    expect(find.text('Horizontal scroll'), findsOneWidget);
+    expect(find.byTooltip('2 pages'), findsNothing);
+    expect(find.byTooltip('Horizontal'), findsOneWidget);
   });
 
   testWidgets('the mode is restored from the same prefs', (t) async {
@@ -257,7 +263,7 @@ void main() {
     pg['height'] = w;
     seed(Note.trusted(n));
     await open(t);
-    await pick(t, 'Horizontal scroll');
+    await pick(t, 'Horizontal');
     final r = screenRect(t, 0);
     expect(r.left, greaterThanOrEqualTo(0));
     expect(r.right, lessThanOrEqualTo(900));
@@ -270,7 +276,7 @@ void main() {
     seed(_note(3));
     await open(t);
     await scroll(t, 1500); // page 2 (right half of the pair) is on screen
-    await pick(t, 'Two pages');
+    await pick(t, 'Horizontal+2 pages');
     final screen = Offset.zero & const Size(900, 700);
     expect(screen.contains(screenRect(t, 0).topLeft), isTrue);
     expect(screen.contains(screenRect(t, 1).bottomRight), isTrue);
