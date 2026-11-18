@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -144,5 +145,45 @@ void main() {
     await g.up();
     await tick(t);
     expect(store.writes, 0);
+  });
+
+  testWidgets('two-finger twist turns a canvas; reset puts it upright', (t) async {
+    await open(t, _canvas());
+    expect(find.byTooltip('회전 초기화'), findsNothing);
+    final c = t.getCenter(find.byType(NoteEditor));
+    final a = await t.startGesture(c + const Offset(-60, 0));
+    final b = await t.startGesture(c + const Offset(60, 0));
+    // Turn the second finger a quarter turn about the first one's mid point.
+    for (var k = 1; k <= 10; k++) {
+      final ang = k * 0.15;
+      await a.moveTo(c + Offset(-60 * math.cos(ang), -60 * math.sin(ang)));
+      await b.moveTo(c + Offset(60 * math.cos(ang), 60 * math.sin(ang)));
+      await t.pump();
+    }
+    await a.up();
+    await b.up();
+    await tick(t);
+    expect(find.byTooltip('회전 초기화'), findsOneWidget);
+    expect(store.writes, 0); // a twist is not an edit
+    await t.tap(find.byTooltip('회전 초기화'));
+    await tick(t);
+    expect(find.byTooltip('회전 초기화'), findsNothing);
+  });
+
+  testWidgets('a note does not turn', (t) async {
+    await open(t, makeNote());
+    final c = t.getCenter(find.byType(NoteEditor));
+    final a = await t.startGesture(c + const Offset(-60, 0));
+    final b = await t.startGesture(c + const Offset(60, 0));
+    for (var k = 1; k <= 10; k++) {
+      final ang = k * 0.15;
+      await a.moveTo(c + Offset(-60 * math.cos(ang), -60 * math.sin(ang)));
+      await b.moveTo(c + Offset(60 * math.cos(ang), 60 * math.sin(ang)));
+      await t.pump();
+    }
+    await a.up();
+    await b.up();
+    await tick(t);
+    expect(find.byTooltip('회전 초기화'), findsNothing);
   });
 }

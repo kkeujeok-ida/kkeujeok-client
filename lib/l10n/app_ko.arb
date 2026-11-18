@@ -66,6 +66,7 @@
   "canvasSize": "크기",
   "canvasWidth": "너비",
   "canvasHeight": "높이",
+  "canvasRotateReset": "회전 초기화",
   "canvasSwap": "가로·세로 바꾸기",
   "canvasSizeInvalid": "정수를 입력해 주세요.",
   "canvasSizeTooSmall": "{n} 이상이어야 해요.",

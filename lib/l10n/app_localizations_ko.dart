@@ -211,6 +211,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get canvasHeight => '높이';
 
   @override
+  String get canvasRotateReset => '회전 초기화';
+
+  @override
   String get canvasSwap => '가로·세로 바꾸기';
 
   @override

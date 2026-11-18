@@ -494,6 +494,12 @@ abstract class AppLocalizations {
   /// **'Height'**
   String get canvasHeight;
 
+  /// No description provided for @canvasRotateReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset rotation'**
+  String get canvasRotateReset;
+
   /// No description provided for @canvasSwap.
   ///
   /// In en, this message translates to:

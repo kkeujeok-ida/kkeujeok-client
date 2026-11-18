@@ -216,6 +216,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasHeight => 'Height';
 
   @override
+  String get canvasRotateReset => 'Reset rotation';
+
+  @override
   String get canvasSwap => 'Swap width and height';
 
   @override

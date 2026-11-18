@@ -256,6 +256,83 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   _Mode _mode = _Mode.none;
   final _touches = <int, Offset>{}; // every touch down, by pointer
+
+  // Canvas view rotation (Story 40.2): display only, never saved or exported.
+  // The page layer is turned by [_viewRot] about the view center; every pointer
+  // event is turned back before the editor sees it. [_raw] keeps the touches
+  // as the screen gives them: the twist angle is read from those.
+  double _viewRot = 0;
+  final _raw = <int, Offset>{};
+  double _rotAcc = 0, _rotPrev = 0, _rot0 = 0;
+  bool _rotLock = false;
+  static const _rotDead = 0.1; // rad: a twist under this is not a rotation
+
+  Offset _unrot(Offset p) {
+    if (_viewRot == 0) return p;
+    final c = _size.center(Offset.zero), d = p - c;
+    final co = math.cos(-_viewRot), si = math.sin(-_viewRot);
+    return c + Offset(d.dx * co - d.dy * si, d.dx * si + d.dy * co);
+  }
+
+  T _mapEv<T extends PointerEvent>(T e) {
+    final u = _unrot(e.localPosition);
+    if (u == e.localPosition) return e;
+    return e.copyWith(position: e.position + (u - e.localPosition)) as T;
+  }
+
+  void _rotAngle() {
+    final a = _raw[_gA], b = _raw[_gB];
+    if (a == null || b == null) return;
+    final ang = (b - a).direction;
+    var d = ang - _rotPrev;
+    while (d > math.pi) {
+      d -= 2 * math.pi;
+    }
+    while (d < -math.pi) {
+      d += 2 * math.pi;
+    }
+    _rotPrev = ang;
+    _rotAcc += d;
+    if (!_rotLock && _rotAcc.abs() < _rotDead) return;
+    _rotLock = true;
+    _viewRot = _rot0 + _rotAcc;
+    for (final id in _touches.keys.toList()) {
+      final r = _raw[id];
+      if (r != null) _touches[id] = _unrot(r);
+    }
+  }
+
+  void _onDown(PointerDownEvent e) {
+    if (!_isCanvas) return _down(e);
+    _raw[e.pointer] = e.localPosition;
+    // No ink while the canvas is being turned.
+    if (e.kind != PointerDeviceKind.touch && _mode == _Mode.gesture) return;
+    _down(_mapEv(e));
+  }
+
+  void _onMove(PointerMoveEvent e) {
+    if (!_isCanvas) return _move(e);
+    _raw[e.pointer] = e.localPosition;
+    if (_mode == _Mode.gesture && (e.pointer == _gA || e.pointer == _gB)) {
+      _rotAngle();
+    }
+    _move(_mapEv(e));
+  }
+
+  void _onUp(PointerUpEvent e) {
+    if (!_isCanvas) return _up(e);
+    final m = _mapEv(e);
+    _raw.remove(e.pointer);
+    _up(m);
+  }
+
+  void _onCancel(PointerCancelEvent e) {
+    if (!_isCanvas) return _cancel(e);
+    final m = _mapEv(e);
+    _raw.remove(e.pointer);
+    _cancel(m);
+  }
+
   int _firstId = -1, _gA = -1, _gB = -1;
   Duration _firstDown = Duration.zero;
   double _s0 = 1, _d0 = 1;
@@ -2201,6 +2278,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     return _groundOut!;
   }
+
   bool get _modeReadOnly => _cmode == CanvasMode.readOnly;
 
   Future<void> _exportPng() async {
@@ -2238,7 +2316,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (ok != true) return;
     const scale = 1;
     // Too large: say so before drawing anything.
-    if (canvasExportSize(w, h, scale, withBg ? 'white' : 'transparent')['error'] !=
+    if (canvasExportSize(
+          w,
+          h,
+          scale,
+          withBg ? 'white' : 'transparent',
+        )['error'] !=
         null) {
       if (mounted) _snack(l10n.exportPngTooLarge);
       return;
@@ -3962,6 +4045,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _gA = a;
     _gB = b;
     final pa = _touches[a]!, pb = _touches[b]!;
+    final ra = _raw[a], rb = _raw[b];
+    _rotLock = false;
+    _rotAcc = 0;
+    _rot0 = _viewRot;
+    _rotPrev = ra == null || rb == null ? 0 : (rb - ra).direction;
     final vp = _vp!;
     _s0 = vp.scale;
     _d0 = (pa - pb).distance.clamp(1.0, double.infinity);
@@ -4568,7 +4656,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           final p = pages[i];
           final id = p['id'] as String;
           final held = _held;
-          final shown = _canvasShown(held != null && held['id'] == id ? held : p);
+          final shown = _canvasShown(
+            held != null && held['id'] == id ? held : p,
+          );
           final landscape = (p['width'] as num) > (p['height'] as num);
           return [
             Semantics(
@@ -4697,11 +4787,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
               Positioned.fill(
                 child: Listener(
                   behavior: HitTestBehavior.opaque,
-                  onPointerDown: _down,
+                  onPointerDown: _onDown,
                   onPointerHover: _hover,
-                  onPointerMove: _move,
-                  onPointerUp: _up,
-                  onPointerCancel: _cancel,
+                  onPointerMove: _onMove,
+                  onPointerUp: _onUp,
+                  onPointerCancel: _onCancel,
                   onPointerSignal: _signal,
                   child: page == null
                       ? const SizedBox.expand()
@@ -4709,53 +4799,58 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                           focusNode: _canvasFocus,
                           autofocus: true,
                           onKeyEvent: _key,
-                          child: _pullable(
-                            Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                ..._pageViews(l10n),
-                                CustomPaint(
-                                  size: Size.infinite,
-                                  painter: SelectionPainter(
-                                    viewport: _vp!,
-                                    box: _selFrame()?.rect,
-                                    angle: () => _selFrame()?.angle ?? 0,
-                                    lasso: () =>
-                                        _lassoing ? _lassoPts : const [],
-                                    preview: () {
-                                      final sp = _selPinchPreview();
-                                      if (sp != null) return sp;
-                                      final x = _xf;
-                                      if (x == null) return null;
-                                      final r = _xfResult(x, x.last);
-                                      return r == null
-                                          ? null
-                                          : (r.box, r.angle);
-                                    },
-                                    boxless: () {
-                                      final rs = _reshapeEl();
-                                      return rs != null && _isVertexShape(rs);
-                                    },
-                                    widthHandles: () {
-                                      final rs = _reshapeEl();
-                                      if (rs != null && _isVertexShape(rs)) {
+                          child: Transform.rotate(
+                            angle: _isCanvas ? _viewRot : 0,
+                            child: _pullable(
+                              Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ..._pageViews(l10n),
+                                  CustomPaint(
+                                    size: Size.infinite,
+                                    painter: SelectionPainter(
+                                      viewport: _vp!,
+                                      box: _selFrame()?.rect,
+                                      angle: () => _selFrame()?.angle ?? 0,
+                                      lasso: () =>
+                                          _lassoing ? _lassoPts : const [],
+                                      preview: () {
+                                        final sp = _selPinchPreview();
+                                        if (sp != null) return sp;
                                         final x = _xf;
-                                        return _vertexDoc(
-                                          rs,
-                                          x == null
-                                              ? null
-                                              : x.kind == _XKind.reshape
-                                              ? _xfResult(x, x.last)?.op
-                                              : null,
-                                        );
-                                      }
-                                      final t = _textSel();
-                                      return t == null ? const [] : [t.l, t.r];
-                                    },
-                                    repaint: _tick,
+                                        if (x == null) return null;
+                                        final r = _xfResult(x, x.last);
+                                        return r == null
+                                            ? null
+                                            : (r.box, r.angle);
+                                      },
+                                      boxless: () {
+                                        final rs = _reshapeEl();
+                                        return rs != null && _isVertexShape(rs);
+                                      },
+                                      widthHandles: () {
+                                        final rs = _reshapeEl();
+                                        if (rs != null && _isVertexShape(rs)) {
+                                          final x = _xf;
+                                          return _vertexDoc(
+                                            rs,
+                                            x == null
+                                                ? null
+                                                : x.kind == _XKind.reshape
+                                                ? _xfResult(x, x.last)?.op
+                                                : null,
+                                          );
+                                        }
+                                        final t = _textSel();
+                                        return t == null
+                                            ? const []
+                                            : [t.l, t.r];
+                                      },
+                                      repaint: _tick,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -5000,6 +5095,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       tooltip: l10n.backToLibrary,
                       // Always through PopScope, so the queue drains.
                       onBack: () => Navigator.of(context).maybePop(),
+                      resetTooltip: l10n.canvasRotateReset,
+                      onReset: isCanvas && _viewRot != 0
+                          ? () => setState(() => _viewRot = 0)
+                          : null,
                     );
                     final right = _MoreMenu(
                       noteId: widget.note.noteId,
@@ -5141,10 +5240,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
 /// `editor-corner`: the back arrow alone.
 class _Corner extends StatelessWidget {
-  const _Corner({required this.tooltip, required this.onBack});
+  const _Corner({
+    required this.tooltip,
+    required this.onBack,
+    this.resetTooltip,
+    this.onReset,
+  });
 
   final String tooltip;
   final VoidCallback onBack;
+
+  /// Canvas only, while the view is turned: puts it upright again.
+  final String? resetTooltip;
+  final VoidCallback? onReset;
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -5164,6 +5272,19 @@ class _Corner extends StatelessWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: onBack,
         ),
+        if (onReset != null)
+          IconButton(
+            tooltip: resetTooltip,
+            constraints: const BoxConstraints(
+              minWidth: _toolbarHeight,
+              minHeight: _toolbarHeight,
+            ),
+            style: cornerButtonStyle,
+            padding: EdgeInsets.zero,
+            iconSize: 18,
+            icon: const Icon(Icons.screen_rotation_alt),
+            onPressed: onReset,
+          ),
       ],
     ),
   );

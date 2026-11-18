@@ -66,6 +66,7 @@
   "canvasSize": "Size",
   "canvasWidth": "Width",
   "canvasHeight": "Height",
+  "canvasRotateReset": "Reset rotation",
   "canvasSwap": "Swap width and height",
   "canvasSizeInvalid": "Enter a whole number.",
   "canvasSizeTooSmall": "At least {n}.",
