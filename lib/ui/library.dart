@@ -29,6 +29,7 @@ import 'folder_sidebar.dart' show NameDialog, showConfirmDialog;
 import '../l10n/app_localizations.dart';
 import '../model/custom_rules.dart' show userCoverAsset;
 import '../model/library_view.dart';
+import '../model/canvas_rules.dart';
 import '../model/note.dart';
 import '../model/pdf_rules.dart' show isPdfBackground;
 import '../render/page_painter.dart';
@@ -1276,7 +1277,6 @@ class _PageThumbState extends ConsumerState<_PageThumb> {
         cache: _cache,
         pdf: _pdf,
         repaint: _pdf,
-        checker: true,
       ),
     ),
   );
@@ -1543,7 +1543,11 @@ class _NoteCardState extends ConsumerState<_NoteCard> {
     final thumb = _CardThumb(
       canvas: isCanvas,
       thumb: _Thumb(
-        page: note.pages.isEmpty ? null : note.pages.first,
+        page: note.pages.isEmpty
+            ? null
+            : canvasMode(note) == CanvasMode.canvas
+            ? canvasGround(note.pages.first)
+            : note.pages.first,
         coverFile: coverFile,
         coverAsset: userCoverAsset(coverId),
       ),

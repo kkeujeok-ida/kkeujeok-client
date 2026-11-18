@@ -214,12 +214,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get canvasSwap => '가로·세로 바꾸기';
 
   @override
-  String get canvasBackground => '배경';
-
-  @override
-  String get canvasTransparent => '투명';
-
-  @override
   String get canvasSizeInvalid => '정수를 입력해 주세요.';
 
   @override
@@ -1444,16 +1438,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportPngTitle => 'PNG 크기';
 
   @override
-  String get exportPngTooLarge => '내보내기에는 너무 커요. 배율을 낮춰 다시 시도해 주세요.';
+  String get exportPngTooLarge => '내보내기에는 너무 커요. 캔버스 크기를 줄여 주세요.';
 
   @override
   String get exportPngFailed => 'PNG를 내보내지 못했어요.';
 
   @override
-  String get exportPngScale1 => '1x (페이지 크기)';
-
-  @override
-  String get exportPngScale2 => '2x (2배)';
+  String get exportPngBackground => '배경 포함';
 
   @override
   String get exportTitle => 'PDF 내보내기';

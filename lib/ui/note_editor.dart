@@ -2189,32 +2189,57 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   // invalid canvas is viewed only and never written back.
   CanvasMode get _cmode => canvasMode(_history.note);
   bool get _isCanvas => _cmode == CanvasMode.canvas;
+
+  // A canvas always shows a white ground (spec/canvas.md). Kept by identity so
+  // an unchanged page does not repaint.
+  Map<String, dynamic>? _groundSrc, _groundOut;
+  Map<String, dynamic> _canvasShown(Map<String, dynamic> p) {
+    if (!_isCanvas) return p;
+    if (!identical(_groundSrc, p)) {
+      _groundSrc = p;
+      _groundOut = canvasGround(p);
+    }
+    return _groundOut!;
+  }
   bool get _modeReadOnly => _cmode == CanvasMode.readOnly;
 
   Future<void> _exportPng() async {
     final l10n = AppLocalizations.of(context);
     final page = _history.note.pages.first;
-    final bg = page['background'];
     final w = page['width'] as num, h = page['height'] as num;
     final store = ref.read(assetStoreProvider);
     final dirOf = ref.read(exportDirProvider);
     final share = ref.read(pngSharerProvider);
-    final scale = await showDialog<int>(
+    var withBg = true; // default: background included
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (c) => SimpleDialog(
-        title: Text(l10n.exportPngTitle),
-        children: [
-          for (final s in const [1, 2])
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(c, s),
-              child: Text(s == 1 ? l10n.exportPngScale1 : l10n.exportPngScale2),
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => AlertDialog(
+          title: Text(l10n.exportPngTitle),
+          content: SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.exportPngBackground),
+            value: withBg,
+            onChanged: (v) => set(() => withBg = v),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(l10n.cancel),
             ),
-        ],
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(l10n.exportPngMenu),
+            ),
+          ],
+        ),
       ),
     );
-    if (scale == null) return;
-    // Too large at this scale: say so before drawing anything.
-    if (canvasExportSize(w, h, scale, bg)['error'] != null) {
+    if (ok != true) return;
+    const scale = 1;
+    // Too large: say so before drawing anything.
+    if (canvasExportSize(w, h, scale, withBg ? 'white' : 'transparent')['error'] !=
+        null) {
       if (mounted) _snack(l10n.exportPngTooLarge);
       return;
     }
@@ -2222,6 +2247,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       final file = await exportCanvasPng(
         _history.note.toJson(),
         scale: scale,
+        background: withBg,
         dir: await dirOf(),
         readAsset: (hash) async {
           final b = await store.read(hash);
@@ -4542,7 +4568,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           final p = pages[i];
           final id = p['id'] as String;
           final held = _held;
-          final shown = held != null && held['id'] == id ? held : p;
+          final shown = _canvasShown(held != null && held['id'] == id ? held : p);
           final landscape = (p['width'] as num) > (p['height'] as num);
           return [
             Semantics(

@@ -219,12 +219,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasSwap => 'Swap width and height';
 
   @override
-  String get canvasBackground => 'Background';
-
-  @override
-  String get canvasTransparent => 'Transparent';
-
-  @override
   String get canvasSizeInvalid => 'Enter a whole number.';
 
   @override
@@ -1516,16 +1510,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportPngTooLarge =>
-      'Too large to export. Lower the scale and try again.';
+      'Too large to export. Make the canvas smaller.';
 
   @override
   String get exportPngFailed => 'PNG export failed.';
 
   @override
-  String get exportPngScale1 => '1x (page size)';
-
-  @override
-  String get exportPngScale2 => '2x (double)';
+  String get exportPngBackground => 'Include background';
 
   @override
   String get exportTitle => 'Export as PDF';

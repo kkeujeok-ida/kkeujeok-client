@@ -500,18 +500,6 @@ abstract class AppLocalizations {
   /// **'Swap width and height'**
   String get canvasSwap;
 
-  /// No description provided for @canvasBackground.
-  ///
-  /// In en, this message translates to:
-  /// **'Background'**
-  String get canvasBackground;
-
-  /// No description provided for @canvasTransparent.
-  ///
-  /// In en, this message translates to:
-  /// **'Transparent'**
-  String get canvasTransparent;
-
   /// No description provided for @canvasSizeInvalid.
   ///
   /// In en, this message translates to:
@@ -2693,7 +2681,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportPngTooLarge.
   ///
   /// In en, this message translates to:
-  /// **'Too large to export. Lower the scale and try again.'**
+  /// **'Too large to export. Make the canvas smaller.'**
   String get exportPngTooLarge;
 
   /// No description provided for @exportPngFailed.
@@ -2702,17 +2690,11 @@ abstract class AppLocalizations {
   /// **'PNG export failed.'**
   String get exportPngFailed;
 
-  /// No description provided for @exportPngScale1.
+  /// No description provided for @exportPngBackground.
   ///
   /// In en, this message translates to:
-  /// **'1x (page size)'**
-  String get exportPngScale1;
-
-  /// No description provided for @exportPngScale2.
-  ///
-  /// In en, this message translates to:
-  /// **'2x (double)'**
-  String get exportPngScale2;
+  /// **'Include background'**
+  String get exportPngBackground;
 
   /// No description provided for @exportTitle.
   ///

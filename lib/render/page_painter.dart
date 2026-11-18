@@ -879,7 +879,6 @@ class PagePainter extends CustomPainter {
     this.openTapes = const {},
     this.tapeLabels,
     this.onTapeTap,
-    this.checker = false,
     bool? invert,
     Listenable? repaint,
   }) : invert = invert ?? Kk.allDark,
@@ -892,9 +891,6 @@ class PagePainter extends CustomPainter {
   /// All Dark: paper, pattern, pen, highlighter and text are drawn inverted
   /// (display only). Defaults to the current theme; a PDF page never inverts.
   final bool invert;
-
-  /// Display only: a transparent canvas shows a checkerboard (never in export).
-  final bool checker;
 
   final Map<String, dynamic> page;
   final StrokePathCache cache;
@@ -939,18 +935,6 @@ class PagePainter extends CustomPainter {
 
   Map<String, dynamic>? _bg; // page is fixed for this painter
 
-  static void _checkerboard(Canvas canvas, double w, double h) {
-    const s = 16.0;
-    final a = Paint()..color = const Color(0xFFFFFFFF);
-    final b = Paint()..color = const Color(0xFFD9D9D9);
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), a);
-    for (var y = 0; y * s < h; y++) {
-      for (var x = y % 2; x * s < w; x += 2) {
-        canvas.drawRect(Rect.fromLTWH(x * s, y * s, s, s), b);
-      }
-    }
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     final w = (page['width'] as num).toDouble();
@@ -989,9 +973,7 @@ class PagePainter extends CustomPainter {
         ? images?.image(page['background'] as Map<String, dynamic>)
         : null;
     final raw = page['background'];
-    if (raw == 'transparent') {
-      if (checker) _checkerboard(canvas, w, h);
-    } else {
+    if (raw != 'transparent') {
       canvas.drawRect(
         Rect.fromLTWH(0, 0, w, h),
         Paint()

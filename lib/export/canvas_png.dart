@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import '../model/canvas_rules.dart' show canvasMaxExportPixels;
+import '../model/canvas_rules.dart' show canvasGround, canvasMaxExportPixels;
 import 'page_raster.dart';
 
 /// spec/canvas.md canvas.exportSize: `{pixelWidth, pixelHeight, alpha}` or
@@ -29,10 +29,13 @@ Map<String, Object?> canvasExportSize(
 Future<File> exportCanvasPng(
   Map<String, dynamic> note, {
   required int scale,
+  required bool background,
   required Directory dir,
   required Future<Uint8List?> Function(String hash) readAsset,
 }) async {
-  final page = (note['pages'] as List).first as Map<String, dynamic>;
+  final src = (note['pages'] as List).first as Map<String, dynamic>;
+  // The ground is white or left out; the file's background is not used.
+  final page = canvasGround(src, ground: background);
   final size = canvasExportSize(
     page['width'] as num,
     page['height'] as num,

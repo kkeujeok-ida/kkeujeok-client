@@ -7,9 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../model/canvas_rules.dart';
 import '../model/note.dart';
 import '../model/note_title.dart';
-import '../model/pen_palette.dart';
 import 'kk.dart';
-import 'pen_toolbar.dart' show penColorName;
 import 'providers.dart';
 
 /// Story 33.2: the new-canvas sheet. Resolves to the created canvas, or null
@@ -30,9 +28,6 @@ Future<Note?> showNewCanvasSheet(BuildContext context) =>
       builder: (_) => const _NewCanvasSheet(),
     );
 
-/// White first, then the pen palette (existing tokens, no new colors).
-const _backgroundColors = [PaletteColor('#ffffff', 'white'), ...penPalette];
-
 class _NewCanvasSheet extends ConsumerStatefulWidget {
   const _NewCanvasSheet();
 
@@ -44,7 +39,6 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
   final _title = TextEditingController();
   final _w = TextEditingController(text: '1080');
   final _h = TextEditingController(text: '1080');
-  Object _background = 'transparent'; // 'transparent' or {type: color, value}
   bool _saving = false;
   bool _failed = false;
 
@@ -91,7 +85,7 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
             title: _title.text,
             width: _val(_w) as int,
             height: _val(_h) as int,
-            background: _background,
+            background: const {'type': 'color', 'value': '#ffffff'},
           );
       if (mounted) Navigator.of(context).pop(note);
     } catch (_) {
@@ -170,7 +164,6 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
     final theme = Theme.of(context);
     final ok = !_saving;
     final w = _val(_w), h = _val(_h);
-    final bg = _background;
 
     return PopScope(
       canPop: !_saving,
@@ -209,11 +202,18 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
                 Wrap(
                   spacing: KkjTokens.spacing3,
                   children: [
-                    for (final (pw, ph) in canvasPresets)
+                    for (var i = 0; i < canvasPresets.length; i++)
                       _choice(
-                        label: '$pw×$ph',
-                        selected: w == pw && h == ph,
-                        onTap: ok ? () => _setSize('$pw', '$ph') : null,
+                        label:
+                            '${canvasPresetNames[i]} ${canvasPresets[i].$1}×${canvasPresets[i].$2}',
+                        selected:
+                            w == canvasPresets[i].$1 && h == canvasPresets[i].$2,
+                        onTap: ok
+                            ? () => _setSize(
+                                '${canvasPresets[i].$1}',
+                                '${canvasPresets[i].$2}',
+                              )
+                            : null,
                       ),
                   ],
                 ),
@@ -232,46 +232,6 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
                       ),
                     ),
                     _sizeField(l.canvasHeight, _h, _error(l, false)),
-                  ],
-                ),
-                const SizedBox(height: KkjTokens.spacing4),
-                Text(l.canvasBackground, style: theme.textTheme.bodySmall),
-                Wrap(
-                  spacing: KkjTokens.spacing3,
-                  children: [
-                    _choice(
-                      label: l.canvasTransparent,
-                      selected: bg == 'transparent',
-                      onTap: ok
-                          ? () => setState(() => _background = 'transparent')
-                          : null,
-                    ),
-                    for (final c in _backgroundColors)
-                      _choice(
-                        label: c.nameKey == 'white'
-                            ? l.paperWhite
-                            : penColorName(l, c.nameKey),
-                        selected: bg is Map && bg['value'] == c.hex,
-                        lead: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Color(
-                              0xFF000000 |
-                                  int.parse(c.hex.substring(1), radix: 16),
-                            ),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Kk.componentsInputBorder),
-                          ),
-                          child: const SizedBox.square(dimension: 16),
-                        ),
-                        onTap: ok
-                            ? () => setState(
-                                () => _background = {
-                                  'type': 'color',
-                                  'value': c.hex,
-                                },
-                              )
-                            : null,
-                      ),
                   ],
                 ),
                 if (_failed) ...[

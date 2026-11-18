@@ -5,6 +5,8 @@ import 'note.dart';
 const canvasMinSide = 64;
 const canvasMaxSide = 4096; // draft until Story 33.8
 const canvasPresets = [(1080, 1080), (1920, 1080), (595, 842)];
+/// Short names of [canvasPresets], same order (shown beside the size).
+const canvasPresetNames = ['insta', 'fhd', 'a4'];
 const canvasMaxExportPixels = 33554432; // 2^25, draft
 
 enum CanvasMode { note, canvas, readOnly }
@@ -48,3 +50,11 @@ CanvasMode canvasModeOf(Object? kind, List<Map<String, dynamic>> pages) {
 }
 
 CanvasMode canvasMode(Note n) => canvasModeOf(n.kind, n.pages);
+
+/// The page as a canvas shows it: the ground is always white, whatever the
+/// file says (spec/canvas.md). With [ground] false the ground is left out
+/// (PNG export without background).
+Map<String, dynamic> canvasGround(Map<String, dynamic> page, {bool ground = true}) => {
+  ...page,
+  'background': ground ? {'type': 'color', 'value': '#ffffff'} : 'transparent',
+};
