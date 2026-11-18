@@ -2732,10 +2732,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// `[x, y, pressure, t]`, plus `tilt` and `azimuth` (spec/brush.md) when a
   /// stylus reports a lean. Android orientation is clockwise from "up"; the
   /// spec's azimuth is clockwise from +x, so it is shifted by 90 degrees.
-  List<num> _point(PointerEvent e, Offset page) => [
+  List<num> _point(PointerEvent e, Offset page, [double? pressure]) => [
     page.dx,
     page.dy,
-    _pressure(e),
+    pressure ?? _pressure(e),
     (e.timeStamp - _t0).inMilliseconds,
     if (e.kind == PointerDeviceKind.stylus && e.tilt > 0) ...[
       (e.tilt * 180 / math.pi).clamp(0.0, 90.0),
@@ -4142,7 +4142,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       }
       final p = vp.toPage(e.localPosition) - _origin;
       final last = _points.last;
-      if (last[0] != p.dx || last[1] != p.dy) _points.add(_point(e, p));
+      // A stylus reports pressure 0 on release: the last point's pressure stays.
+      if (last[0] != p.dx || last[1] != p.dy) {
+        _points.add(_point(e, p, last[2].toDouble()));
+      }
       final back =
           _erasing &&
           _tool == _Tool.eraser &&

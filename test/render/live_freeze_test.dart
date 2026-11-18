@@ -99,7 +99,7 @@ void main() {
   };
 
   test('live shape (kept pieces + open piece) equals the pen-up shape', () {
-    for (final level in [0, 4]) {
+    for (final level in [0, 2, 5, 10]) {
       smoothInUse = level;
       for (final tool in ['pen', 'fountain', 'highlighter']) {
         final s = curvy(tool);

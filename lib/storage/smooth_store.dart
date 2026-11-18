@@ -11,14 +11,18 @@ class SmoothStore {
   /// session only.
   final SharedPreferences? _prefs;
 
-  static const _key = 'smooth';
+  // `smooth` held the old scale (one step = half a pass); `smooth2` holds passes.
+  static const _key = 'smooth2', _oldKey = 'smooth';
 
-  /// 0..[smoothMax]. An old build stored a name: it maps to a level.
+  /// 0..[smoothMax] (spec stroke.smooth: the level is the number of passes). An
+  /// old build stored the old scale or a name: it maps to the same smoothing.
   int read() {
     try {
-      final v = _prefs?.get(_key);
-      if (v is int) return v.clamp(0, smoothMax);
-      return const {'light': 3, 'normal': 5, 'strong': 8}[v] ?? 0;
+      final v2 = _prefs?.get(_key);
+      if (v2 is int) return v2.clamp(0, smoothMax);
+      final v = _prefs?.get(_oldKey);
+      if (v is int) return ((v.clamp(0, 10) + 1) ~/ 2);
+      return const {'light': 2, 'normal': 3, 'strong': 4}[v] ?? 0;
     } catch (_) {
       return 0; // a value of the wrong type is treated as unset
     }

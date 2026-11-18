@@ -7,7 +7,7 @@ void main() {
       [0, 0, 1, 0, 10, 350],
       [1, 0, 1, 1, 20, 10],
       [2, 0, 1, 2, 30, 20],
-    ], 2);
+    ], 1);
     for (final p in six) {
       expect(p.length, 6);
     }
@@ -16,7 +16,7 @@ void main() {
       [0, 0, 1, 0],
       [1, 0, 1, 1, 20, 10],
       [2, 0, 1, 2],
-    ], 2);
+    ], 1);
     for (final p in mixed) {
       for (final v in p) {
         expect((v as num).isFinite, true);

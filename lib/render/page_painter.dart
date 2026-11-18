@@ -599,7 +599,11 @@ double pencilAlpha(Map<String, dynamic> s) => pencilDensity(
 /// piece at the end is built again. Pencil stamps: the live list is
 /// append-only, so each frame adds the new stamps only.
 class LiveCache {
-  static const chunk = 8, margin = 6;
+  static const chunk = 8;
+
+  /// Points a piece is built beyond its own: Catmull-Rom 2, one per two
+  /// averaging passes (level = passes), 1 for the sample smoothing; never under 6.
+  static int get margin => math.max(6, 4 + (smoothInUse + 1) ~/ 2);
 
   List<Object?>? _key;
   Path _frozen = Path();

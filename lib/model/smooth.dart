@@ -37,7 +37,7 @@ List smoothPoints(List points, int level) {
         ],
     ],
   ];
-  for (var pass = 0; pass < (level + 1) ~/ 2; pass++) {
+  for (var pass = 0; pass < level; pass++) {
     final old = cur;
     cur = [
       for (var i = 0; i < old.length; i++)
