@@ -2880,7 +2880,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   List<num> _point(PointerEvent e, Offset page, [double? pressure]) {
     // A saved stroke is rounded to 0.01 (`roundStroke`): round at capture, so
     // the live line is built from the very points that are saved.
-    final p = [
+    final List<num> p = [
       for (final n in _pointRaw(e, page, pressure)) round2(n.toDouble()),
     ];
     final prev = _points.isEmpty ? null : _points.last;
