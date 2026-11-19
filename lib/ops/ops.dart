@@ -240,8 +240,20 @@ OpResult _groupOp(Note note, Map<String, dynamic> op, Ctx ctx) {
 }
 
 OpResult addStroke(Note note, Map<String, dynamic> op, Ctx ctx) {
-  final json = note.copyJson();
-  final page = _page(json, op['pageId']);
+  // Only the page that gets the stroke is copied (its element list shallowly):
+  // a note is never changed in place, so the other pages and the strokes
+  // already on this one are shared. A deep copy of the whole note at every pen
+  // up grew with everything written so far.
+  final json = {...note.json};
+  final pages = [...(json['pages'] as List)];
+  json['pages'] = pages;
+  final at = pages.indexWhere((p) => (p as Map)['id'] == op['pageId']);
+  Map<String, dynamic>? page;
+  if (at >= 0) {
+    page = {...(pages[at] as Map<String, dynamic>)};
+    page['elements'] = [...(page['elements'] as List)];
+    pages[at] = page;
+  }
   if (page == null) return const OpResult.error('pageNotFound');
   if (!isValidStroke(op['stroke'])) {
     return const OpResult.error('invalidStroke');

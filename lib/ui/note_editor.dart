@@ -1755,7 +1755,27 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void _commit() {
     _syncAssets();
     _latest = _history.note;
-    _running ??= _drain().whenComplete(() => _running = null);
+    _saveSoon();
+  }
+
+  /// A save runs after the pen has been still for a moment, never while a
+  /// stroke is being drawn: a save of a big note takes long enough to hold
+  /// the next stroke up. [_flush], leaving and pausing save at once.
+  Timer? _saveTimer;
+  void _saveSoon() {
+    _saveTimer?.cancel();
+    if (_running != null) return; // the running save takes [_latest] next
+    _saveTimer = Timer(const Duration(milliseconds: 700), () {
+      if (_pointer != null) return _saveSoon();
+      _saveNow();
+    });
+  }
+
+  void _saveNow() {
+    _saveTimer?.cancel();
+    if (_latest != null) {
+      _running ??= _drain().whenComplete(() => _running = null);
+    }
   }
 
   void _undo() => _replay(true);
@@ -2728,6 +2748,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// one). Never throws; false when a save is still not on disk.
   Future<bool> _flush() async {
     try {
+      _saveNow();
       await _running;
       final f = _failed;
       if (f != null) {
@@ -2743,7 +2764,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Typed text must not wait for a process the OS may kill.
-    if (state != AppLifecycleState.resumed) _commitText();
+    if (state != AppLifecycleState.resumed) {
+      _commitText();
+      _saveNow();
+    }
   }
 
   @override
@@ -2753,6 +2777,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     WidgetsBinding.instance.removeObserver(this);
     _latestTimer?.cancel();
+    _saveNow(); // a stroke still waiting for its save goes to disk
     _lpTimer?.cancel();
     _chipTimer?.cancel();
     _backTimer?.cancel();

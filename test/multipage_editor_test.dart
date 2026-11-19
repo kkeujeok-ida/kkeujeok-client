@@ -76,6 +76,8 @@ void main() {
   Note onDisk() => decodeKkj(file.readAsBytesSync()).note!;
 
   Future<void> settle(WidgetTester t) async {
+    // The editor saves once the pen has been still for 700 ms.
+    await t.pump(const Duration(milliseconds: 800));
     var idle = 0;
     for (var i = 0; i < 1000 && idle < 30; i++) {
       await t.runAsync(

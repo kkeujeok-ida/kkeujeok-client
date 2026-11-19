@@ -269,6 +269,8 @@ void main() {
     ) async {
       await openEditor(t);
       await scribble(t);
+      // The save waits for the pen to be still (editor `_saveSoon`).
+      await t.pump(const Duration(milliseconds: 800));
       expect(store.writes, greaterThan(0));
     });
 

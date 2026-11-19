@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import '../model/kkj_codec.dart';
 import '../model/note.dart';
@@ -130,6 +131,21 @@ class NoteStore {
   /// Throws [NoteSaveException] for every failure; refuses a folder whose file
   /// this client cannot read, so it is never overwritten. Writes the working
   /// copy only: base and `sync.json` are not touched.
+  /// Files this store wrote: path -> (modified, size) after the write.
+  final _written = <String, (DateTime, int)>{};
+
+  /// A big note is encoded (copy, round, JSON, gzip) in another isolate, so
+  /// the pen is not held up by a save; a small one is cheaper to do here.
+  static Future<List<int>> _encode(Note note) {
+    var n = 0;
+    for (final p in note.pages) {
+      n += (p['elements'] as List).length;
+    }
+    return n < 150
+        ? Future.value(encodeKkj(note))
+        : Isolate.run(() => encodeKkj(note));
+  }
+
   Future<void> write(Note note) async {
     await _locked(note.noteId, () async {
       File? tmp;
@@ -138,13 +154,19 @@ class NoteStore {
       try {
         final file = await _working(note.noteId);
         tmp = File('${file.path}.tmp');
-        // ponytail: re-reads the existing file on every save; cache the verdict
-        // if large pages make this slow.
-        if (await file.exists() &&
-            !decodeKkj(await file.readAsBytes()).writable) {
-          throw NoteSaveException(
-            'existing file is not readable by this client',
-          );
+        // A file this store wrote itself (same size and time) was checked
+        // then; only another writer's file is read back, so a save does not
+        // cost a full read and parse of a big note.
+        if (await file.exists()) {
+          final st = await file.stat();
+          final seen = _written[file.path];
+          if (seen == null || seen.$1 != st.modified || seen.$2 != st.size) {
+            if (!decodeKkj(await file.readAsBytes()).writable) {
+              throw NoteSaveException(
+                'existing file is not readable by this client',
+              );
+            }
+          }
         }
         if (!await file.parent.exists()) {
           created = file.parent;
@@ -153,8 +175,10 @@ class NoteStore {
           }
         }
         await file.parent.create(recursive: true);
-        await _writeFile(tmp, encodeKkj(note));
+        await _writeFile(tmp, await _encode(note));
         await tmp.rename(file.path);
+        final st = await file.stat();
+        _written[file.path] = (st.modified, st.size);
       } on NoteSaveException {
         rethrow;
       } catch (e) {

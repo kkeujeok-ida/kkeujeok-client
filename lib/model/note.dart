@@ -84,6 +84,9 @@ class Note {
   List<Map<String, dynamic>> get pages =>
       (_json['pages'] as List).cast<Map<String, dynamic>>();
 
+  /// The map itself, for ops that copy only what they change. Do not modify.
+  Map<String, dynamic> get json => _json;
+
   /// Exact deep copy, free to mutate.
   Map<String, dynamic> copyJson() => _copy(_json) as Map<String, dynamic>;
 

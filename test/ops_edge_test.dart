@@ -35,6 +35,28 @@ void main() {
     expect(h.undoDepth, 0);
   });
 
+  test('addStroke leaves the note it was made from unchanged', () {
+    final h = History(r.note!);
+    final before = r.note!.copyJson();
+    final s = {
+      'id': 'a1',
+      'type': 'stroke',
+      'tool': 'pen',
+      'color': '#000000',
+      'width': 1.3,
+      'usePressure': false,
+      'points': [
+        [1.234, 2.0, 0.5, 0],
+        [3.0, 4.0, 0.5, 8],
+      ],
+    };
+    expect(h.doOp({'op': 'addStroke', 'pageId': 'p', 'stroke': s}, ctx), null);
+    expect(r.note!.copyJson(), before);
+    expect(h.note.pages.first['elements'], hasLength(1));
+    expect(h.undo(ctx), null);
+    expect(h.note.pages.first['elements'], isEmpty);
+  });
+
   test('restore ops are not history operations: unknownOp, no record', () {
     final h = History(r.note!);
     for (final op in ['restoreNote', 'restorePage']) {
