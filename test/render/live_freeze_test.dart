@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kkeujeok/model/note.dart';
+import 'package:kkeujeok/model/number.dart';
 import 'package:kkeujeok/model/smooth.dart';
 import 'package:kkeujeok/render/page_painter.dart';
 import 'package:kkeujeok/render/stroke_outline.dart';
@@ -197,13 +199,20 @@ void main() {
       final s = {..._stroke(tool, 0), 'width': 2.5};
       final pts = [
         for (var i = 0; i < 60; i++)
-          [10.0 + i * 0.7, 40.0 + 8 * math.sin(i / 7), 0.6, i * 4],
+          [
+            round2(10.0 + i * 0.7013),
+            round2(40.0 + 8 * math.sin(i / 7)),
+            0.6,
+            i * 4,
+          ],
       ];
       final cache = StrokePathCache();
       for (var k = 3; k <= pts.length; k++) {
         cache.live.pathOf({...s, 'points': pts.sublist(0, k)});
       }
-      final full = {...s, 'points': pts};
+      // What the note stores: the op copies the stroke and rounds it.
+      final full = copyJsonValue({...s, 'points': pts}) as Map<String, dynamic>;
+      roundStroke(full);
       final lp = cache.live.pathOf(full);
       final liveBounds = Path()
         ..addPath(lp.frozen, ui.Offset.zero)

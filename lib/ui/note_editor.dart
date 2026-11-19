@@ -2803,7 +2803,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       'type': 'stroke',
       'tool': pen.tool,
       'color': pen.color,
-      'width': pen.width,
+      'width': round2(pen.width),
       // A straightened line or a shape has the tool's width, no pressure.
       'usePressure': pen.usePressure && !_straight && !_line && shape == null,
       if (pen.brush != null) 'brush': copyJsonValue(pen.brush),
@@ -2878,7 +2878,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// last point's tilt: a 4-long point among 6-long ones would stop the
   /// smoothing there (`smoothPoints`) and the line end would change at pen up.
   List<num> _point(PointerEvent e, Offset page, [double? pressure]) {
-    final p = _pointRaw(e, page, pressure);
+    // A saved stroke is rounded to 0.01 (`roundStroke`): round at capture, so
+    // the live line is built from the very points that are saved.
+    final p = [
+      for (final n in _pointRaw(e, page, pressure)) round2(n.toDouble()),
+    ];
     final prev = _points.isEmpty ? null : _points.last;
     if (p.length == 4 && prev != null && prev.length == 6) {
       p.addAll(prev.sublist(4));
