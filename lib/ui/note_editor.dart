@@ -185,6 +185,36 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   // One outline cache per page: a shared one would drop the other pages'.
   final _caches = <String, StrokePathCache>{};
   final _tick = ValueNotifier<int>(0);
+
+  /// The stored part of a page repaints on [_tick] except while a plain pen
+  /// stroke is being drawn: that stroke has its own layer ([PaintPart.live]),
+  /// so a pen move does not redraw the paper and every stroke.
+  late final _baseTick = ValueNotifier<int>(0);
+  void _forwardTick() {
+    if (_pointer != null &&
+        !_erasing &&
+        !_lassoing &&
+        _xf == null &&
+        _selPinchPreview() == null) {
+      return;
+    }
+    _baseTick.value++;
+  }
+
+  /// True when the pen or fountain pen (no pencil grain) is the tool: its
+  /// live stroke is drawn in a layer above the page.
+  bool get _splitLive {
+    if (_tool != _Tool.pen || (_pen.tool != 'pen' && _pen.tool != 'fountain')) {
+      return false;
+    }
+    return !brushDraw({
+      'tool': _pen.tool,
+      'brush': _pen.brush,
+      'points': const [],
+      'usePressure': _pen.usePressure,
+    }).grain;
+  }
+
   late final _assetSync = ref.read(assetSyncProvider);
   late final _assetStore = ref.read(assetStoreProvider);
   late final _images = AssetImages(_assetStore, _assetSync);
@@ -374,6 +404,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void _onAssets() {
     if (!mounted) return;
     _tick.value++;
+    _baseTick.value++;
     setState(() {});
   }
 
@@ -2066,6 +2097,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   @override
   void initState() {
     super.initState();
+    _tick.addListener(_forwardTick);
     WidgetsBinding.instance.addObserver(this);
     // No upload of this note while it is open; a background upload asks the
     // queue to reach the disk first.
@@ -2739,6 +2771,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _openNote.clear(widget.note.noteId);
     _anim.dispose();
     _tick.dispose();
+    _baseTick.dispose();
     _slotFocus.dispose();
     _canvasFocus.dispose();
     final te = _te;
@@ -2841,7 +2874,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// `[x, y, pressure, t]`, plus `tilt` and `azimuth` (spec/brush.md) when a
   /// stylus reports a lean. Android orientation is clockwise from "up"; the
   /// spec's azimuth is clockwise from +x, so it is shifted by 90 degrees.
-  List<num> _point(PointerEvent e, Offset page, [double? pressure]) => [
+  /// A stylus that reads tilt 0 for one event (always on release) keeps the
+  /// last point's tilt: a 4-long point among 6-long ones would stop the
+  /// smoothing there (`smoothPoints`) and the line end would change at pen up.
+  List<num> _point(PointerEvent e, Offset page, [double? pressure]) {
+    final p = _pointRaw(e, page, pressure);
+    final prev = _points.isEmpty ? null : _points.last;
+    if (p.length == 4 && prev != null && prev.length == 6) {
+      p.addAll(prev.sublist(4));
+    }
+    return p;
+  }
+
+  List<num> _pointRaw(PointerEvent e, Offset page, [double? pressure]) => [
     page.dx,
     page.dy,
     pressure ?? _pressure(e),
@@ -4650,6 +4695,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     final rects = _geometry().rects;
     final vp = _vp!;
+    final split = _splitLive;
     return [
       for (var i = 0; i < pages.length; i++)
         ...() {
@@ -4675,41 +4721,133 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
               value: _history.isLocked(id)
                   ? '${l10n.handwriting}, ${l10n.conflictPageSemantics}'
                   : l10n.handwriting,
-              child: RepaintBoundary(
-                child: CustomPaint(
-                  size: Size.infinite,
-                  painter: PagePainter(
-                    page: shown,
-                    cache: _caches.putIfAbsent(id, StrokePathCache.new),
-                    viewport: PageViewport(
-                      vp.scale,
-                      vp.offset + rects[i].topLeft * vp.scale,
+              child: split
+                  ? Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        RepaintBoundary(
+                          child: CustomPaint(
+                            size: Size.infinite,
+                            painter: PagePainter(
+                              page: shown,
+                              cache: _caches.putIfAbsent(
+                                id,
+                                StrokePathCache.new,
+                              ),
+                              viewport: PageViewport(
+                                vp.scale,
+                                vp.offset + rects[i].topLeft * vp.scale,
+                              ),
+                              // Read at paint time: the first stroke of a session starts after this
+                              // build, when `_strokePageId` was still null.
+                              live: () => id == _strokePageId ? _live() : null,
+                              erasePreview: () => id == _strokePageId
+                                  ? _erasePreview(shown)
+                                  : null,
+                              selPreview: () =>
+                                  id == _selPage ? _selMatrix() : null,
+                              hidden: () => _te?.element?['id'] as String?,
+                              draft: () {
+                                final te = _te;
+                                return te != null && te.pageId == id
+                                    ? _teElement(te)
+                                    : null;
+                              },
+                              images: _images,
+                              pdf: _pdf,
+                              openTapes: _openTapes,
+                              tapeLabels: (
+                                closed: l10n.tapeClosedSemantics,
+                                open: l10n.tapeOpenSemantics,
+                              ),
+                              onTapeTap: _toggleTape,
+                              part: PaintPart.base,
+                              repaint: _baseTick,
+                            ),
+                          ),
+                        ),
+                        RepaintBoundary(
+                          child: CustomPaint(
+                            size: Size.infinite,
+                            painter: LiveLayerPainter(
+                              PagePainter(
+                                page: shown,
+                                cache: _caches.putIfAbsent(
+                                  id,
+                                  StrokePathCache.new,
+                                ),
+                                viewport: PageViewport(
+                                  vp.scale,
+                                  vp.offset + rects[i].topLeft * vp.scale,
+                                ),
+                                // Read at paint time: the first stroke of a session starts after this
+                                // build, when `_strokePageId` was still null.
+                                live: () =>
+                                    id == _strokePageId ? _live() : null,
+                                erasePreview: () => id == _strokePageId
+                                    ? _erasePreview(shown)
+                                    : null,
+                                selPreview: () =>
+                                    id == _selPage ? _selMatrix() : null,
+                                hidden: () => _te?.element?['id'] as String?,
+                                draft: () {
+                                  final te = _te;
+                                  return te != null && te.pageId == id
+                                      ? _teElement(te)
+                                      : null;
+                                },
+                                images: _images,
+                                pdf: _pdf,
+                                openTapes: _openTapes,
+                                tapeLabels: (
+                                  closed: l10n.tapeClosedSemantics,
+                                  open: l10n.tapeOpenSemantics,
+                                ),
+                                onTapeTap: _toggleTape,
+                                part: PaintPart.live,
+                              ),
+                              _tick,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : RepaintBoundary(
+                      child: CustomPaint(
+                        size: Size.infinite,
+                        painter: PagePainter(
+                          page: shown,
+                          cache: _caches.putIfAbsent(id, StrokePathCache.new),
+                          viewport: PageViewport(
+                            vp.scale,
+                            vp.offset + rects[i].topLeft * vp.scale,
+                          ),
+                          // Read at paint time: the first stroke of a session starts after this
+                          // build, when `_strokePageId` was still null.
+                          live: () => id == _strokePageId ? _live() : null,
+                          erasePreview: () =>
+                              id == _strokePageId ? _erasePreview(shown) : null,
+                          selPreview: () =>
+                              id == _selPage ? _selMatrix() : null,
+                          hidden: () => _te?.element?['id'] as String?,
+                          draft: () {
+                            final te = _te;
+                            return te != null && te.pageId == id
+                                ? _teElement(te)
+                                : null;
+                          },
+                          images: _images,
+                          pdf: _pdf,
+                          openTapes: _openTapes,
+                          tapeLabels: (
+                            closed: l10n.tapeClosedSemantics,
+                            open: l10n.tapeOpenSemantics,
+                          ),
+                          onTapeTap: _toggleTape,
+                          repaint: _tick,
+                        ),
+                      ),
                     ),
-                    // Read at paint time: the first stroke of a session starts after this
-                    // build, when `_strokePageId` was still null.
-                    live: () => id == _strokePageId ? _live() : null,
-                    erasePreview: () =>
-                        id == _strokePageId ? _erasePreview(shown) : null,
-                    selPreview: () => id == _selPage ? _selMatrix() : null,
-                    hidden: () => _te?.element?['id'] as String?,
-                    draft: () {
-                      final te = _te;
-                      return te != null && te.pageId == id
-                          ? _teElement(te)
-                          : null;
-                    },
-                    images: _images,
-                    pdf: _pdf,
-                    openTapes: _openTapes,
-                    tapeLabels: (
-                      closed: l10n.tapeClosedSemantics,
-                      open: l10n.tapeOpenSemantics,
-                    ),
-                    onTapeTap: _toggleTape,
-                    repaint: _tick,
-                  ),
-                ),
-              ),
             ),
           ];
         }(),

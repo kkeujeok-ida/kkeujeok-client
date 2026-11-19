@@ -169,4 +169,46 @@ void main() {
       expect(live, greaterThanOrEqualTo(done));
     });
   });
+
+  testWidgets('base layer + live layer draw what one painter draws', (t) async {
+    final stored = {..._stroke('pen', 0), 'id': 'old', 'points': _pts(30)};
+    final s = {
+      ..._stroke('pen', 0),
+      'points': [for (final p in _pts(30)) [p[0], p[1] + 20, p[2], p[3]]],
+    };
+    Future<List<int>> shot(List<PaintPart> parts) async {
+      final cache = StrokePathCache();
+      final rec = ui.PictureRecorder();
+      final c = ui.Canvas(rec);
+      for (final part in parts) {
+        PagePainter(
+          page: {
+            'width': 240,
+            'height': 100,
+            'background': 'plain',
+            'elements': [stored],
+          },
+          cache: cache,
+          invert: false,
+          live: () => s,
+          part: part,
+          viewport: const PageViewport(2, ui.Offset.zero),
+        ).paint(c, const ui.Size(480, 200));
+      }
+      final img = await rec.endRecording().toImage(480, 200);
+      final d = (await img.toByteData())!;
+      cache.dispose();
+      return [for (var i = 0; i < d.lengthInBytes; i++) d.getUint8(i)];
+    }
+
+    await t.runAsync(() async {
+      final one = await shot([PaintPart.all]);
+      final two = await shot([PaintPart.base, PaintPart.live]);
+      final liveOnly = await shot([PaintPart.live]);
+      expect(two, one);
+      // the live layer alone has no paper: transparent where nothing is drawn
+      expect(liveOnly.take(4), [0, 0, 0, 0]);
+      expect(liveOnly, isNot(one));
+    });
+  });
 }

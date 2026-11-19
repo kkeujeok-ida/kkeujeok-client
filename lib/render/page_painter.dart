@@ -861,6 +861,27 @@ Color parseColor(Object? hex) {
   return Color((a << 24) | rgb);
 }
 
+/// A page is drawn whole, or in two stacked layers: [base] (paper and every
+/// stored element, repainted only when the page changes) and [live] (only the
+/// stroke being drawn, repainted on every pointer move), so a pen move does
+/// not redraw the paper and the strokes.
+enum PaintPart { all, base, live }
+
+/// The [PaintPart.live] layer of [inner] as its own painter type, so a page
+/// still has exactly one [PagePainter] in the tree.
+class LiveLayerPainter extends CustomPainter {
+  LiveLayerPainter(this.inner, Listenable repaint)
+    : super(repaint: Listenable.merge([repaint, inner.cache.textures]));
+
+  final PagePainter inner;
+
+  @override
+  void paint(Canvas canvas, Size size) => inner.paint(canvas, size);
+
+  @override
+  bool shouldRepaint(LiveLayerPainter old) => inner.shouldRepaint(old.inner);
+}
+
 /// Paper, background, strokes (clipped to the page) and the stroke being
 /// drawn. [viewport] null fits the page to the widget (thumbnails).
 class PagePainter extends CustomPainter {
@@ -877,6 +898,7 @@ class PagePainter extends CustomPainter {
     this.erasePreview,
     this.selPreview,
     this.openTapes = const {},
+    this.part = PaintPart.all,
     this.tapeLabels,
     this.onTapeTap,
     bool? invert,
@@ -928,6 +950,9 @@ class PagePainter extends CustomPainter {
   /// drawn as an outline only. Replace the set to change it.
   final Set<String> openTapes;
 
+  /// Which part this painter draws (see [PaintPart]).
+  final PaintPart part;
+
   /// Semantics labels `(closed, open)` of a tape and its toggle; null gives
   /// tapes no node (thumbnails, history).
   final ({String closed, String open})? tapeLabels;
@@ -954,6 +979,11 @@ class PagePainter extends CustomPainter {
       ..clipRect(Rect.fromLTWH(0, 0, w, h));
 
     final inv = invert && pageInverts(page);
+    if (part == PaintPart.live) {
+      _paintLive(canvas, inv);
+      canvas.restore();
+      return;
+    }
     Color shown(Object? hex) => inv
         ? Color.fromARGB(
             255,
@@ -1148,6 +1178,13 @@ class PagePainter extends CustomPainter {
     final d = draft?.call();
     if (d != null && drawableText(d)) paintTextBox(canvas, d, invert: inv);
     cache.keepOnly(ids);
+    if (part != PaintPart.base) _paintLive(canvas, inv);
+    canvas.restore();
+  }
+
+  /// The stroke being drawn, built from [LiveCache]; clears the cache when
+  /// there is none.
+  void _paintLive(Canvas canvas, bool inv) {
     final s = live?.call();
     if (s != null && drawableStroke(s)) {
       final bd = brushDraw(s);
@@ -1191,86 +1228,87 @@ class PagePainter extends CustomPainter {
     } else {
       cache.live.clear();
     }
-    canvas.restore();
   }
 
   // Text boxes are readable: each is a node with its text as label.
   @override
-  SemanticsBuilderCallback get semanticsBuilder => (size) {
-    final w = (page['width'] as num).toDouble();
-    final h = (page['height'] as num).toDouble();
-    if (!(w.isFinite && h.isFinite && w > 0 && h > 0)) return const [];
-    final vp = viewport ?? PageViewport.fit(size, w, h, EdgeInsets.zero);
-    return [
-      for (final e in page['elements'] as List)
-        if (drawableImage(e))
-          () {
-            final m = e as Map<String, dynamic>;
-            final w = (m['width'] as num).toDouble();
-            final h = (m['height'] as num).toDouble();
-            final x = (m['x'] as num).toDouble(),
-                y = (m['y'] as num).toDouble();
-            final r = _rotatedBounds(x, y, w, h, m['rotation']);
-            final src = images;
-            return CustomPainterSemantics(
-              key: ValueKey(m['id']),
-              rect: Rect.fromPoints(
-                vp.offset + r.topLeft * vp.scale,
-                vp.offset + r.bottomRight * vp.scale,
-              ),
-              properties: SemanticsProperties(
-                label: src == null
-                    ? null
-                    : src.pending('${m['asset']}')
-                    ? '${src.imageLabel}, ${src.pendingLabel}'
-                    : src.imageLabel,
-                image: true,
-                textDirection: TextDirection.ltr,
-              ),
-            );
-          }()
-        else if (drawableText(e) &&
-            (e as Map)['text'].toString().trim().isNotEmpty)
-          () {
-            final t = e as Map<String, dynamic>;
-            final r = textBounds(t);
-            return CustomPainterSemantics(
-              key: ValueKey(t['id']),
-              rect: Rect.fromPoints(
-                vp.offset + r.topLeft * vp.scale,
-                vp.offset + r.bottomRight * vp.scale,
-              ),
-              properties: SemanticsProperties(
-                label: t['text'] as String,
-                textDirection: TextDirection.ltr,
-              ),
-            );
-          }()
-        else if (tapeLabels != null &&
-            drawableStroke(e) &&
-            (e as Map)['tool'] == 'tape')
-          () {
-            final t = e as Map<String, dynamic>;
-            final id = t['id'] as String;
-            final r = cache.pathOf(t).getBounds();
-            return CustomPainterSemantics(
-              key: ValueKey(id),
-              rect: Rect.fromPoints(
-                vp.offset + r.topLeft * vp.scale,
-                vp.offset + r.bottomRight * vp.scale,
-              ),
-              properties: SemanticsProperties(
-                button: true,
-                label: openTapes.contains(id)
-                    ? tapeLabels!.open
-                    : tapeLabels!.closed,
-                textDirection: TextDirection.ltr,
-                onTap: onTapeTap == null ? null : () => onTapeTap!(id),
-              ),
-            );
-          }(),
-    ];
-  };
+  SemanticsBuilderCallback? get semanticsBuilder => part == PaintPart.live
+      ? null
+      : (size) {
+          final w = (page['width'] as num).toDouble();
+          final h = (page['height'] as num).toDouble();
+          if (!(w.isFinite && h.isFinite && w > 0 && h > 0)) return const [];
+          final vp = viewport ?? PageViewport.fit(size, w, h, EdgeInsets.zero);
+          return [
+            for (final e in page['elements'] as List)
+              if (drawableImage(e))
+                () {
+                  final m = e as Map<String, dynamic>;
+                  final w = (m['width'] as num).toDouble();
+                  final h = (m['height'] as num).toDouble();
+                  final x = (m['x'] as num).toDouble(),
+                      y = (m['y'] as num).toDouble();
+                  final r = _rotatedBounds(x, y, w, h, m['rotation']);
+                  final src = images;
+                  return CustomPainterSemantics(
+                    key: ValueKey(m['id']),
+                    rect: Rect.fromPoints(
+                      vp.offset + r.topLeft * vp.scale,
+                      vp.offset + r.bottomRight * vp.scale,
+                    ),
+                    properties: SemanticsProperties(
+                      label: src == null
+                          ? null
+                          : src.pending('${m['asset']}')
+                          ? '${src.imageLabel}, ${src.pendingLabel}'
+                          : src.imageLabel,
+                      image: true,
+                      textDirection: TextDirection.ltr,
+                    ),
+                  );
+                }()
+              else if (drawableText(e) &&
+                  (e as Map)['text'].toString().trim().isNotEmpty)
+                () {
+                  final t = e as Map<String, dynamic>;
+                  final r = textBounds(t);
+                  return CustomPainterSemantics(
+                    key: ValueKey(t['id']),
+                    rect: Rect.fromPoints(
+                      vp.offset + r.topLeft * vp.scale,
+                      vp.offset + r.bottomRight * vp.scale,
+                    ),
+                    properties: SemanticsProperties(
+                      label: t['text'] as String,
+                      textDirection: TextDirection.ltr,
+                    ),
+                  );
+                }()
+              else if (tapeLabels != null &&
+                  drawableStroke(e) &&
+                  (e as Map)['tool'] == 'tape')
+                () {
+                  final t = e as Map<String, dynamic>;
+                  final id = t['id'] as String;
+                  final r = cache.pathOf(t).getBounds();
+                  return CustomPainterSemantics(
+                    key: ValueKey(id),
+                    rect: Rect.fromPoints(
+                      vp.offset + r.topLeft * vp.scale,
+                      vp.offset + r.bottomRight * vp.scale,
+                    ),
+                    properties: SemanticsProperties(
+                      button: true,
+                      label: openTapes.contains(id)
+                          ? tapeLabels!.open
+                          : tapeLabels!.closed,
+                      textDirection: TextDirection.ltr,
+                      onTap: onTapeTap == null ? null : () => onTapeTap!(id),
+                    ),
+                  );
+                }(),
+          ];
+        };
 
   static Rect _rotatedBounds(
     double x,
@@ -1297,7 +1335,8 @@ class PagePainter extends CustomPainter {
       !identical(old.openTapes, openTapes) ||
       old.invert != invert ||
       old.viewport?.scale != viewport?.scale ||
-      old.viewport?.offset != viewport?.offset;
+      old.viewport?.offset != viewport?.offset ||
+      old.part != part;
 }
 
 /// The canvas matrix of a selection drag, in page coordinates: scale `sx`,`sy`
