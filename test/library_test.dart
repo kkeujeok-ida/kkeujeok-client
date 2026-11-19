@@ -403,7 +403,7 @@ void main() {
   });
 
   group('note cards', () {
-    testWidgets('newest edit first at start; the drop-down picks another order', (
+    testWidgets('name A-Z at start; the drop-down picks another order', (
       t,
     ) async {
       seed(_note(1, 'Oldest', at: '2026-10-08T12:00:00.000Z'));
@@ -416,12 +416,12 @@ void main() {
       t.view.physicalSize = const Size(900, 3000); // one column: all built
       await settle(t);
       final names = ['Oldest', 'TieLow', 'TieHigh', 'Newest', "Can't open"];
-      // Newest edit first at start; equal dates by note id (spec 7.9).
+      // Name A-Z at start.
       expect(order(t, names), [
         'Newest',
-        'TieLow',
-        'TieHigh',
         'Oldest',
+        'TieHigh',
+        'TieLow',
         "Can't open",
       ]);
 
@@ -480,7 +480,7 @@ void main() {
       expect(find.byType(NoteEditor), findsOneWidget);
     });
 
-    testWidgets('the default large list is one column at any width', (t) async {
+    testWidgets('the large list is one column at any width', (t) async {
       for (var i = 1; i <= 6; i++) {
         seed(_note(i, 'N$i', at: '2026-10-1${i}T12:00:00.000Z'));
       }
@@ -488,13 +488,22 @@ void main() {
         for (var i = 1; i <= 6; i++)
           t.getTopLeft(find.text('N$i')).dx.roundToDouble(),
       };
+      Future<void> large() async {
+        await t.tap(find.byKey(const Key('viewMenu')));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Large list'));
+        await settle(t);
+      }
+
       await pumpApp(t, noteData: data, width: 400);
       t.view.physicalSize = const Size(400, 6000); // all rows built
       await settle(t);
+      await large();
       expect(columns(), hasLength(1));
       await pumpApp(t, noteData: data, width: 700);
       t.view.physicalSize = const Size(700, 6000);
       await settle(t);
+      await large();
       expect(columns(), hasLength(1));
     });
 
@@ -625,7 +634,10 @@ void main() {
       final title = t.getRect(find.text('Notes'));
       final sort = t.getRect(find.byKey(const Key('sortMenu')));
       expect(sort.left, greaterThanOrEqualTo(title.right));
-      expect(320 - sort.right, lessThanOrEqualTo(24 + 48)); // the search icon sits at the far right
+      expect(
+        320 - sort.right,
+        lessThanOrEqualTo(24 + 48),
+      ); // the search icon sits at the far right
       // the date sits right under the title, not below a 48dp row
       final cardTitle = t.getRect(find.text('Lecture'));
       final cardDate = t.getRect(find.textContaining('2026').first);

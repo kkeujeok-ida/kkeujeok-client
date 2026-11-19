@@ -4,12 +4,12 @@ enum LibraryLayout { grid, list }
 
 enum LibrarySize { small, standard, large }
 
-/// How the note list is shown: layout x thumbnail size. The default, a large
-/// list, is the original card flow.
+/// How the note list is shown: layout x thumbnail size. The default is a
+/// standard grid.
 class LibraryView {
   const LibraryView(this.layout, this.size);
 
-  static const defaults = LibraryView(LibraryLayout.list, LibrarySize.large);
+  static const defaults = LibraryView(LibraryLayout.grid, LibrarySize.standard);
 
   final LibraryLayout layout;
   final LibrarySize size;

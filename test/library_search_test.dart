@@ -75,10 +75,10 @@ void main() {
     for (final e in c.read(visibleEntriesProvider)) e.noteId,
   ];
 
-  test('default sort is newest edit first', () async {
+  test('default sort is name A to Z', () async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
-    expect(c.read(librarySortProvider), LibrarySort.editedDesc);
+    expect(c.read(librarySortProvider), LibrarySort.nameAsc);
   });
 
   test('name order: number value, then Latin', () async {

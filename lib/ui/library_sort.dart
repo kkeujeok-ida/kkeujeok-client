@@ -16,13 +16,13 @@ enum LibrarySort {
   editedAsc,
 }
 
-/// A device setting, stored at once; newest edit first until chosen.
+/// A device setting, stored at once; name A to Z until chosen.
 class LibrarySortNotifier extends Notifier<LibrarySort> {
   @override
   LibrarySort build() {
     final name = ref.read(penSlotsStoreProvider).readLibrarySort();
     return LibrarySort.values.where((s) => s.name == name).firstOrNull ??
-        LibrarySort.editedDesc;
+        LibrarySort.nameAsc;
   }
 
   void set(LibrarySort s) {
@@ -176,23 +176,22 @@ class LibrarySortMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final sort = ref.watch(librarySortProvider);
-    return DropdownButtonHideUnderline(
-      child: DropdownButton<LibrarySort>(
-        key: const Key('sortMenu'),
-        value: sort,
-        isExpanded: true, // long labels ellipsize instead of overflowing
-        isDense: false,
-        alignment: AlignmentDirectional.centerEnd, // text hugs the right edge
-        borderRadius: BorderRadius.circular(8),
-        onChanged: (s) {
-          if (s != null) ref.read(librarySortProvider.notifier).set(s);
-        },
-        items: [
-          for (final s in LibrarySort.values)
-            DropdownMenuItem(
-              value: s,
-              child: Text(_label(l, s), overflow: TextOverflow.ellipsis),
-            ),
+    return PopupMenuButton<LibrarySort>(
+      key: const Key('sortMenu'),
+      tooltip: _label(l, sort),
+      initialValue: sort,
+      onSelected: ref.read(librarySortProvider.notifier).set,
+      itemBuilder: (_) => [
+        for (final s in LibrarySort.values)
+          PopupMenuItem(value: s, child: Text(_label(l, s))),
+      ],
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+            child: Text(_label(l, sort), overflow: TextOverflow.ellipsis),
+          ),
+          const Icon(Icons.arrow_drop_down),
         ],
       ),
     );
