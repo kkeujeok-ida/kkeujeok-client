@@ -4406,6 +4406,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _points.clear();
     _holdReset();
     if (_mode == _Mode.pen || _mode == _Mode.touchStroke) _mode = _Mode.none;
+    // The saved stroke keeps the shape it had live: no rebuild at pen up.
+    _caches[pageId]?.adopt(stroke);
     final err = _history.doOp({
       'op': 'addStroke',
       'pageId': pageId,

@@ -709,6 +709,9 @@ class LiveCache {
   /// The polygons of the open piece built by the last [pathOf].
   List<List<List<double>>> openPolygons = [];
 
+  /// Whether this cache holds the live stroke [id].
+  bool owns(Object? id) => _key != null && _key![0] == id;
+
   /// Forgets the stroke (pen up or cancel; the next pen down starts clean).
   void clear() {
     if (_key == null) return;
@@ -871,6 +874,27 @@ class StrokePathCache {
     final path = strokePath(s);
     _byId[id] = (key, path);
     return path;
+  }
+
+  /// Pen up: the stroke just drawn keeps the shape it had live, so nothing is
+  /// rebuilt (and nothing shifts) when the pen leaves. [s] is the saved
+  /// stroke; only the open end is built again, with its last point.
+  void adopt(Map<String, dynamic> s) {
+    if (s['shape'] != null || !live.owns(s['id'])) return;
+    final bd = brushDraw(s);
+    if (s['tool'] == 'pencil' || bd.grain) return;
+    final id = s['id'] as String;
+    final lp = live.pathOf(s);
+    if (perPointAlpha(s)) {
+      _alpha[id] = (_key(s), [...live.frozenAlpha, ...live.openAlpha]);
+    } else {
+      _byId[id] = (
+        _key(s),
+        Path()
+          ..addPath(lp.frozen, Offset.zero)
+          ..addPath(lp.open, Offset.zero),
+      );
+    }
   }
 
   final _alpha = <String, (List<Object?>, List<AlphaPiece>)>{};

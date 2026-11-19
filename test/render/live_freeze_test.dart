@@ -192,6 +192,29 @@ void main() {
     },
   );
 
+  test('pen up keeps the live shape: adopt hands it to the saved stroke', () {
+    for (final tool in ['pen', 'fountain', 'highlighter']) {
+      final s = {..._stroke(tool, 0), 'width': 2.5};
+      final pts = [
+        for (var i = 0; i < 60; i++)
+          [10.0 + i * 0.7, 40.0 + 8 * math.sin(i / 7), 0.6, i * 4],
+      ];
+      final cache = StrokePathCache();
+      for (var k = 3; k <= pts.length; k++) {
+        cache.live.pathOf({...s, 'points': pts.sublist(0, k)});
+      }
+      final full = {...s, 'points': pts};
+      final lp = cache.live.pathOf(full);
+      final liveBounds = Path()
+        ..addPath(lp.frozen, ui.Offset.zero)
+        ..addPath(lp.open, ui.Offset.zero);
+      cache.adopt(full);
+      final saved = cache.pathOf(full);
+      expect(saved.getBounds(), liveBounds.getBounds(), reason: tool);
+      expect(identical(saved, cache.pathOf(full)), isTrue, reason: tool);
+    }
+  });
+
   testWidgets('a highlighter drawn in pieces is not darker at overlaps', (
     t,
   ) async {
