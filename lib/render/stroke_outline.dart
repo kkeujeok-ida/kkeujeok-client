@@ -14,6 +14,19 @@ const _maxRatio = 1.75;
 const _capSegments = 8;
 const _taperMin = 0.25;
 
+/// Where a piece of a live stroke sits on the stroke's arc-length grid
+/// (spec/stroke-geometry.md step 4): [base] is the arc length from the
+/// stroke's start to the piece's first point (in), [jointAt] an index in the
+/// piece's points whose arc length from the piece's first point is returned in
+/// [jointCum] (out). A whole stroke needs none (base 0).
+class StrokeGrid {
+  StrokeGrid(this.base, [this.jointAt]);
+
+  final double base;
+  final int? jointAt;
+  double jointCum = 0;
+}
+
 /// Steps 1-4 of spec/stroke-geometry.md: the resampled `(x, y, q)` of a pen
 /// stroke. One kept point gives one sample; no points give empty lists. The
 /// pencil texture reads the same samples (spec/pen-kinds.md).
@@ -22,6 +35,7 @@ const _taperMin = 0.25;
   List<double> y,
   List<double> q,
   List<double> m,
+  List<double> s,
   double length,
 })
 strokeSamples(
@@ -31,6 +45,7 @@ strokeSamples(
   double Function(List p)? sizeOf,
   int? from,
   int? to,
+  StrokeGrid? grid,
 ]) {
   final useCurve = usePressure && points.any((p) => p.length > 2 && p[2] != 0.5)
       ? (curve ?? pressureCurveInUse)
@@ -52,7 +67,16 @@ strokeSamples(
     qs.add(_pressure(usePressure, p, useCurve));
     ms.add(sizeOf == null ? 1.0 : sizeOf(p));
   }
-  if (xs.length < 2) return (x: xs, y: ys, q: qs, m: ms, length: 0.0);
+  if (xs.length < 2) {
+    return (
+      x: xs,
+      y: ys,
+      q: qs,
+      m: ms,
+      s: List.filled(xs.length, 0.0),
+      length: 0.0,
+    );
+  }
 
   // 3. Smooth x, y and q; ends stay.
   for (var pass = 0; pass < _smoothingPasses; pass++) {
@@ -77,6 +101,7 @@ strokeSamples(
         y: <double>[],
         q: <double>[],
         m: <double>[],
+        s: <double>[],
         length: 0.0,
       );
     }
@@ -84,10 +109,22 @@ strokeSamples(
       l.removeRange(b + 1, l.length);
       l.removeRange(0, a);
     }
-    if (xs.length < 2) return (x: xs, y: ys, q: qs, m: ms, length: 0.0);
+    src.removeRange(b + 1, src.length);
+    src.removeRange(0, a);
+    if (xs.length < 2) {
+      return (
+        x: xs,
+        y: ys,
+        q: qs,
+        m: ms,
+        s: List.filled(xs.length, 0.0),
+        length: 0.0,
+      );
+    }
   }
 
-  // 4. Resample at equal arc length.
+  // 4. Resample on the stroke's arc-length grid (spacing from its start), so
+  // a piece of a live stroke gets the samples the whole stroke gets.
   final cum = <double>[0];
   for (var i = 1; i < xs.length; i++) {
     cum.add(
@@ -98,18 +135,19 @@ strokeSamples(
     );
   }
   final total = cum.last;
-  final n = math.max(1, (total / _spacing + 0.5).floor());
-  final sx = <double>[], sy = <double>[], sq = <double>[], sm = <double>[];
+  final jat = grid?.jointAt;
+  if (jat != null) {
+    final k = src.lastIndexWhere((i) => i <= jat);
+    grid!.jointCum = k < 0 ? 0.0 : cum[k];
+  }
+  final base = grid?.base ?? 0.0;
+  final sx = <double>[xs.first], sy = <double>[ys.first];
+  final sq = <double>[qs.first], sm = <double>[ms.first], ss = <double>[0.0];
   var seg = 1;
-  for (var i = 0; i <= n; i++) {
-    if (i == n) {
-      sx.add(xs.last);
-      sy.add(ys.last);
-      sq.add(qs.last);
-      sm.add(ms.last);
-      break;
-    }
-    final target = total * i / n;
+  for (var g = (base / _spacing + 1e-9).floor() + 1; ; g++) {
+    final target = g * _spacing - base;
+    if (target >= total - 1e-9) break;
+    if (target <= 1e-9) continue;
     while (seg < cum.length - 1 && cum[seg] < target) {
       seg++;
     }
@@ -119,8 +157,20 @@ strokeSamples(
     sy.add(ys[seg - 1] + (ys[seg] - ys[seg - 1]) * t);
     sq.add(qs[seg - 1] + (qs[seg] - qs[seg - 1]) * t);
     sm.add(ms[seg - 1] + (ms[seg] - ms[seg - 1]) * t);
+    ss.add(target);
   }
-  return (x: sx, y: sy, q: sq, m: sm, length: total);
+  // A grid sample a hair before the end would make a tiny last segment.
+  if (ss.length > 1 && total - ss.last < _spacing / 4) {
+    for (final l in [sx, sy, sq, sm, ss]) {
+      l.removeLast();
+    }
+  }
+  sx.add(xs.last);
+  sy.add(ys.last);
+  sq.add(qs.last);
+  sm.add(ms.last);
+  ss.add(total);
+  return (x: sx, y: sy, q: sq, m: sm, s: ss, length: total);
 }
 
 /// Mean drawing pressure of [points]; the flat alpha of a polygon fallback.
@@ -156,10 +206,16 @@ List<List<double>> strokeOutline(
   bool taperTail = true,
   int? from,
   int? to,
+  StrokeGrid? grid,
 ]) {
-  final smp = strokeSamples(usePressure, points, curve, sizeOf, from, to);
+  final smp = strokeSamples(usePressure, points, curve, sizeOf, from, to, grid);
   if (smp.x.isEmpty) return [];
-  final sx = smp.x, sy = smp.y, sq = smp.q, sm = smp.m, total = smp.length;
+  final sx = smp.x,
+      sy = smp.y,
+      sq = smp.q,
+      sm = smp.m,
+      ps = smp.s,
+      total = smp.length;
 
   double radius(double q) {
     if (flat) return width / 2;
@@ -196,19 +252,17 @@ List<List<double>> strokeOutline(
 
   // Fountain taper: the radius narrows toward both ends (pen-kinds.md).
   final g = List<double>.filled(n + 1, 1);
-  // taperHead/taperTail false: a piece of a live stroke (live_stroke.dart)
-  // tapers only the end that is the stroke's own end.
-  if (taper && (taperHead || taperTail)) {
+  // The head taper counts from the stroke's own start (grid base), so a piece
+  // that is not the first still tapers when the stroke is short; the tail taper
+  // only on the piece that holds the stroke's end ([taperTail]).
+  if (taper) {
+    final base = grid?.base ?? 0.0;
     final both = taperHead && taperTail;
     final taperLength = both ? math.min(3 * width, total / 2) : 3 * width;
     if (taperLength >= 1e-9) {
       for (var i = 0; i <= n; i++) {
-        final s = total * i / n;
-        final d = both
-            ? math.min(s, total - s)
-            : taperHead
-            ? s
-            : total - s;
+        final s = ps[i];
+        final d = taperTail ? math.min(base + s, total - s) : base + s;
         g[i] = _taperMin + (1 - _taperMin) * math.min(1, d / taperLength);
       }
     }
@@ -276,6 +330,7 @@ List<List<double>> strokeOutlineFor(
   bool taperTail = true,
   int? from,
   int? to,
+  StrokeGrid? grid,
 ]) => switch (tool) {
   'fountain' => strokeOutline(
     width,
@@ -291,6 +346,7 @@ List<List<double>> strokeOutlineFor(
     taperTail,
     from,
     to,
+    grid,
   ),
   'pencil' => strokeOutline(
     width,
@@ -306,6 +362,7 @@ List<List<double>> strokeOutlineFor(
     true,
     from,
     to,
+    grid,
   ),
   'tape' => strokeOutline(
     width,
@@ -321,6 +378,7 @@ List<List<double>> strokeOutlineFor(
     true,
     from,
     to,
+    grid,
   ),
   _ => strokeOutline(
     width,
@@ -336,6 +394,7 @@ List<List<double>> strokeOutlineFor(
     true,
     from,
     to,
+    grid,
   ),
 };
 

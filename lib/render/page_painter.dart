@@ -152,12 +152,20 @@ List<List<List<double>>> piecePolygons(
   bool tail = true,
   int? cutFrom,
   int? cutTo,
+  StrokeGrid? grid,
 }) {
   final pts = smoothPoints(points, smoothInUse);
   // [cutFrom]/[cutTo] are indices in [points]; smoothing doubles them.
   final dense = smoothInUse > 0 && points.length >= 3 ? 2 : 1;
   final from = cutFrom == null ? null : cutFrom * dense;
   final to = cutTo == null ? null : cutTo * dense;
+  // The grid's joint index is in [points]; the outline counts smoothed points.
+  final g = grid == null
+      ? null
+      : StrokeGrid(
+          grid.base,
+          grid.jointAt == null ? null : grid.jointAt! * dense,
+        );
   final w = (s['width'] as num).toDouble();
   if (s['tool'] == 'highlighter') {
     return highlighterPolygons(
@@ -166,14 +174,24 @@ List<List<List<double>>> piecePolygons(
     );
   }
   final tool = s['tool'] as String?, up = s['usePressure'] as bool? ?? true;
+  List<List<double>> out;
   if (s['brush'] == null) {
-    return [
-      strokeOutlineFor(tool, w, up, pts, null, null, head, tail, from, to),
-    ];
-  }
-  final b = brushResolve(tool, s['brush']);
-  return [
-    strokeOutlineFor(
+    out = strokeOutlineFor(
+      tool,
+      w,
+      up,
+      pts,
+      null,
+      null,
+      head,
+      tail,
+      from,
+      to,
+      g,
+    );
+  } else {
+    final b = brushResolve(tool, s['brush']);
+    out = strokeOutlineFor(
       tool,
       w,
       up,
@@ -186,8 +204,11 @@ List<List<List<double>>> piecePolygons(
       tail,
       from,
       to,
-    ),
-  ];
+      g,
+    );
+  }
+  if (g != null) grid!.jointCum = g.jointCum;
+  return [out];
 }
 
 /// True when stroke [s] is drawn with an alpha per point: a pen or fountain
@@ -230,11 +251,18 @@ List<AlphaPiece> alphaPieces(
   bool tail = true,
   int? cutFrom,
   int? cutTo,
+  StrokeGrid? grid,
 }) {
   final pts = smoothPoints(points, smoothInUse);
   final dense = smoothInUse > 0 && points.length >= 3 ? 2 : 1;
   final from = cutFrom == null ? null : cutFrom * dense;
   final to = cutTo == null ? null : cutTo * dense;
+  final g = grid == null
+      ? null
+      : StrokeGrid(
+          grid.base,
+          grid.jointAt == null ? null : grid.jointAt! * dense,
+        );
   final w = (s['width'] as num).toDouble();
   final tool = s['tool'] as String?, up = s['usePressure'] as bool? ?? true;
   final b = brushResolve(tool, s['brush']);
@@ -268,9 +296,11 @@ List<AlphaPiece> alphaPieces(
     tail,
     from,
     to,
+    g,
   );
+  if (g != null) grid!.jointCum = g.jointCum;
   // Same samples as the outline; the size channel carries the alpha instead.
-  final a = strokeSamples(up, pts, curve, alphaOf, from, to).m;
+  final a = strokeSamples(up, pts, curve, alphaOf, from, to, g).m;
   if (poly.isEmpty || a.isEmpty) return [];
   Path ring(Iterable<List<double>> ps) =>
       Path()..addPolygon([for (final p in ps) Offset(p[0], p[1])], true);
@@ -611,6 +641,10 @@ class LiveCache {
   /// The polygons of the closed pieces, in order.
   final polygons = <List<List<double>>>[];
   int _start = 0, _kept = 0;
+
+  /// Arc length of the smoothed stroke up to its point [_start] (the grid
+  /// anchor of the next piece, spec/stroke-geometry.md step 4).
+  double _cum = 0;
   List<num>? _first, _joint;
 
   PencilWalk _walk = PencilWalk();
@@ -629,6 +663,7 @@ class LiveCache {
     openAlpha = [];
     polygons.clear();
     _start = _kept = _stampKept = 0;
+    _cum = 0;
     _first = _joint = _stampLast = null;
     _walk = PencilWalk();
     _batch = null;
@@ -681,6 +716,17 @@ class LiveCache {
     _key = null;
   }
 
+  /// Length of the raw polyline from kept point [i] to the tip.
+  static double _tailLength(List kept, int i) {
+    var len = 0.0;
+    for (var k = kept.length - 1; k > i; k--) {
+      final dx = (kept[k][0] as num) - (kept[k - 1][0] as num);
+      final dy = (kept[k][1] as num) - (kept[k - 1][1] as num);
+      len += math.sqrt(dx * dx + dy * dy);
+    }
+    return len;
+  }
+
   /// The live pen stroke [s] as its kept [frozen] part and the [open] piece.
   ({Path frozen, Path open}) pathOf(Map<String, dynamic> s) {
     _sync(s, 'path');
@@ -702,7 +748,18 @@ class LiveCache {
     while (true) {
       final e = _start + chunk - 1;
       if (e > frozen - 1 || e + margin > kept.length - 1) break;
+      // The fountain taper reaches back from the tip: keep that part open.
+      // (the closed piece reaches e + 2; a stroke under 6 widths tapers over L / 2)
+      if (s['tool'] == 'fountain') {
+        final w = (s['width'] as num).toDouble();
+        if (_tailLength(kept, math.min(e + 2, kept.length - 1)) < 4 * w ||
+            (_start == 0 && _tailLength(kept, 0) < 6 * w)) {
+          break;
+        }
+      }
       final ws = math.max(0, _start - margin);
+      // The next piece starts at point [e]: its arc length is the new anchor.
+      final grid = StrokeGrid(_cum, e - ws);
       if (pp) {
         frozenAlpha.addAll(
           alphaPieces(
@@ -712,6 +769,7 @@ class LiveCache {
             tail: false,
             cutFrom: _start - ws,
             cutTo: e - ws,
+            grid: grid,
           ),
         );
       } else {
@@ -720,6 +778,7 @@ class LiveCache {
           kept.sublist(ws, e + margin + 1),
           head: _start == 0,
           tail: false,
+          grid: grid,
           cutFrom: _start - ws,
           // Two points into the next piece: its flat end corners are rounded
           // by [outlinePath], and the next piece covers the notch.
@@ -728,6 +787,7 @@ class LiveCache {
         polygons.addAll(polys);
         _frozen.addPath(polygonsPath(s['tool'], polys), Offset.zero);
       }
+      _cum += grid.jointCum;
       _start = e;
       _joint = _xy(kept[_start]);
     }
@@ -738,6 +798,7 @@ class LiveCache {
         kept.sublist(ws),
         head: _start == 0,
         cutFrom: _start - ws,
+        grid: StrokeGrid(_cum),
       );
       return (frozen: _frozen, open: Path());
     }
@@ -746,6 +807,7 @@ class LiveCache {
       kept.sublist(ws),
       head: _start == 0,
       cutFrom: _start - ws,
+      grid: StrokeGrid(_cum),
     );
     return (frozen: _frozen, open: polygonsPath(s['tool'], openPolygons));
   }

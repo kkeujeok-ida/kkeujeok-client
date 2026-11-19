@@ -131,6 +131,67 @@ void main() {
     smoothInUse = 0;
   });
 
+  // A stylus at 240 Hz gives points a fraction of a point apart: a piece is then
+  // shorter than the resample spacing and the old per-piece resample drew the
+  // line thicker and rougher than the finished stroke.
+  test(
+    'dense input: live shape equals the pen-up shape (thickness, position)',
+    () {
+      for (final step in [0.1, 0.3, 1.0]) {
+        for (final level in [0, 5]) {
+          smoothInUse = level;
+          for (final tool in ['pen', 'fountain']) {
+            final r = math.Random(7);
+            var x = 10.0, y = 40.0, p = 0.5, a = 0.0;
+            final s = {
+              ..._stroke(tool, 0),
+              'width': 2.5,
+              'points': [
+                for (var i = 0; i < 150; i++)
+                  () {
+                    a += (r.nextDouble() - 0.5) * 0.08;
+                    final v = step * (0.5 + r.nextDouble());
+                    x += math.cos(a) * v + (r.nextDouble() - 0.5) * 0.1;
+                    y += math.sin(a) * v + (r.nextDouble() - 0.5) * 0.1;
+                    p = (p + (r.nextDouble() - 0.5) * 0.1).clamp(0.1, 0.95);
+                    return [x, y, p, i * 4];
+                  }(),
+              ],
+            };
+            final c = LiveCache();
+            final pts = s['points'] as List;
+            for (var k = 3; k <= pts.length; k++) {
+              c.pathOf({...s, 'points': pts.sublist(0, k)});
+            }
+            final live = [...c.polygons, ...c.openPolygons];
+            final done = piecePolygons(s, pts);
+            final a1 = Path()..fillType = PathFillType.nonZero;
+            for (final poly in live) {
+              a1.addPath(outlinePath(poly), ui.Offset.zero);
+            }
+            final b = polygonsPath(tool, done);
+            final box = b.getBounds().inflate(2);
+            var worst = 0.0;
+            for (var px = box.left; px < box.right; px += 0.2) {
+              for (var py = box.top; py < box.bottom; py += 0.2) {
+                if (a1.contains(ui.Offset(px, py)) !=
+                    b.contains(ui.Offset(px, py))) {
+                  worst = math.max(worst, edgeDist(done, px, py));
+                }
+              }
+            }
+            expect(
+              worst,
+              lessThanOrEqualTo(0.2),
+              reason: '$tool step $step smooth $level',
+            );
+          }
+        }
+      }
+      smoothInUse = 0;
+    },
+  );
+
   testWidgets('a highlighter drawn in pieces is not darker at overlaps', (
     t,
   ) async {
@@ -174,7 +235,9 @@ void main() {
     final stored = {..._stroke('pen', 0), 'id': 'old', 'points': _pts(30)};
     final s = {
       ..._stroke('pen', 0),
-      'points': [for (final p in _pts(30)) [p[0], p[1] + 20, p[2], p[3]]],
+      'points': [
+        for (final p in _pts(30)) [p[0], p[1] + 20, p[2], p[3]],
+      ],
     };
     Future<List<int>> shot(List<PaintPart> parts) async {
       final cache = StrokePathCache();
