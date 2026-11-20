@@ -1475,6 +1475,14 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
+  // Story 36.1: the brush.advanced.* runners arrive with 36.2/36.4/36.6/36.8/36.10 (Android).
+  'brush.advanced.params',
+  'brush.advanced.stamps',
+  'brush.advanced.stabilize',
+  'brush.advanced.blend',
+  'brush.advanced.asset',
+  'brush.advanced.package',
+  'note.brushAdvanced',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
