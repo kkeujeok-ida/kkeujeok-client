@@ -2,6 +2,7 @@
 // sibling path) against this client's implementation of the rule.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart'
     show AxisDirection, EdgeInsets, Offset, Rect, Size;
@@ -16,6 +17,7 @@ import 'package:kkeujeok/library/library_rules.dart';
 import 'package:kkeujeok/library/trash_rules.dart';
 import 'package:kkeujeok/model/canvas_rules.dart';
 import 'package:kkeujeok/model/custom_rules.dart';
+import 'package:kkeujeok/model/fill_region.dart';
 import 'package:kkeujeok/model/image_rules.dart';
 import 'package:kkeujeok/model/invert.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
@@ -958,6 +960,37 @@ final Map<String, void Function(Case)> runners = {
   },
   'note.penKinds': (c) => runners['note.formatVersion']!(c),
   'note.brushKinds': (c) => runners['note.formatVersion']!(c),
+  'note.fill': (c) => runners['note.formatVersion']!(c),
+  'fill.region': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final w = i['width'] as int, h = i['height'] as int;
+    final pal = (i['palette'] as Map).cast<String, String>();
+    final px = Uint8List(w * h * 4);
+    var k = 0;
+    for (final row in (i['rows'] as List).cast<String>()) {
+      for (final ch in row.split('')) {
+        final hex = pal[ch]!;
+        for (var j = 0; j < 8; j += 2) {
+          px[k++] = int.parse(hex.substring(j, j + 2), radix: 16);
+        }
+      }
+    }
+    final s = (i['start'] as List).cast<int>();
+    final r = fillRegion(
+      rgba: px,
+      width: w,
+      height: h,
+      start: (s[0], s[1]),
+      color: i['color'] as String,
+      tolerance: i['tolerance'] as int,
+      gap: (i['gap'] as int?) ?? 0,
+      maxPoints: (i['maxPoints'] as int?) ?? fillMaxPoints,
+    );
+    _same({
+      'path': r.path,
+      if (r.simplified) 'simplified': true,
+    }, c['expected']);
+  },
   'brush.kinds.stamps': (c) => runners['stroke.texture.stamps']!(c),
   'brush.kinds.params': (c) {
     final tool = (c['input'] as Map)['tool'] as String;
@@ -1438,10 +1471,8 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Story 35.8: fill and eyedropper rules; runners arrive with 35.9-35.12.
-  'fill.region',
+  // Story 35.8: the eyedropper rule; its runner arrives with 35.11.
   'fill.pick',
-  'note.fill',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
 

@@ -110,6 +110,30 @@ bool _segNearPath(Pt a, Pt b, List<Pt> path, double lim) {
   return false;
 }
 
+/// A fill (spec/fill.md) is hit when an eraser point is inside its even-odd
+/// polygon; the eraser removes it whole.
+bool fillTouched(Map e, List<Pt> path) {
+  final loops = e['path'];
+  if (loops is! List) return false;
+  for (final p in path) {
+    var inside = false;
+    for (final l in loops) {
+      if (l is! List) continue;
+      for (var i = 0, j = l.length - 1; i < l.length; j = i++) {
+        final a = l[i], b = l[j];
+        final xi = (a[0] as num).toDouble(), yi = (a[1] as num).toDouble();
+        final xj = (b[0] as num).toDouble(), yj = (b[1] as num).toDouble();
+        if ((yi > p.$2) != (yj > p.$2) &&
+            p.$1 < (xj - xi) * (p.$2 - yi) / (yj - yi) + xi) {
+          inside = !inside;
+        }
+      }
+    }
+    if (inside) return true;
+  }
+  return false;
+}
+
 /// True when the path touches any point or segment of [pts] (stops at the first).
 bool touchesStroke(List<Pt> pts, List<Pt> path, double r) {
   final lim = r + _eps;
@@ -186,6 +210,11 @@ List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
     final tw = e is Map && e['tool'] == 'tape'
         ? ((e['width'] as num?)?.toDouble() ?? 0) / 2
         : 0.0;
+    if (e is Map && e['type'] == 'fill' && fillTouched(e, path)) {
+      fade.add(e['id'] as String);
+      out.add(e);
+      continue;
+    }
     final pts =
         e is Map &&
             e['type'] == 'stroke' &&

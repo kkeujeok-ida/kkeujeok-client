@@ -159,7 +159,7 @@ Map<String, Object?> invertLayers(Map<String, Object?> i) {
         'invert': true,
         'how': e['tool'] == 'highlighter' ? 'highlighter' : 'ink',
       };
-    case 'text':
+    case 'text' || 'fill':
       return {'invert': true, 'how': 'ink'};
     case 'image':
       return {...none, 'underlay': '#ffffff'};

@@ -884,6 +884,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get eraserTool => '지우개';
 
   @override
+  String get fillTool => '페인트통';
+
+  @override
+  String get fillOptionsTitle => '페인트통 설정';
+
+  @override
+  String get fillTolerance => '허용 오차';
+
+  @override
+  String get fillGap => '틈 메움';
+
+  @override
+  String get fillSimplified => '영역이 너무 복잡해 윤곽을 단순화했어요.';
+
+  @override
+  String get fillFailed => '그 영역을 채우지 못했어요.';
+
+  @override
   String get eraserOptionsTitle => '지우개 설정';
 
   @override

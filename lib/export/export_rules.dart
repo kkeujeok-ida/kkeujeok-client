@@ -85,6 +85,7 @@ Map<String, dynamic> exportFileName(Map<String, dynamic> input) {
 }
 
 bool _visible(Map<String, dynamic> e, num w, num h) {
+  if (e['type'] == 'fill') return true; // part of the page raster (fill.md)
   final b = selectionBounds([e]);
   if (b == null) return false;
   var x0 = round2(b.left), y0 = round2(b.top);
@@ -196,8 +197,8 @@ Map<String, dynamic> exportPlan(
     final raster = (p['elements'] as List).any(
       (e) =>
           e is Map &&
-          e['type'] == 'stroke' &&
-          _rasterTools.contains(e['tool']),
+          (e['type'] == 'fill' || // a fill is raster like the Epic 35 kinds
+              (e['type'] == 'stroke' && _rasterTools.contains(e['tool']))),
     );
     if (ref != null && !raster) pdfAssets.add(ref['asset'] as String);
     final isCustom = isCustomBackground(p['background']);

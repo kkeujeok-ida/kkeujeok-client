@@ -199,6 +199,7 @@ OpResult applyOp(Note note, Map<String, dynamic> op, Ctx ctx) {
 OpResult _applyOp(Note note, Map<String, dynamic> op, Ctx ctx) =>
     switch (op['op']) {
       'addStroke' => addStroke(note, op, ctx),
+      'addFill' => addStroke(note, op, ctx),
       'removeStroke' => removeStroke(note, op, ctx),
       'group' => _groupOp(note, op, ctx),
       'move' => _transformOp(note, op, ctx),
@@ -255,12 +256,14 @@ OpResult addStroke(Note note, Map<String, dynamic> op, Ctx ctx) {
     pages[at] = page;
   }
   if (page == null) return const OpResult.error('pageNotFound');
-  if (!isValidStroke(op['stroke'])) {
-    return const OpResult.error('invalidStroke');
+  // addFill (spec/fill.md) is the same insert for a fill element.
+  final fill = op['op'] == 'addFill';
+  if (fill ? !isValidFill(op['fill']) : !isValidStroke(op['stroke'])) {
+    return OpResult.error(fill ? 'invalidFill' : 'invalidStroke');
   }
   final els = page['elements'] as List;
-  final stroke = copyJsonValue(op['stroke']) as Map<String, dynamic>;
-  roundStroke(stroke);
+  final stroke = copyJsonValue(op[fill ? 'fill' : 'stroke']) as Map<String, dynamic>;
+  fill ? roundFill(stroke) : roundStroke(stroke);
   if (els.any((e) => (e as Map)['id'] == stroke['id'])) {
     return const OpResult.error('duplicateId');
   }
@@ -290,10 +293,11 @@ OpResult removeStroke(Note note, Map<String, dynamic> op, Ctx ctx) {
   if (index < 0) return const OpResult.error('strokeNotFound');
   final removed = els.removeAt(index);
   _touch(page, ctx);
+  final fill = (removed as Map)['type'] == 'fill';
   return OpResult.ok(Note.trusted(json), {
-    'op': 'addStroke',
+    'op': fill ? 'addFill' : 'addStroke',
     'pageId': op['pageId'],
-    'stroke': removed,
+    fill ? 'fill' : 'stroke': removed,
     'index': index,
   });
 }
@@ -398,7 +402,17 @@ OpResult _transformOp(Note note, Map<String, dynamic> op, Ctx ctx) {
 
   for (final i in idx) {
     final e = els[i] as Map<String, dynamic>;
-    if (_isStroke(e)) {
+    if (e['type'] == 'fill') {
+      // A fill is an even-odd polygon: every point of its path is mapped.
+      for (final l in (e['path'] as List)) {
+        for (final p in (l as List)) {
+          final pt = p as List;
+          final (x, y) = f(_d(pt[0]), _d(pt[1]));
+          pt[0] = round2(x);
+          pt[1] = round2(y);
+        }
+      }
+    } else if (_isStroke(e)) {
       // A shape stroke follows the shape rule; its points are made again.
       // If the shape rejects (collapse), nothing moves: it is drawn from shape.
       final shape = e['shape'];
@@ -676,19 +690,23 @@ OpResult _erase(
   final out = <Object?>[];
   for (var i = 0; i < els.length; i++) {
     final e = els[i] as Map<String, dynamic>;
+    // A fill is removed whole when an eraser point is inside it (spec/fill.md).
+    final isFill = e['type'] == 'fill';
     final pts = _isStroke(e) ? _strokePoints(e) : null;
     final tape = e['tool'] == 'tape';
     // A tape is touched by its whole band (center line + width / 2) and never split.
     final er = tape ? r + (_d(e['width']) / 2) : r;
-    final touched = pts != null && touchesStroke(pts, path, er);
+    final touched = isFill
+        ? fillTouched(e, path)
+        : pts != null && touchesStroke(pts, path, er);
     if (!touched) {
       out.add(e);
       continue;
     }
     items.add({'index': i, 'element': e});
-    if (!partial || tape) continue;
+    if (!partial || tape || isFill) continue;
     final entries = denseOf(e) as List;
-    for (final piece in splitPieces(pts, path, r)) {
+    for (final piece in splitPieces(pts!, path, r)) {
       final id = ctx.ids[newIds.length];
       newIds.add(id);
       out.add(
@@ -764,7 +782,14 @@ OpResult _paste(Note note, Map<String, dynamic> op, Ctx ctx) {
     final out = <Map<String, dynamic>>[];
     for (final s in copies) {
       final e = copyJsonValue(s) as Map<String, dynamic>;
-      if (_isStroke(e)) {
+      if (e['type'] == 'fill') {
+        for (final l in (e['path'] as List)) {
+          for (final p in (l as List)) {
+            (p as List)[0] = round2(_d(p[0]) + sx);
+            p[1] = round2(_d(p[1]) + sy);
+          }
+        }
+      } else if (_isStroke(e)) {
         for (final p in (e['points'] as List? ?? const [])) {
           (p as List)[0] = round2(_d(p[0]) + sx);
           p[1] = round2(_d(p[1]) + sy);

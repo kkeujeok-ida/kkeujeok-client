@@ -942,6 +942,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eraserTool => 'Eraser';
 
   @override
+  String get fillTool => 'Paint bucket';
+
+  @override
+  String get fillOptionsTitle => 'Paint bucket options';
+
+  @override
+  String get fillTolerance => 'Tolerance';
+
+  @override
+  String get fillGap => 'Close gaps';
+
+  @override
+  String get fillSimplified =>
+      'The area was too detailed, so its outline was simplified.';
+
+  @override
+  String get fillFailed => 'Couldn\'t fill that area.';
+
+  @override
   String get eraserOptionsTitle => 'Eraser options';
 
   @override

@@ -70,15 +70,18 @@ class PenToolbar extends StatefulWidget {
     this.shapeSelected = false,
     this.shapeKey,
     this.onShape,
+    this.fillSelected = false,
+    this.fillKey,
+    this.onFill,
     this.onImage,
   });
 
   /// Width of everything but the slot list: padding, grip, [+], the divider,
   /// undo, redo, eraser, lasso, text and image. These never shrink or fold away.
-  static const fixedWidth = 345.0;
+  static const fixedWidth = 379.0;
 
   /// The same for the vertical bar (the [+] is 34 tall, not 48).
-  static const fixedHeight = 331.0;
+  static const fixedHeight = 365.0;
 
   /// Length of one slot along a horizontal bar (tighter than the 48 dp cell
   /// the vertical bar is wide).
@@ -135,6 +138,11 @@ class PenToolbar extends StatefulWidget {
   final bool shapeSelected;
   final GlobalKey? shapeKey;
   final VoidCallback? onShape;
+
+  /// [페인트통]: a tap picks the tool; on the picked one the editor opens its popover.
+  final bool fillSelected;
+  final GlobalKey? fillKey;
+  final VoidCallback? onFill;
 
   /// [이미지]: opens the gallery / camera choice. Null disables it.
   final VoidCallback? onImage;
@@ -222,7 +230,8 @@ class _PenToolbarState extends State<PenToolbar> {
         !widget.eraserSelected &&
         !widget.lassoSelected &&
         !widget.textSelected &&
-        !widget.shapeSelected;
+        !widget.shapeSelected &&
+        !widget.fillSelected;
     final selected = active && i == widget.selectedSlot;
     final color = _colorName(l10n, pen);
     final width = pen.width.toStringAsFixed(1);
@@ -480,6 +489,23 @@ class _PenToolbarState extends State<PenToolbar> {
                     : Kk.componentsToolbarBackground,
               ),
               onPressed: widget.onShape,
+            ),
+            IconButton(
+              key: widget.fillKey,
+              tooltip: l10n.fillTool,
+              isSelected: widget.fillSelected,
+              constraints: const BoxConstraints(
+                minWidth: _hit,
+                minHeight: _hit,
+              ),
+              style: _compact.copyWith(
+                backgroundColor: WidgetStatePropertyAll(
+                  widget.fillSelected ? Kk.colorAccentSoft : null,
+                ),
+              ),
+              iconSize: _icon,
+              icon: const Icon(Icons.format_color_fill),
+              onPressed: widget.onFill,
             ),
             IconButton(
               tooltip: l10n.imageTool,

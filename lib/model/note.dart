@@ -109,6 +109,7 @@ class Note {
       }
       for (final e in p['elements'] as List) {
         if (e is Map<String, dynamic> && e['type'] == 'stroke') roundStroke(e);
+        if (e is Map<String, dynamic> && e['type'] == 'fill') roundFill(e);
       }
     }
     return j;
@@ -122,6 +123,22 @@ void roundStroke(Map<String, dynamic> s) {
     for (final p in s['points'] as List) [for (final n in p as List) _round(n)],
   ];
 }
+
+/// Rounds every point of a fill's `path` in place.
+void roundFill(Map<String, dynamic> f) {
+  f['path'] = [
+    for (final l in f['path'] as List)
+      [
+        for (final p in l as List) [for (final n in p as List) _round(n)],
+      ],
+  ];
+}
+
+/// True for a well-formed element of `type: "fill"` (spec/fill.md).
+bool isValidFill(Object? e) =>
+    e is Map<String, dynamic> &&
+    e['type'] == 'fill' &&
+    _validElement(e, supportedFormatVersion);
 
 /// Deep equality of two JSON values; key order does not matter and numbers
 /// compare by value (1 equals 1.0).
@@ -207,6 +224,25 @@ bool isValidStroke(Object? e) =>
 bool _validElement(Object? e, int version) {
   if (e is! Map<String, dynamic> || !_isStr(e['id']) || !_isStr(e['type'])) {
     return false;
+  }
+  if (e['type'] == 'fill') {
+    // A fill is a note-format 4 element: in an older file it is unreadable.
+    final path = e['path'];
+    return version >= 4 &&
+        _isStr(e['color']) &&
+        _isInt(e['tolerance']) &&
+        path is List &&
+        path.every(
+          (l) =>
+              l is List &&
+              l.length >= 3 &&
+              l.every(
+                (p) =>
+                    p is List &&
+                    p.length == 2 &&
+                    p.every((n) => n is num && n.isFinite),
+              ),
+        );
   }
   if (e['type'] != 'stroke') return true;
   final pts = e['points'];

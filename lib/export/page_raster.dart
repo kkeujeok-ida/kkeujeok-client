@@ -50,6 +50,7 @@ Future<Uint8List?> renderPageRaster(
   String? Function(Map background)? pdfPath,
   double scale = 2.5,
   bool png = false, // PNG file bytes with alpha kept (canvas export)
+  bool keepAlpha = false, // raw RGBA with the paper's alpha (paint bucket)
 }) async {
   final owned = <ui.Image>[];
   final cache = StrokePathCache();
@@ -95,7 +96,7 @@ Future<Uint8List?> renderPageRaster(
     ui.Picture draw() {
       final rec = ui.PictureRecorder();
       final canvas = ui.Canvas(rec);
-      if (!png) {
+      if (!png && !keepAlpha) {
         canvas.drawColor(
           const ui.Color(0xFFFFFFFF),
           ui.BlendMode.src,

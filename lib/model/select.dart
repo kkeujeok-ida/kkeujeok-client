@@ -24,6 +24,30 @@ List<El> _withHeights(Iterable<El> els) => [
 double _n(Object? v) => (v as num).toDouble();
 
 bool _isStroke(El e) => e['type'] == 'stroke';
+bool _isFill(El e) => e['type'] == 'fill';
+
+// Every point of a fill's loops; its box is a point set like a stroke's.
+List<P> _fillPoints(El e) => [
+  for (final l in (e['path'] as List))
+    for (final p in (l as List)) (_n(p[0]), _n(p[1])),
+];
+
+// Even-odd: a point is inside when an odd number of loop edges lie to its right.
+bool _inFill(P p, El e) {
+  var inside = false;
+  for (final l in (e['path'] as List)) {
+    final poly = [for (final q in (l as List)) (_n(q[0]), _n(q[1]))];
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      final (xi, yi) = poly[i];
+      final (xj, yj) = poly[j];
+      if ((yi > p.$2) != (yj > p.$2) &&
+          p.$1 < (xj - xi) * (p.$2 - yi) / (yj - yi) + xi) {
+        inside = !inside;
+      }
+    }
+  }
+  return inside;
+}
 
 bool _isNum(Object? v) => v is num && v.isFinite;
 
@@ -31,6 +55,18 @@ bool _isNum(Object? v) => v is num && v.isFinite;
 // stroke with a malformed point) is ignored, never thrown on.
 bool _usable(El e) {
   if (e['id'] is! String) return false;
+  if (_isFill(e)) {
+    final path = e['path'];
+    return path is List &&
+        path.every(
+          (l) =>
+              l is List &&
+              l.every(
+                (p) =>
+                    p is List && p.length >= 2 && _isNum(p[0]) && _isNum(p[1]),
+              ),
+        );
+  }
   if (_isStroke(e)) {
     final pts = e['points'];
     return pts == null ||
@@ -134,7 +170,13 @@ List<String> selectLasso(List<El> elements, List<P> polygon) {
   if (polygon.length < 3 || _area(polygon) == 0) return [];
   final ids = <String>[];
   for (final e in _withHeights(elements).where(_usable)) {
-    if (_isStroke(e)) {
+    if (_isFill(e)) {
+      final pts = _fillPoints(e);
+      if (pts.isNotEmpty &&
+          pts.where((p) => _inPolygon(p, polygon)).length >= (pts.length + 1) ~/ 2) {
+        ids.add(e['id'] as String);
+      }
+    } else if (_isStroke(e)) {
       // Dense ring for shapes: stored corners repeat the first point.
       final pts = [
         for (final p in (denseOf(e) as List? ?? const [])) (_n(p[0]), _n(p[1])),
@@ -170,7 +212,9 @@ double _segDist(P p, P a, P b) {
 /// `select.tap`: the topmost hit element id, or null.
 String? selectTap(List<El> elements, P point, [double tolerance = 6]) {
   for (final e in _withHeights(elements).reversed.where(_usable)) {
-    if (_isStroke(e)) {
+    if (_isFill(e)) {
+      if (_inFill(point, e)) return e['id'] as String;
+    } else if (_isStroke(e)) {
       final pts = _points(e);
       if (pts.isEmpty) continue;
       final reach =
@@ -209,7 +253,11 @@ List<String> selectRect(List<El> elements, List<double> r) => selectLasso(
 Rect? selectionBounds(Iterable<El> elements) {
   Rect? out;
   for (final e in _withHeights(elements).where(_usable)) {
-    final pts = _isStroke(e) ? _points(e) : boxCorners(e);
+    final pts = _isFill(e)
+        ? _fillPoints(e)
+        : _isStroke(e)
+        ? _points(e)
+        : boxCorners(e);
     if (pts.isEmpty) continue;
     var l = pts.first.$1, t = pts.first.$2, r = l, b = t;
     for (final (x, y) in pts) {
@@ -234,7 +282,11 @@ Rect? selectionBounds(Iterable<El> elements) {
   final c = math.cos(angle), s = math.sin(angle);
   double? l, t, r, b;
   for (final e in _withHeights(elements).where(_usable)) {
-    final pts = _isStroke(e) ? _points(e) : boxCorners(e);
+    final pts = _isFill(e)
+        ? _fillPoints(e)
+        : _isStroke(e)
+        ? _points(e)
+        : boxCorners(e);
     for (final (x, y) in pts) {
       final u = x * c + y * s, v = -x * s + y * c;
       l = l == null ? u : math.min(l, u);

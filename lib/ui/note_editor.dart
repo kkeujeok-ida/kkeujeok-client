@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show compute;
+
 import 'package:flutter/gestures.dart';
 
 import 'kk.dart';
@@ -26,6 +28,8 @@ import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/element_clipboard.dart';
 import '../model/eraser.dart';
+import '../model/fill_region.dart';
+import '../export/page_raster.dart';
 import '../model/ids.dart';
 import '../model/image_rules.dart';
 import '../model/note.dart';
@@ -58,6 +62,7 @@ import 'conflict_sheet.dart';
 import 'page_overview.dart';
 import 'dock_dialog.dart';
 import 'eraser_dialog.dart';
+import 'fill_dialog.dart';
 import 'note_order.dart';
 import 'page_layout.dart';
 import 'pen_toolbar.dart';
@@ -117,7 +122,7 @@ bool _stylusSeen = false;
 @visibleForTesting
 void resetStylusSeen() => _stylusSeen = false;
 
-enum _Tool { pen, lasso, text, eraser, shape }
+enum _Tool { pen, lasso, text, eraser, shape, fill }
 
 enum _XKind { move, scale, rotate, width, reshape }
 
@@ -274,6 +279,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   String _shapeKind = 'rect';
   final _shapeBtn = GlobalKey();
   final _eraserBtn = GlobalKey();
+  final _fillBtn = GlobalKey();
+  // Paint bucket options (spec/fill.md): a device choice, not stored in the note.
+  int _fillTol = 16, _fillGap = 0;
   List<num>? _holdAnchor;
   Timer? _holdTimer;
   PageViewport? _vp;
@@ -1639,6 +1647,110 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       ),
     );
   }
+
+  /// Paint bucket button: picks the tool; on the picked one, opens its options.
+  Future<void> _fillBtnTap() async {
+    if (_pointer != null || _mode != _Mode.none || _leaving) return;
+    if (_tool != _Tool.fill) return _setTool(_Tool.fill);
+    await showDialog<void>(
+      context: context,
+      useSafeArea: false,
+      builder: (_) => FillDialog(
+        tolerance: _fillTol,
+        gap: _fillGap,
+        leftHanded: ref.read(leftHandedProvider),
+        anchor: () => _toolAnchor(_fillBtn),
+        onChanged: (t, g) {
+          _fillTol = t;
+          _fillGap = g;
+        },
+      ),
+    );
+  }
+
+  /// A paint bucket tap: rasters the page in Light colors, finds the region
+  /// (`fill.region`) and adds one `fill` element (one undo step).
+  Future<void> _fillTapped(({int pointer, String pageId, Offset page}) tt) async {
+    final l10n = AppLocalizations.of(context);
+    final pageId = tt.pageId;
+    final i = _pages.indexWhere((p) => p['id'] == pageId);
+    if (i < 0 || _fillBusy) return;
+    final page = _canvasShown(_pages[i]);
+    final w = (page['width'] as num).toDouble();
+    final h = (page['height'] as num).toDouble();
+    final at = tt.page - _pageOrigin(pageId);
+    final scale = math.min(2.0, math.sqrt(4e6 / (w * h)));
+    final wPx = (w * scale).ceil(), hPx = (h * scale).ceil();
+    final color = _pen.color.substring(0, 7);
+    final tol = _fillTol, gap = _fillGap;
+    _fillBusy = true;
+    try {
+      final bg = page['background'];
+      final pdf = isPdfBackground(bg)
+          ? await _assetStore.pdfPath((bg as Map)['asset'] as String)
+          : null;
+      final px = await renderPageRaster(
+        page,
+        wPx,
+        hPx,
+        readAsset: (hash) async {
+          final b = await _assetStore.read(hash);
+          return b == null ? null : Uint8List.fromList(b);
+        },
+        pdfPath: pdf == null ? null : (_) => pdf,
+        scale: scale,
+        keepAlpha: true,
+      );
+      if (px == null) {
+        if (mounted) _snack(l10n.fillFailed);
+        return;
+      }
+      final out = await compute(_runFill, (
+        px,
+        wPx,
+        hPx,
+        (at.dx * scale).floor(),
+        (at.dy * scale).floor(),
+        color,
+        tol,
+        gap,
+      ));
+      if (!mounted ||
+          _readOnly ||
+          _receiving ||
+          _history.isLocked(pageId) ||
+          !_pages.any((p) => p['id'] == pageId)) {
+        return;
+      }
+      if (out.path.isEmpty) return; // same colour or off the page: no op
+      final err = _history.doOp({
+        'op': 'addFill',
+        'pageId': pageId,
+        'fill': {
+          'id': newId(),
+          'type': 'fill',
+          'color': color,
+          'path': fillPathToPage(out.path, scale),
+          'tolerance': tol,
+        },
+      }, _ctx());
+      setState(() {});
+      _tick.value++;
+      _strokeEnded(pageId);
+      if (err != null) {
+        _snack(l10n.fillFailed);
+      } else {
+        _commit();
+        if (out.simplified) _snack(l10n.fillSimplified);
+      }
+    } catch (_) {
+      if (mounted) _snack(l10n.fillFailed);
+    } finally {
+      _fillBusy = false;
+    }
+  }
+
+  bool _fillBusy = false;
 
   PenBubbleAnchor _toolAnchor(GlobalKey key) {
     final pos = ref.read(toolbarPosProvider);
@@ -3293,7 +3405,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         }
         // Pen only: a finger just pans, except for a text-tool tap.
         final penOnly = _penOnly;
-        if ((!penOnly || _tool == _Tool.text) && at >= 0) {
+        if ((!penOnly || _tool == _Tool.text || _tool == _Tool.fill) &&
+            at >= 0) {
           _mode = _Mode.touchStroke;
           _begin(e, p, at);
         } else {
@@ -3806,8 +3919,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _mode = _Mode.ignored;
       return;
     }
-    if (_tool == _Tool.text) {
-      // A tap on a blank spot makes a box when the press ends.
+    if (_tool == _Tool.text || _tool == _Tool.fill) {
+      // A tap on a blank spot makes a box (or fills) when the press ends.
       _textTap = (
         pointer: e.pointer,
         pageId: target['id'] as String,
@@ -4312,7 +4425,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final tt = _textTap;
     if (tt != null && tt.pointer == e.pointer) {
       _textTap = null;
-      if (tapped && !_leaving) _textTapped(tt);
+      if (tapped && !_leaving) {
+        if (_tool == _Tool.fill) {
+          unawaited(_fillTapped(tt));
+        } else {
+          _textTapped(tt);
+        }
+      }
     }
     if (!_leaving && vp != null && e.pointer == _pointer) {
       if (_xf != null) {
@@ -5392,6 +5511,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       onShape: readOnly || receiving || locked
                           ? null
                           : _shapeTap,
+                      fillSelected: _tool == _Tool.fill,
+                      fillKey: _fillBtn,
+                      onFill: readOnly || receiving || locked
+                          ? null
+                          : _fillBtnTap,
                       onImage: readOnly || receiving || locked
                           ? null
                           : _chooseImage,
@@ -5839,3 +5963,15 @@ class _ThreeTouch {
     if (_start.isEmpty) _dead = _fired = false;
   }
 }
+
+/// Isolate entry of the paint bucket (spec/fill.md `fill.region`).
+FillOutline _runFill((Uint8List, int, int, int, int, String, int, int) a) =>
+    fillRegion(
+      rgba: a.$1,
+      width: a.$2,
+      height: a.$3,
+      start: (a.$4, a.$5),
+      color: a.$6,
+      tolerance: a.$7,
+      gap: a.$8,
+    );

@@ -126,6 +126,28 @@ bool drawableStroke(Object? e) =>
     e['width'] is num &&
     e['usePressure'] is bool;
 
+/// True for a `fill` element the painter can draw (spec/fill.md).
+bool drawableFill(Object? e) =>
+    e is Map<String, dynamic> &&
+    e['type'] == 'fill' &&
+    e['color'] is String &&
+    e['path'] is List;
+
+/// The even-odd polygon of a fill; a malformed loop is skipped.
+Path fillPath(Map<String, dynamic> f) {
+  final p = Path()..fillType = PathFillType.evenOdd;
+  for (final l in f['path'] as List) {
+    if (l is! List || l.length < 3) continue;
+    final pts = [
+      for (final q in l)
+        if (q is List && q.length >= 2 && q[0] is num && q[1] is num)
+          Offset((q[0] as num).toDouble(), (q[1] as num).toDouble()),
+    ];
+    if (pts.length >= 3) p.addPolygon(pts, true);
+  }
+  return p;
+}
+
 /// The fill path of a stroke: pen outline, or the highlighter's rectangles.
 /// The smoothing level is applied here, on screen only (export calls
 /// [strokeOutline] directly).
@@ -1205,6 +1227,20 @@ class PagePainter extends CustomPainter {
       if (drawableText(e)) {
         final t = e as Map<String, dynamic>;
         if (t['id'] != skip) paintTextBox(canvas, t, invert: inv);
+        return;
+      }
+      if (drawableFill(e)) {
+        // Opaque, even-odd, no outline; its colour is ink in All Dark.
+        final f = e as Map<String, dynamic>;
+        final fade = ep != null && ep.fade.contains(f['id']) ? ep.alpha : 1.0;
+        final c = parseColor(inv ? inkHex(f['color'] as String) : f['color']);
+        canvas.drawPath(
+          fillPath(f),
+          Paint()
+            ..style = PaintingStyle.fill
+            ..isAntiAlias = true
+            ..color = fade == 1 ? c : c.withValues(alpha: c.a * fade),
+        );
         return;
       }
       if (!drawableStroke(e)) return;

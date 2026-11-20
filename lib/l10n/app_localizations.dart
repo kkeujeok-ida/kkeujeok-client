@@ -1724,6 +1724,42 @@ abstract class AppLocalizations {
   /// **'Eraser'**
   String get eraserTool;
 
+  /// No description provided for @fillTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Paint bucket'**
+  String get fillTool;
+
+  /// No description provided for @fillOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Paint bucket options'**
+  String get fillOptionsTitle;
+
+  /// No description provided for @fillTolerance.
+  ///
+  /// In en, this message translates to:
+  /// **'Tolerance'**
+  String get fillTolerance;
+
+  /// No description provided for @fillGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Close gaps'**
+  String get fillGap;
+
+  /// No description provided for @fillSimplified.
+  ///
+  /// In en, this message translates to:
+  /// **'The area was too detailed, so its outline was simplified.'**
+  String get fillSimplified;
+
+  /// No description provided for @fillFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t fill that area.'**
+  String get fillFailed;
+
   /// No description provided for @eraserOptionsTitle.
   ///
   /// In en, this message translates to:
