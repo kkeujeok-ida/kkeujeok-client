@@ -34,6 +34,7 @@ import 'package:kkeujeok/model/pen.dart';
 import 'package:kkeujeok/model/pen_palette.dart';
 import 'package:kkeujeok/model/brush.dart';
 import 'package:kkeujeok/model/brush_advanced.dart';
+import 'package:kkeujeok/model/brush_package.dart';
 import 'package:kkeujeok/render/live_stroke.dart';
 import 'package:kkeujeok/model/curve.dart';
 import 'package:kkeujeok/model/pressure_curve.dart';
@@ -1146,6 +1147,51 @@ final Map<String, void Function(Case)> runners = {
       tol,
     );
   },
+  'brush.advanced.blend': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final n = brushBlend(i['tool'], i['brush'], dark: i['dark'] == true);
+    _same({
+      'blend': n,
+      'flutter': brushBlends[n]!.$1,
+      'canvas': brushBlends[n]!.$2,
+    }, c['expected']);
+  },
+  'brush.advanced.package': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    if (i['fn'] == 'build') {
+      _same(
+        brushPackageBuild(
+          name: i['name'] as String?,
+          tool: i['tool'] as String,
+          brush: i['brush'],
+          assets: (i['assets'] as Map).cast<String, String>(),
+        ),
+        c['expected'],
+      );
+      return;
+    }
+    final facts = <String, BrushAssetFacts?>{
+      for (final e in (i['facts'] as Map).entries)
+        e.key as String: e.value == null
+            ? null
+            : (
+                sha256: e.value['sha256'] as String,
+                head: e.value['head'] as String,
+                size: e.value['size'] as int,
+                width: e.value['width'] as int,
+                height: e.value['height'] as int,
+              ),
+    };
+    _same(
+      brushPackageCheck(
+        container: i['container'] as String,
+        gzipSize: i['gzipSize'] as int,
+        json: i['json'],
+        facts: facts,
+      ),
+      c['expected'],
+    );
+  },
   'brush.advanced.asset': (c) {
     final i = c['input'] as Map<String, dynamic>;
     switch (i['fn']) {
@@ -1659,9 +1705,6 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Story 36.1: blend and package get their runners in 36.8/36.10 (Android); the others have them (36.2/36.4/36.6).
-  'brush.advanced.blend',
-  'brush.advanced.package',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };

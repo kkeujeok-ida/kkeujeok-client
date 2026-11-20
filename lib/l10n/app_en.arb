@@ -1238,5 +1238,21 @@
         "type": "int"
       }
     }
-  }
+  },
+  "brushBlend": "Blend mode",
+  "brushBlendNormal": "Normal",
+  "brushBlendMultiply": "Multiply",
+  "brushBlendScreen": "Screen",
+  "brushBlendOverlay": "Overlay",
+  "brushBlendDarken": "Darken",
+  "brushBlendLighten": "Lighten",
+  "brushFileExport": "Export",
+  "brushFileImport": "Import",
+  "brushFileExportFailed": "The brush file could not be saved.",
+  "brushFileImported": "Brush imported as a preset.",
+  "brushFileTooLarge": "The brush file is larger than 8 MB.",
+  "brushFileInvalid": "This is not a valid brush file.",
+  "brushFileNewer": "This brush file was made by a newer version of the app.",
+  "brushFileAssetBad": "The images in this brush file are missing or damaged.",
+  "brushFileFull": "The preset list is full. Delete one first."
 }

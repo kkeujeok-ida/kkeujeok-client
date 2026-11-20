@@ -1167,5 +1167,21 @@
         "type": "int"
       }
     }
-  }
+  },
+  "brushBlend": "혼합 모드",
+  "brushBlendNormal": "보통",
+  "brushBlendMultiply": "곱하기",
+  "brushBlendScreen": "스크린",
+  "brushBlendOverlay": "오버레이",
+  "brushBlendDarken": "어둡게",
+  "brushBlendLighten": "밝게",
+  "brushFileExport": "내보내기",
+  "brushFileImport": "가져오기",
+  "brushFileExportFailed": "브러시 파일을 저장하지 못했어요.",
+  "brushFileImported": "브러시를 프리셋으로 가져왔어요.",
+  "brushFileTooLarge": "브러시 파일이 8MB보다 커요.",
+  "brushFileInvalid": "올바른 브러시 파일이 아니에요.",
+  "brushFileNewer": "더 새로운 버전의 앱에서 만든 브러시 파일이에요.",
+  "brushFileAssetBad": "브러시 파일의 이미지가 없거나 손상됐어요.",
+  "brushFileFull": "프리셋이 가득 찼어요. 먼저 하나를 지워 주세요."
 }

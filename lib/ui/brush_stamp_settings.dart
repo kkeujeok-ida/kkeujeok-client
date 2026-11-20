@@ -162,9 +162,35 @@ class BrushStampSettings extends ConsumerWidget {
       ],
     );
 
+    final blend = brushBlend(tool, pen.brush);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (shaped)
+          Semantics(
+            container: true,
+            label: l10n.brushBlend,
+            child: Wrap(
+              spacing: KkjTokens.spacing2,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(l10n.brushBlend),
+                for (final b in brushBlends.keys)
+                  ChoiceChip(
+                    label: Text(switch (b) {
+                      'multiply' => l10n.brushBlendMultiply,
+                      'screen' => l10n.brushBlendScreen,
+                      'overlay' => l10n.brushBlendOverlay,
+                      'darken' => l10n.brushBlendDarken,
+                      'lighten' => l10n.brushBlendLighten,
+                      _ => l10n.brushBlendNormal,
+                    }),
+                    selected: blend == b,
+                    onSelected: (_) => set({'blend': b == 'normal' ? null : b}),
+                  ),
+              ],
+            ),
+          ),
         if (shaped)
           imageRow(
             l10n.brushTipImage,

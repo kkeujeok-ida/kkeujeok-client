@@ -2160,4 +2160,54 @@ class AppLocalizationsEn extends AppLocalizations {
   String pagesPaperChanged(int count) {
     return 'Changed paper color of $count pages';
   }
+
+  @override
+  String get brushBlend => 'Blend mode';
+
+  @override
+  String get brushBlendNormal => 'Normal';
+
+  @override
+  String get brushBlendMultiply => 'Multiply';
+
+  @override
+  String get brushBlendScreen => 'Screen';
+
+  @override
+  String get brushBlendOverlay => 'Overlay';
+
+  @override
+  String get brushBlendDarken => 'Darken';
+
+  @override
+  String get brushBlendLighten => 'Lighten';
+
+  @override
+  String get brushFileExport => 'Export';
+
+  @override
+  String get brushFileImport => 'Import';
+
+  @override
+  String get brushFileExportFailed => 'The brush file could not be saved.';
+
+  @override
+  String get brushFileImported => 'Brush imported as a preset.';
+
+  @override
+  String get brushFileTooLarge => 'The brush file is larger than 8 MB.';
+
+  @override
+  String get brushFileInvalid => 'This is not a valid brush file.';
+
+  @override
+  String get brushFileNewer =>
+      'This brush file was made by a newer version of the app.';
+
+  @override
+  String get brushFileAssetBad =>
+      'The images in this brush file are missing or damaged.';
+
+  @override
+  String get brushFileFull => 'The preset list is full. Delete one first.';
 }

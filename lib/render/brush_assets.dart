@@ -24,6 +24,7 @@ class BrushAssets extends ChangeNotifier {
   final _tips = <String, List<ui.Image>>{}; // 128 x 128, in [_flipOrder]
   final _grain = <String, ui.Image>{}; // as stored
   final _loading = <String>{};
+  final _futures = <String, Future<void>>{};
   final _bad = <String>{};
   final _missing = <String>{}; // asked, bytes not here yet
 
@@ -50,8 +51,22 @@ class BrushAssets extends ChangeNotifier {
     _tips.clear();
     _grain.clear();
     _loading.clear();
+    _futures.clear();
     _bad.clear();
     _missing.clear();
+  }
+
+  /// Loads [hashes] and waits (an export draws once, so the images must be
+  /// there first). [read] is used when no store is attached.
+  Future<void> preload(
+    Iterable<String> hashes,
+    Future<List<int>?> Function(String hash) read,
+  ) async {
+    _read ??= read;
+    for (final h in hashes) {
+      _ensure(h);
+    }
+    await Future.wait([for (final h in hashes) ?_futures[h]]);
   }
 
   bool tipReady(String hash) => tip(hash, 'none') != null;
@@ -78,7 +93,7 @@ class BrushAssets extends ChangeNotifier {
         !_loading.add(hash)) {
       return;
     }
-    unawaited(_load(hash));
+    _futures[hash] = _load(hash);
   }
 
   Future<void> _load(String hash) async {

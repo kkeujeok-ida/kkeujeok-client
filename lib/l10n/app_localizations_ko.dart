@@ -2057,4 +2057,52 @@ class AppLocalizationsKo extends AppLocalizations {
   String pagesPaperChanged(int count) {
     return '$count장의 속지색을 바꿨어요';
   }
+
+  @override
+  String get brushBlend => '혼합 모드';
+
+  @override
+  String get brushBlendNormal => '보통';
+
+  @override
+  String get brushBlendMultiply => '곱하기';
+
+  @override
+  String get brushBlendScreen => '스크린';
+
+  @override
+  String get brushBlendOverlay => '오버레이';
+
+  @override
+  String get brushBlendDarken => '어둡게';
+
+  @override
+  String get brushBlendLighten => '밝게';
+
+  @override
+  String get brushFileExport => '내보내기';
+
+  @override
+  String get brushFileImport => '가져오기';
+
+  @override
+  String get brushFileExportFailed => '브러시 파일을 저장하지 못했어요.';
+
+  @override
+  String get brushFileImported => '브러시를 프리셋으로 가져왔어요.';
+
+  @override
+  String get brushFileTooLarge => '브러시 파일이 8MB보다 커요.';
+
+  @override
+  String get brushFileInvalid => '올바른 브러시 파일이 아니에요.';
+
+  @override
+  String get brushFileNewer => '더 새로운 버전의 앱에서 만든 브러시 파일이에요.';
+
+  @override
+  String get brushFileAssetBad => '브러시 파일의 이미지가 없거나 손상됐어요.';
+
+  @override
+  String get brushFileFull => '프리셋이 가득 찼어요. 먼저 하나를 지워 주세요.';
 }

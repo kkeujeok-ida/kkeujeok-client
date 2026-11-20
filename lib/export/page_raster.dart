@@ -1,7 +1,9 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import '../model/brush_advanced.dart' show brushReferencedAssets;
 import '../model/image_rules.dart' show AssetState;
+import '../render/brush_assets.dart';
 import '../model/note.dart' show isCustomBackground;
 import '../model/pdf_rules.dart' show isPdfBackground;
 import '../render/asset_images.dart' show PageImages;
@@ -73,6 +75,11 @@ Future<Uint8List?> renderPageRaster(
         if (b != null) owned.add(images[hash] = await _decode(b));
       } catch (_) {} // undecodable: plain white
     }
+    // custom tips and textures: loaded before the single draw
+    await BrushAssets.instance.preload(
+      brushReferencedAssets([page]),
+      readAsset,
+    );
     ui.Image? ground;
     final path = isPdfBackground(bg) ? pdfPath?.call(bg as Map) : null;
     if (path != null) {
@@ -119,7 +126,9 @@ Future<Uint8List?> renderPageRaster(
     final img = await pic.toImage(wPx, hPx);
     pic.dispose();
     try {
-      final data = await img.toByteData(format: png ? ui.ImageByteFormat.png : ui.ImageByteFormat.rawRgba);
+      final data = await img.toByteData(
+        format: png ? ui.ImageByteFormat.png : ui.ImageByteFormat.rawRgba,
+      );
       return data?.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     } finally {
       img.dispose();

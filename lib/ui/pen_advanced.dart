@@ -1,3 +1,6 @@
+import 'dart:io' show File;
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +12,10 @@ import '../model/brush_preset.dart';
 import '../model/curve.dart';
 import '../model/ids.dart';
 import '../model/pressure_curve.dart';
+import '../model/pen.dart';
+import '../storage/brush_file.dart';
 import 'brush_stamp_settings.dart';
+import 'snack.dart';
 import 'curve_editor.dart';
 import 'kk.dart';
 import 'providers.dart';
@@ -374,6 +380,86 @@ class _PenPresetsState extends ConsumerState<PenPresets> {
     _setPresets([..._presets, p]);
   }
 
+  void _say(String t) => ScaffoldMessenger.maybeOf(context)
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(appSnackBar(content: Text(t)));
+
+  /// The brush of the selected slot as a `.kkjbrush` file, handed to the share sheet.
+  Future<void> _export() async {
+    final l10n = AppLocalizations.of(context);
+    final slots = ref.read(penSlotsProvider);
+    final pen = slots[widget.index.clamp(0, slots.length - 1)];
+    try {
+      final bytes = await buildBrushFile(
+        name: pen.tool,
+        tool: pen.tool,
+        brush: pen.brush ?? <String, Object?>{},
+        store: ref.read(assetStoreProvider),
+      );
+      if (bytes == null) return _say(l10n.brushFileExportFailed);
+      final dir = await ref.read(exportDirProvider)();
+      final f = File('${dir.path}/${pen.tool}.kkjbrush');
+      await f.writeAsBytes(bytes, flush: true);
+      await ref.read(noteFilesSharerProvider)([f]);
+    } catch (_) {
+      if (mounted) _say(l10n.brushFileExportFailed);
+    }
+  }
+
+  /// A picked brush file becomes a new preset; a bad file says why and changes nothing.
+  Future<void> _import() async {
+    final l10n = AppLocalizations.of(context);
+    final f = await FilePicker.pickFile(type: FileType.any);
+    final path = f?.path;
+    if (path == null || !mounted) return;
+    if (_presets.length >= maxPresets) return _say(l10n.brushFileFull);
+    final r = await importBrushFile(
+      await File(path).readAsBytes(),
+      ref.read(assetStoreProvider),
+    );
+    if (!mounted) return;
+    final e = r.error;
+    if (e != null) {
+      return _say(switch (e['error']) {
+        'tooLarge' => l10n.brushFileTooLarge,
+        'unsupportedVersion' => l10n.brushFileNewer,
+        'assetRejected' => switch (e['reason']) {
+          'tooLarge' => l10n.brushImageTooLarge,
+          'tooManyPixels' => l10n.brushImageTooManyPixels,
+          'unreadable' => l10n.brushImageUnreadable,
+          'blank' => l10n.brushImageBlank,
+          _ => l10n.brushImageUnsupported,
+        },
+        'badAssets' ||
+        'tooManyAssets' ||
+        'assetMissing' ||
+        'hashMismatch' ||
+        'storeFailed' => l10n.brushFileAssetBad,
+        _ => l10n.brushFileInvalid,
+      });
+    }
+    for (final h in r.assets) {
+      ref.read(assetSyncProvider).markLocal(h);
+    }
+    // An unknown tool is read as a pen; the brush keeps what it has.
+    final tool = penTools.contains(r.tool) ? r.tool! : 'pen';
+    final d = defaultPenOf(tool);
+    final p = presetOf(
+      newId(),
+      (r.name ?? '').trim().isEmpty ? tool : r.name!,
+      Pen(
+        tool: tool,
+        color: d.color,
+        width: d.width,
+        usePressure: d.usePressure,
+        brush: r.brush!.isEmpty ? null : r.brush,
+      ),
+    );
+    if (p == null) return;
+    _setPresets([..._presets, p]);
+    _say(l10n.brushFileImported);
+  }
+
   Future<void> _rename(BrushPreset p) async {
     final name = await _askName(p.name);
     if (name == null || name.trim().isEmpty || !mounted) return;
@@ -431,6 +517,22 @@ class _PenPresetsState extends ConsumerState<PenPresets> {
               avatar: const Icon(Icons.add),
               label: Text(l10n.brushPresetSave),
               onPressed: _presets.length >= maxPresets ? null : _save,
+            ),
+            const SizedBox(height: KkjTokens.spacing1),
+            ActionChip(
+              shape: const StadiumBorder(),
+              side: BorderSide.none,
+              avatar: const Icon(Icons.ios_share),
+              label: Text(l10n.brushFileExport),
+              onPressed: _export,
+            ),
+            const SizedBox(height: KkjTokens.spacing1),
+            ActionChip(
+              shape: const StadiumBorder(),
+              side: BorderSide.none,
+              avatar: const Icon(Icons.file_open),
+              label: Text(l10n.brushFileImport),
+              onPressed: _import,
             ),
             for (final p in _presets) ...[
               const SizedBox(height: KkjTokens.spacing1),

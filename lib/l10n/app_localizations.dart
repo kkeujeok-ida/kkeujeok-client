@@ -3823,6 +3823,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Changed paper color of {count} pages'**
   String pagesPaperChanged(int count);
+
+  /// No description provided for @brushBlend.
+  ///
+  /// In en, this message translates to:
+  /// **'Blend mode'**
+  String get brushBlend;
+
+  /// No description provided for @brushBlendNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get brushBlendNormal;
+
+  /// No description provided for @brushBlendMultiply.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiply'**
+  String get brushBlendMultiply;
+
+  /// No description provided for @brushBlendScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen'**
+  String get brushBlendScreen;
+
+  /// No description provided for @brushBlendOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay'**
+  String get brushBlendOverlay;
+
+  /// No description provided for @brushBlendDarken.
+  ///
+  /// In en, this message translates to:
+  /// **'Darken'**
+  String get brushBlendDarken;
+
+  /// No description provided for @brushBlendLighten.
+  ///
+  /// In en, this message translates to:
+  /// **'Lighten'**
+  String get brushBlendLighten;
+
+  /// No description provided for @brushFileExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get brushFileExport;
+
+  /// No description provided for @brushFileImport.
+  ///
+  /// In en, this message translates to:
+  /// **'Import'**
+  String get brushFileImport;
+
+  /// No description provided for @brushFileExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The brush file could not be saved.'**
+  String get brushFileExportFailed;
+
+  /// No description provided for @brushFileImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Brush imported as a preset.'**
+  String get brushFileImported;
+
+  /// No description provided for @brushFileTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The brush file is larger than 8 MB.'**
+  String get brushFileTooLarge;
+
+  /// No description provided for @brushFileInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a valid brush file.'**
+  String get brushFileInvalid;
+
+  /// No description provided for @brushFileNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'This brush file was made by a newer version of the app.'**
+  String get brushFileNewer;
+
+  /// No description provided for @brushFileAssetBad.
+  ///
+  /// In en, this message translates to:
+  /// **'The images in this brush file are missing or damaged.'**
+  String get brushFileAssetBad;
+
+  /// No description provided for @brushFileFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The preset list is full. Delete one first.'**
+  String get brushFileFull;
 }
 
 class _AppLocalizationsDelegate

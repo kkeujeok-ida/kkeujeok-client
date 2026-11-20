@@ -435,6 +435,21 @@ BrushTip? usedTip(Map<String, dynamic> s) {
   return (hash: h, scale: a.texture.scale, strength: a.texture.strength);
 }
 
+/// Opens the layer that composes the stroke with its blend mode
+/// (spec/brush-advanced.md `brush.advanced.blend`); true when one was opened
+/// and the caller must `restore()`. [dark]: All Dark or a black paper.
+bool beginBlend(Canvas c, Map<String, dynamic> s, bool dark) {
+  final tool = s['tool'];
+  if (tool == 'highlighter' || tool == 'tape') return false; // their own rule
+  final n = brushBlend(tool, s['brush'], dark: dark);
+  if (n == 'normal') return false;
+  c.saveLayer(
+    strokeBox(s).inflate((s['width'] as num).toDouble() * 8),
+    Paint()..blendMode = BlendMode.values.byName(brushBlends[n]!.$1),
+  );
+  return true;
+}
+
 /// A box around the stroke's points, for the layer of a grain.
 Rect strokeBox(Map<String, dynamic> s) {
   var l = double.infinity, t = double.infinity;
@@ -1357,6 +1372,7 @@ class PagePainter extends CustomPainter {
       }
       final fade = ep != null && ep.fade.contains(s['id']) ? ep.alpha : 1.0;
       final bd = brushDraw(s);
+      final blended = beginBlend(canvas, s, inv || _darkPaper);
       final gr = customGrain(s);
       final grBox = gr == null ? null : strokeBox(s);
       if (grBox != null) canvas.saveLayer(grBox, Paint());
@@ -1402,6 +1418,7 @@ class PagePainter extends CustomPainter {
         applyGrain(canvas, grBox, gr!);
         canvas.restore();
       }
+      if (blended) canvas.restore();
       if (pcs != null) canvas.restore();
     }
 
@@ -1434,6 +1451,7 @@ class PagePainter extends CustomPainter {
       final bd = brushDraw(s);
       // A shape has no pen points to freeze: it is built each frame.
       final cached = s['shape'] == null;
+      final blended = beginBlend(canvas, s, inv || _darkPaper);
       final gr = customGrain(s);
       final grBox = gr == null ? null : strokeBox(s);
       if (grBox != null) canvas.saveLayer(grBox, Paint());
@@ -1477,6 +1495,7 @@ class PagePainter extends CustomPainter {
         applyGrain(canvas, grBox, gr!);
         canvas.restore();
       }
+      if (blended) canvas.restore();
     } else {
       cache.live.clear();
     }

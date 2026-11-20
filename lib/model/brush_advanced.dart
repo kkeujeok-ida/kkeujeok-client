@@ -214,3 +214,31 @@ List<String> brushReferencedAssets(Iterable<Map> pages) {
   }
   return out.toList()..sort();
 }
+
+/// `brush.advanced.blend`: name -> (Flutter BlendMode name, canvas operation).
+const brushBlends = {
+  'normal': ('srcOver', 'source-over'),
+  'multiply': ('multiply', 'multiply'),
+  'screen': ('screen', 'screen'),
+  'overlay': ('overlay', 'overlay'),
+  'darken': ('darken', 'darken'),
+  'lighten': ('lighten', 'lighten'),
+};
+
+// The look kept on a dark ground (spec: multiply <-> screen, darken <-> lighten).
+const _darkMirror = {
+  'multiply': 'screen',
+  'screen': 'multiply',
+  'darken': 'lighten',
+  'lighten': 'darken',
+};
+
+/// `brush.advanced.blend`: the effective blend name of a stroke. An unknown
+/// value is `normal` (and stays in the file); [dark] mirrors it.
+String brushBlend(Object? tool, Object? brush, {bool dark = false}) {
+  if (tool == 'highlighter') return dark ? 'normal' : 'multiply';
+  if (tool == 'tape') return 'normal';
+  final v = brush is Map ? brush['blend'] : null;
+  final n = v is String && brushBlends.containsKey(v) ? v : 'normal';
+  return dark ? _darkMirror[n] ?? n : n;
+}

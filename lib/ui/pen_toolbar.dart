@@ -2057,6 +2057,26 @@ class PenPreviewPainter extends CustomPainter {
       const Rect.fromLTWH(0, 0, _previewW, _previewH),
       Paint()..color = const Color(0xFFFFFFFF),
     );
+    // A blend mode shows against grey as well, where screen/lighten would vanish.
+    final blend = pen.isHighlighter || pen.tool == 'tape'
+        ? 'normal'
+        : brushBlend(pen.tool, pen.brush);
+    if (blend != 'normal') {
+      canvas.drawRect(
+        const Rect.fromLTWH(_previewW / 2, 0, _previewW / 2, _previewH),
+        Paint()..color = const Color(0xFF808080),
+      );
+      canvas.saveLayer(
+        const Rect.fromLTWH(0, 0, _previewW, _previewH),
+        Paint()
+          ..blendMode = BlendMode.values.byName(brushBlends[blend]!.$1),
+      );
+    }
+    _paintStroke(canvas);
+    if (blend != 'normal') canvas.restore();
+  }
+
+  void _paintStroke(Canvas canvas) {
     final st = stroke, c = cache;
     if (st != null && c != null) {
       if (brushDraw(st).grain) {

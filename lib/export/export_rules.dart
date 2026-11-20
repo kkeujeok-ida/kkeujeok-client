@@ -1,3 +1,4 @@
+import '../model/brush_advanced.dart' show brushAssetRefs, brushBlend;
 import '../model/image_rules.dart' show isAssetHash;
 import '../model/note.dart';
 import '../model/note_title.dart' show isTitleTrim;
@@ -19,6 +20,13 @@ const _rasterTools = {
   'charcoal',
   'spray',
 };
+
+// A custom tip or texture, or a blend other than normal (the highlighter
+// ignores `brush.blend`), is a raster page too (spec/brush-advanced.md).
+bool _customBrush(Map e) =>
+    brushAssetRefs(e['brush']).isNotEmpty ||
+    (e['tool'] != 'highlighter' &&
+        brushBlend(e['tool'], e['brush']) != 'normal');
 
 // Spec rules of spec/export.md: export.range, export.fileName, export.plan.
 // Pure; the PDF writer draws what the plan lists.
@@ -198,7 +206,8 @@ Map<String, dynamic> exportPlan(
       (e) =>
           e is Map &&
           (e['type'] == 'fill' || // a fill is raster like the Epic 35 kinds
-              (e['type'] == 'stroke' && _rasterTools.contains(e['tool']))),
+              (e['type'] == 'stroke' &&
+                  (_rasterTools.contains(e['tool']) || _customBrush(e)))),
     );
     if (ref != null && !raster) pdfAssets.add(ref['asset'] as String);
     final isCustom = isCustomBackground(p['background']);
@@ -294,8 +303,7 @@ Map<String, dynamic> exportPlan(
           : isCustom
           ? 'custom'
           : patternOf(p['background']),
-      if (isCustom)
-        'custom': {'asset': (p['background'] as Map)['asset']},
+      if (isCustom) 'custom': {'asset': (p['background'] as Map)['asset']},
       'lines': nLines,
       'dots': nDots,
       'shapes': {'min': min, 'max': max},
