@@ -915,19 +915,14 @@ class NoteStore {
   /// Null when there is no working copy for [noteId]. Removes a leftover temp
   /// file from an interrupted save. A file that cannot be read, or whose
   /// inner noteId is not the folder name, is `unreadable`.
-  Future<NoteReadResult?> read(String noteId, {bool offUi = false}) async {
+  Future<NoteReadResult?> read(String noteId) async {
     final file = await _working(noteId);
     return _locked(noteId, () async {
       try {
         final tmp = File('${file.path}.tmp');
         if (await tmp.exists()) await tmp.delete();
         if (!await file.exists()) return null;
-        final bytes = await file.readAsBytes();
-        // The library list decodes in another isolate: a big note must not
-        // freeze the screen (Epic 46).
-        final r = offUi
-            ? await Isolate.run(() => decodeKkj(bytes))
-            : decodeKkj(bytes);
+        final r = decodeKkj(await file.readAsBytes());
         if (r.note != null && r.note!.noteId != noteId) {
           return const NoteReadResult(ReadStatus.unreadable);
         }
@@ -966,26 +961,14 @@ class NoteStore {
   /// name, never read from inside the file.
   Future<List<({String noteId, NoteReadResult result})>> list() async {
     final root = await _data.notesDir();
-    if (!await root.exists()) return [];
-    final ids = <String>[];
+    final out = <({String noteId, NoteReadResult result})>[];
+    if (!await root.exists()) return out;
     await for (final e in root.list()) {
       if (e is! Directory) continue;
       final id = e.path.split(RegExp(r'[/\\]')).last;
-      if (_uuid.hasMatch(id)) ids.add(id);
-    }
-    // A few at a time, each decoded off the UI isolate.
-    final out = <({String noteId, NoteReadResult result})>[];
-    const batch = 4;
-    for (var i = 0; i < ids.length; i += batch) {
-      final part = ids.skip(i).take(batch);
-      final rs = await Future.wait([
-        for (final id in part) read(id, offUi: true),
-      ]);
-      var k = 0;
-      for (final id in part) {
-        final r = rs[k++];
-        if (r != null) out.add((noteId: id, result: r));
-      }
+      if (!_uuid.hasMatch(id)) continue;
+      final r = await read(id);
+      if (r != null) out.add((noteId: id, result: r));
     }
     return out;
   }
