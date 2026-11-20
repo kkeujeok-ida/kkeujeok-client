@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
@@ -36,7 +37,7 @@ class ChoiceItem {
 /// One horizontally scrolling row of picture tiles. Tiles with a [userIndex]
 /// are reorderable (long press, then drag) and have a "more" menu with rename
 /// and delete.
-class ChoiceRow extends StatelessWidget {
+class ChoiceRow extends StatefulWidget {
   const ChoiceRow({
     super.key,
     required this.items,
@@ -53,11 +54,39 @@ class ChoiceRow extends StatelessWidget {
   final void Function(int from, int to)? onReorderUser;
 
   @override
+  State<ChoiceRow> createState() => _ChoiceRowState();
+}
+
+class _ChoiceRowState extends State<ChoiceRow> {
+  // The dropped order, shown until the stored list reloads (else the tile
+  // jumps back for the length of the write).
+  List<String>? _order;
+
+  @override
+  void didUpdateWidget(ChoiceRow old) {
+    super.didUpdateWidget(old);
+    if (!listEquals(
+      [for (final i in old.items) i.id],
+      [for (final i in widget.items) i.id],
+    )) {
+      _order = null;
+    }
+  }
+
+  List<ChoiceItem> get _items {
+    final o = _order;
+    if (o == null) return widget.items;
+    final byId = {for (final i in widget.items) i.id: i};
+    return [for (final id in o) ?byId[id]];
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final items = _items;
     final offset = items.indexWhere((i) => i.userIndex != null);
     final users = offset < 0 ? 0 : items.length - offset;
     return SizedBox(
-      height: artSize.height + 50,
+      height: widget.artSize.height + 50,
       child: ReorderableListView(
         scrollDirection: Axis.horizontal,
         buildDefaultDragHandles: false,
@@ -66,14 +95,18 @@ class ChoiceRow extends StatelessWidget {
           if (offset < 0 || o < offset) return;
           final to = (n - offset).clamp(0, users - 1);
           final from = o - offset;
-          if (from != to) onReorderUser?.call(from, to);
+          if (from == to) return;
+          final ids = [for (final i in items) i.id];
+          ids.insert(offset + to, ids.removeAt(o));
+          setState(() => _order = ids);
+          widget.onReorderUser?.call(from, to);
         },
         children: [
           for (final (i, it) in items.indexed)
             ReorderableDelayedDragStartListener(
               key: ValueKey(it.id),
               index: i,
-              enabled: enabled && it.userIndex != null,
+              enabled: widget.enabled && it.userIndex != null,
               child: _tile(context, it),
             ),
         ],
@@ -86,13 +119,13 @@ class ChoiceRow extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final on = it.selected;
     final menu = it.onRename != null || it.onDelete != null;
-    final tap = enabled ? it.onTap : null;
+    final tap = widget.enabled ? it.onTap : null;
     return Padding(
       padding: const EdgeInsets.only(right: KkjTokens.spacing2),
       child: Semantics(
         selected: on,
         button: true,
-        enabled: enabled,
+        enabled: widget.enabled,
         label: it.semanticLabel ?? it.name,
         excludeSemantics: true,
         onTap: tap,
@@ -108,15 +141,15 @@ class ChoiceRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(KkjTokens.spacing1),
             child: SizedBox(
-              width: artSize.width + 4,
+              width: widget.artSize.width + 4,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Stack(
                     children: [
                       Container(
-                        width: artSize.width + 4,
-                        height: artSize.height + 4,
+                        width: widget.artSize.width + 4,
+                        height: widget.artSize.height + 4,
                         clipBehavior: Clip.antiAlias,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
@@ -130,46 +163,48 @@ class ChoiceRow extends StatelessWidget {
                             KkjTokens.roundedSm,
                           ),
                         ),
-                        child: SizedBox.fromSize(size: artSize, child: it.art),
+                        child: SizedBox.fromSize(
+                          size: widget.artSize,
+                          child: it.art,
+                        ),
                       ),
-                      if (menu && enabled)
+                      if (menu && widget.enabled)
                         Positioned(
                           top: 0,
                           right: 0,
-                          child: PopupMenuButton<String>(
-                            tooltip: l.customMore,
-                            iconSize: 18,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 28,
-                              height: 28,
-                            ),
-                            icon: const DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Color(0xCCFFFFFF),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.more_vert,
-                                size: 18,
-                                color: Colors.black87,
-                              ),
-                            ),
-                            onSelected: (v) =>
-                                (v == 'rename' ? it.onRename : it.onDelete)
-                                    ?.call(),
-                            itemBuilder: (_) => [
-                              if (it.onRename != null)
-                                PopupMenuItem(
-                                  value: 'rename',
-                                  child: Text(l.customRename),
+                          child: SizedBox.square(
+                            dimension: 28,
+                            child: PopupMenuButton<String>(
+                              tooltip: l.customMore,
+                              iconSize: 18,
+                              padding: EdgeInsets.zero,
+                              icon: const DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: Color(0xCCFFFFFF),
+                                  shape: BoxShape.circle,
                                 ),
-                              if (it.onDelete != null)
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text(l.customDelete),
+                                child: Icon(
+                                  Icons.more_vert,
+                                  size: 18,
+                                  color: Colors.black87,
                                 ),
-                            ],
+                              ),
+                              onSelected: (v) =>
+                                  (v == 'rename' ? it.onRename : it.onDelete)
+                                      ?.call(),
+                              itemBuilder: (_) => [
+                                if (it.onRename != null)
+                                  PopupMenuItem(
+                                    value: 'rename',
+                                    child: Text(l.customRename),
+                                  ),
+                                if (it.onDelete != null)
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text(l.customDelete),
+                                  ),
+                              ],
+                            ),
                           ),
                         ),
                     ],

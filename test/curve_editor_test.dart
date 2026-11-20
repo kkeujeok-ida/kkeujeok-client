@@ -79,7 +79,14 @@ void main() {
   testWidgets('point list: an end point moves up and down (flip)', (t) async {
     final log = <PressureCurve>[];
     await t.pumpWidget(
-      _host(PressureCurve.fromCurve([[0, 0], [1, 1]]), log, fixed: 2),
+      _host(
+        PressureCurve.fromCurve([
+          [0, 0],
+          [1, 1],
+        ]),
+        log,
+        fixed: 2,
+      ),
     );
     t.semantics.increase(find.semantics.byLabel('graph 1'));
     await t.pump();
@@ -87,5 +94,54 @@ void main() {
     t.semantics.decrease(find.semantics.byLabel('graph 2'));
     await t.pump();
     expect(log.last.points![1][0], 1.0);
+  });
+
+  testWidgets('a finger beside the curve adds a point; near an end it grabs', (
+    t,
+  ) async {
+    var c = PressureCurve.fromCurve([
+      [0, 0],
+      [1, 1],
+    ]);
+    late StateSetter set;
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, s) {
+              set = s;
+              return CurveEditor(
+                curve: c,
+                onChanged: (n) => set(() => c = n),
+                labels: _labels,
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    final r = t.getRect(
+      find
+          .descendant(
+            of: find.byType(CurveEditor),
+            matching: find.byType(Listener),
+          )
+          .first,
+    );
+    // Middle of the diagonal, ~18 dp off it: a finger's miss still adds.
+    final g = await t.startGesture(
+      Offset(r.left + r.width / 2 + 13, r.top + r.height / 2 + 13),
+    );
+    await g.up();
+    await t.pump();
+    expect(c.points!.length, 3);
+    // 32 dp from the end point, beside the curve: adds and drags the new
+    // point, the end point stays.
+    final g2 = await t.startGesture(Offset(r.right - 16, r.top + 28));
+    await g2.moveBy(const Offset(0, 20));
+    await g2.up();
+    await t.pump();
+    expect(c.points!.length, 4);
+    expect(c.points!.last, [1.0, 1.0]);
   });
 }

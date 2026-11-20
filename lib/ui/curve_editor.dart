@@ -13,7 +13,12 @@ import 'kk.dart';
 
 const _eps = 0.01; // least gap between neighbouring points
 const _graph = 220.0; // graph side, dp
-const _lineGrab = 14.0; // a tap this close to the curve adds a point
+// Grab sizes are in screen dp: the graph is scaled down in the two-column
+// advanced settings, so they are divided by that scale (graph dp).
+const _lineGrab = 14.0; // mouse, stylus: a tap this close to the curve adds
+const _lineGrabTouch = 28.0; // a finger covers more than a stylus tip
+const _pointGrab = 22.0; // an inner point
+const _endGrab = 14.0; // an end point: smaller, so a tap beside it adds
 const _dropAt = 0.08; // dragged this far out of the graph, a point goes
 
 /// Wins the gesture arena at once for [kinds] (all when null), so the list
@@ -87,17 +92,30 @@ class _CurveEditorState extends State<CurveEditor> {
   int _sel = -1; // selected inner point
   int _drag = -1;
   bool _out = false; // the dragged point is past the edge: it will be deleted
+  final _graphKey = GlobalKey();
 
   bool get _fixed => widget.fixedCount != null;
 
   // A point-list curve (spec/brush.md): edited with `brush.curveEdit`, the
   // ends move up and down, x stays 0 and 1; else the inner points of a legacy
   // curve.
-  bool get _points => widget.curve.points != null;
+  // The curve the pointer is editing now. A tap that adds a point drags it at
+  // once, often before the parent hands the new curve back: until then the
+  // editor's own last result counts, or the drag index would point into the old
+  // list (and move its end point).
+  PressureCurve? _local;
+  PressureCurve get _cur => _local ?? widget.curve;
 
-  List<(double, double)> get _pl => _points
-      ? [for (final q in widget.curve.points!) (q[0], q[1])]
-      : widget.curve.inner;
+  @override
+  void didUpdateWidget(CurveEditor old) {
+    super.didUpdateWidget(old);
+    _local = null;
+  }
+
+  bool get _points => _cur.points != null;
+
+  List<(double, double)> get _pl =>
+      _points ? [for (final q in _cur.points!) (q[0], q[1])] : _cur.inner;
 
   double _pressure(PointerEvent e) {
     final range = e.pressureMax - e.pressureMin;
@@ -118,17 +136,21 @@ class _CurveEditorState extends State<CurveEditor> {
     _pts.add(base);
   });
 
-  void _set(List<(double, double)> p) => widget.onChanged(
+  void _set(List<(double, double)> p) => _emit(
     PressureCurve.fromValues([
       for (final q in p) ...[q.$1, q.$2],
     ]),
   );
 
   /// Point-list curve after the `brush.curveEdit` op [op].
-  List<List<double>> _edit(Map op) => curveEdit(widget.curve.points!, op);
+  List<List<double>> _edit(Map op) => curveEdit(_cur.points!, op);
 
-  void _setList(List<List<double>> l) =>
-      widget.onChanged(PressureCurve.fromCurve(l));
+  void _emit(PressureCurve c) {
+    _local = c;
+    widget.onChanged(c);
+  }
+
+  void _setList(List<List<double>> l) => _emit(PressureCurve.fromCurve(l));
 
   /// Legacy curve: point [i] of [p] moved to ([x], [y]), held between its
   /// neighbours; null when there is no room.
@@ -144,24 +166,37 @@ class _CurveEditorState extends State<CurveEditor> {
     return (x.clamp(lo.$1 + _eps, hi.$1 - _eps), y.clamp(lo.$2, hi.$2));
   }
 
-  int _hit(List<(double, double)> p, Offset o) {
+  /// How many screen dp one graph dp is (the FittedBox may shrink it).
+  double _scale() {
+    final o = _graphKey.currentContext?.findRenderObject();
+    if (o is! RenderBox || !o.attached) return 1;
+    final s = o.getTransformTo(null).getMaxScaleOnAxis();
+    return s > 0 ? s : 1;
+  }
+
+  /// The point a tap at [o] grabs, or -1. Each point has its own reach (an end
+  /// point a smaller one); the one the tap is closest to, in reach shares, wins.
+  int _hit(List<(double, double)> p, Offset o, double scale) {
     var best = -1;
-    var bd = 16.0; // a tap farther than this from every point is not a grab
+    var bn = 1.0; // a tap outside every reach is not a grab
     for (var i = 0; i < p.length; i++) {
+      final end = i == 0 || i == p.length - 1;
+      final reach = math.max(16.0, (end ? _endGrab : _pointGrab) / scale);
       final d = (Offset(p[i].$1 * _graph, (1 - p[i].$2) * _graph) - o).distance;
-      if (d < bd) {
-        bd = d;
+      final n = d / reach;
+      if (n < bn) {
+        bn = n;
         best = i;
       }
     }
     return best;
   }
 
-  /// True when [o] (graph dp) lies within [_lineGrab] of the drawn curve.
-  bool _onLine(Offset o) {
+  /// True when [o] (graph dp) lies within [grab] of the drawn curve.
+  bool _onLine(Offset o, double grab) {
     const steps = 64;
     Offset at(int k) =>
-        Offset(k / steps * _graph, (1 - widget.curve.q(k / steps)) * _graph);
+        Offset(k / steps * _graph, (1 - _cur.q(k / steps)) * _graph);
     var a = at(0);
     for (var k = 1; k <= steps; k++) {
       final b = at(k);
@@ -170,7 +205,7 @@ class _CurveEditorState extends State<CurveEditor> {
       final t = len2 == 0
           ? 0.0
           : (((o - a).dx * ab.dx + (o - a).dy * ab.dy) / len2).clamp(0.0, 1.0);
-      if ((a + ab * t - o).distance <= _lineGrab) return true;
+      if ((a + ab * t - o).distance <= grab) return true;
       a = b;
     }
     return false;
@@ -186,7 +221,7 @@ class _CurveEditorState extends State<CurveEditor> {
     if (_fixed || i < 0) return;
     if (_points) {
       final l = _edit({'kind': 'release', 'index': i, 'outside': 1});
-      if (l.length == widget.curve.points!.length) return;
+      if (l.length == _cur.points!.length) return;
       setState(() => _sel = -1);
       return _setList(l);
     }
@@ -198,15 +233,25 @@ class _CurveEditorState extends State<CurveEditor> {
   void _down(PointerDownEvent e) {
     widget.onTouch?.call();
     final p = _pl;
-    var i = _hit(p, e.localPosition);
-    // A point is added only by a tap on the curve itself, not beside it.
-    if (i < 0 && !_fixed && _onLine(e.localPosition)) {
+    final scale = _scale();
+    var i = _hit(p, e.localPosition, scale);
+    // A point is added by a tap on the curve; a finger gets a wider reach.
+    final grab = math.max(
+      _lineGrab,
+      (e.kind == PointerDeviceKind.touch ? _lineGrabTouch : _lineGrab) / scale,
+    );
+    if (i < 0 && !_fixed && _onLine(e.localPosition, grab)) {
       final x = (e.localPosition.dx / _graph).clamp(0.0, 1.0);
-      final y = widget.curve.q(x);
+      final y = _cur.q(x);
       if (_points) {
         final l = _edit({'kind': 'add', 'x': x, 'y': y});
         if (l.length == p.length) return;
-        i = l.indexWhere((q) => !p.any((o) => o.$1 == q[0] && o.$2 == q[1]));
+        // The output is rounded, so find the new point by its x.
+        i = l.indexWhere(
+          (q) =>
+              (q[0] - x).abs() < 1e-3 &&
+              !p.any((o) => (o.$1 - q[0]).abs() < 1e-6),
+        );
         _setList(l);
       } else if (p.length < PressureCurve.maxInner) {
         var at = p.indexWhere((q) => q.$1 > x);
@@ -246,7 +291,7 @@ class _CurveEditorState extends State<CurveEditor> {
     if (outside <= _dropAt) return;
     if (_points) {
       final l = _edit({'kind': 'release', 'index': i, 'outside': outside});
-      if (l.length == widget.curve.points!.length) return;
+      if (l.length == _cur.points!.length) return;
       setState(() => _sel = -1);
       _setList(l);
     } else if (i < _pl.length) {
@@ -264,7 +309,7 @@ class _CurveEditorState extends State<CurveEditor> {
     }
     final x = (xs[g] + xs[g + 1]) / 2;
     setState(() => _sel = g);
-    _set(p..insert(g, (x, widget.curve.q(x))));
+    _set(p..insert(g, (x, _cur.q(x))));
   }
 
   /// Point [i] moved by ([dx], [dy]) (arrow keys, screen-reader actions).
@@ -333,6 +378,7 @@ class _CurveEditorState extends State<CurveEditor> {
                       onPointerUp: _up,
                       onPointerCancel: _up,
                       child: SizedBox(
+                        key: _graphKey,
                         width: _graph,
                         height: _graph,
                         child: Stack(

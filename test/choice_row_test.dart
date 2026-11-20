@@ -60,5 +60,42 @@ void main() {
     expect(find.text('u2').hitTestable(), findsOneWidget);
     await t.tap(find.text('u1'));
     expect(tapped, 'u1');
+    // Long press, then drag u2 left over u0: user indexes 2 -> 0.
+    final g = await t.startGesture(t.getCenter(find.text('u2')));
+    await t.pump(const Duration(milliseconds: 600));
+    await g.moveBy(const Offset(-150, 0));
+    await t.pump();
+    await g.moveBy(const Offset(-30, 0));
+    await t.pump();
+    await g.up();
+    await t.pumpAndSettle();
+    expect(moves, [(2, 0)]);
+  });
+
+  testWidgets('the more menu is as wide as its items', (t) async {
+    await t.pumpWidget(
+      _app(
+        ChoiceRow(
+          artSize: const Size(60, 80),
+          items: [
+            ChoiceItem(
+              id: 'u0',
+              name: 'u0',
+              art: const SizedBox(),
+              userIndex: 0,
+              onRename: () {},
+              onDelete: () {},
+            ),
+          ],
+        ),
+      ),
+    );
+    await t.tap(find.byType(PopupMenuButton<String>));
+    await t.pumpAndSettle();
+    expect(
+      t.getSize(find.byType(PopupMenuItem<String>).first).width,
+      greaterThan(60),
+    );
+    expect(find.byType(PopupMenuItem<String>), findsNWidgets(2));
   });
 }
