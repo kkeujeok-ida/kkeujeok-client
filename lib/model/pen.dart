@@ -1,7 +1,21 @@
 import 'pen_palette.dart';
 
-/// The five stroke tools (spec `pen.md`).
-const penTools = {'pen', 'highlighter', 'fountain', 'pencil', 'tape'};
+/// The stroke tools this client knows (spec `pen.md`, `brush-kinds.md`). A
+/// stroke of another `tool` (a newer app's) is kept and drawn as a pen.
+const penTools = {
+  'pen',
+  'highlighter',
+  'fountain',
+  'pencil',
+  'tape',
+  'airbrush',
+  'marker',
+  'paintbrush',
+  'watercolor',
+  'crayon',
+  'charcoal',
+  'spray',
+};
 
 /// Width range (pt) per tool, spec `pen.palette` / `pen.kinds`.
 (double, double) penWidthRange(String tool) => switch (tool) {
@@ -9,6 +23,13 @@ const penTools = {'pen', 'highlighter', 'fountain', 'pencil', 'tape'};
   'tape' => (8, 30),
   'fountain' => (0.5, 8),
   'pencil' => (0.5, 6),
+  'airbrush' => (4, 60),
+  'marker' => (2, 40),
+  'paintbrush' => (1, 40),
+  'watercolor' => (4, 60),
+  'crayon' => (2, 30),
+  'charcoal' => (2, 40),
+  'spray' => (6, 80),
   _ => (0.5, 10),
 };
 
@@ -24,8 +45,18 @@ Pen defaultPenOf(String tool) => switch (tool) {
   ),
   'fountain' ||
   'pencil' => Pen(tool: tool, color: '#000000', width: 1.5, usePressure: true),
+  'airbrush' => _kindPen(tool, 20, true),
+  'marker' => _kindPen(tool, 10, false),
+  'paintbrush' => _kindPen(tool, 6, true),
+  'watercolor' => _kindPen(tool, 16, true),
+  'crayon' => _kindPen(tool, 8, true),
+  'charcoal' => _kindPen(tool, 10, true),
+  'spray' => _kindPen(tool, 24, false),
   _ => defaultPen,
 };
+
+Pen _kindPen(String tool, double width, bool up) =>
+    Pen(tool: tool, color: '#000000', width: width, usePressure: up);
 
 /// Toolbar slot icon facts (spec `pen-icon.md`, rule `pen.icon`).
 ({String silhouette, String bodyColor, int bandStep, bool grain}) penIcon(
@@ -46,7 +77,9 @@ Pen defaultPenOf(String tool) => switch (tool) {
     silhouette: t,
     bodyColor: color,
     bandStep: step,
-    grain: resolved == 'pencil' && t != 'highlighter' && t != 'tape',
+    grain:
+        resolved == 'pencil' &&
+        (t == 'pen' || t == 'fountain' || t == 'pencil'),
   );
 }
 
@@ -107,6 +140,7 @@ class Pen {
 
   /// Kept in the tool's range, in steps of 0.1.
   Pen withWidth(double v) {
+    if (!penTools.contains(tool)) return this; // unknown tool: width stays
     final (lo, hi) = penWidthRange(tool);
     return _with(width: ((v.clamp(lo, hi) * 10).round() / 10).clamp(lo, hi));
   }

@@ -8,6 +8,18 @@ import '../model/pdf_rules.dart' show isPdfBackground, patternOf;
 import '../render/page_background.dart';
 import '../render/stroke_outline.dart';
 
+// A page with one of these strokes is one raster (tape: export.md, the Epic 35 kinds: brush-kinds.md).
+const _rasterTools = {
+  'tape',
+  'airbrush',
+  'marker',
+  'paintbrush',
+  'watercolor',
+  'crayon',
+  'charcoal',
+  'spray',
+};
+
 // Spec rules of spec/export.md: export.range, export.fileName, export.plan.
 // Pure; the PDF writer draws what the plan lists.
 
@@ -182,7 +194,10 @@ Map<String, dynamic> exportPlan(
     // A page with a tape is one raster (spec/export.md "Answer tape"): its
     // elements, fonts, assets and PDF are not exported as objects.
     final raster = (p['elements'] as List).any(
-      (e) => e is Map && e['type'] == 'stroke' && e['tool'] == 'tape',
+      (e) =>
+          e is Map &&
+          e['type'] == 'stroke' &&
+          _rasterTools.contains(e['tool']),
     );
     if (ref != null && !raster) pdfAssets.add(ref['asset'] as String);
     final isCustom = isCustomBackground(p['background']);

@@ -364,7 +364,7 @@ List<List<double>> strokeOutlineFor(
     to,
     grid,
   ),
-  'tape' => strokeOutline(
+  'tape' || 'marker' => strokeOutline(
     width,
     usePressure,
     points,

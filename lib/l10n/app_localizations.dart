@@ -2018,6 +2018,48 @@ abstract class AppLocalizations {
   /// **'Answer tape'**
   String get toolTape;
 
+  /// No description provided for @toolAirbrush.
+  ///
+  /// In en, this message translates to:
+  /// **'Airbrush'**
+  String get toolAirbrush;
+
+  /// No description provided for @toolMarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Marker'**
+  String get toolMarker;
+
+  /// No description provided for @toolPaintbrush.
+  ///
+  /// In en, this message translates to:
+  /// **'Paintbrush'**
+  String get toolPaintbrush;
+
+  /// No description provided for @toolWatercolor.
+  ///
+  /// In en, this message translates to:
+  /// **'Watercolor'**
+  String get toolWatercolor;
+
+  /// No description provided for @toolCrayon.
+  ///
+  /// In en, this message translates to:
+  /// **'Crayon'**
+  String get toolCrayon;
+
+  /// No description provided for @toolCharcoal.
+  ///
+  /// In en, this message translates to:
+  /// **'Charcoal'**
+  String get toolCharcoal;
+
+  /// No description provided for @toolSpray.
+  ///
+  /// In en, this message translates to:
+  /// **'Spray'**
+  String get toolSpray;
+
   /// No description provided for @tapeClosedSemantics.
   ///
   /// In en, this message translates to:

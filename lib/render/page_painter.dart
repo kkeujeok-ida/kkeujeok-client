@@ -216,7 +216,9 @@ List<List<List<double>>> piecePolygons(
 /// (spec/brush.md "Drawing per-point alpha"). Other strokes keep one layer alpha.
 bool perPointAlpha(Map<String, dynamic> s) {
   final t = s['tool'];
-  if (t == 'highlighter' || t == 'tape' || t == 'pencil') return false;
+  if (t == 'highlighter' || t == 'tape' || t == 'marker' || isStampTool(t)) {
+    return false;
+  }
   if (s['brush'] == null || s['shape'] != null || brushDraw(s).grain) {
     return false;
   }
@@ -378,12 +380,19 @@ void fillAlphaPieces(
 Path polygonsPath(Object? tool, List<List<List<double>>> polys) =>
     tool == 'highlighter' ? highlighterPath(polys) : outlinePath(polys.first);
 
+/// The default layer alpha of a one-layer pen-like band: the marker's 0.8
+/// (spec/brush-kinds.md); [brushDraw] alpha is relative to it.
+double bandAlpha(Object? tool) => tool == 'marker' ? 0.8 : 1.0;
+
 /// Layer alpha of a stroke from its brush, and whether it is drawn through
 /// the pencil grain (spec/brush.md).
 ({double alpha, bool grain}) brushDraw(Map<String, dynamic> s) {
   final tool = s['tool'];
+  // The six stamp kinds ignore `texture`: the kind is the look (spec/brush-kinds.md).
   final grain = tool == 'highlighter' || tool == 'tape'
       ? false
+      : isStampTool(tool) && tool != 'pencil'
+      ? true
       : s['brush'] == null
       ? tool == 'pencil'
       : brushResolve(tool, s['brush']).texture == 'pencil';
@@ -508,7 +517,7 @@ class StampBatch {
 
   void paint(Canvas c, List<ui.Image> images) {
     final paint = Paint()..filterQuality = FilterQuality.medium;
-    for (var v = 0; v < 3; v++) {
+    for (var v = 0; v < math.min(3, images.length); v++) {
       final l = _layers[v];
       if (l.colors.isEmpty) continue;
       c.drawAtlas(
@@ -544,6 +553,7 @@ List<PencilStampV2> stampsOf(
   double? at(List p, int i) =>
       p.length > i && p[i] is num ? (p[i] as num).toDouble() : null;
   return pencilStampsV2(
+    tool: s['tool'] as String? ?? 'pencil',
     id: s['id'] as String,
     width: (s['width'] as num).toDouble(),
     usePressure: up,
@@ -1215,7 +1225,7 @@ class PagePainter extends CustomPainter {
       final fade = ep != null && ep.fade.contains(s['id']) ? ep.alpha : 1.0;
       final bd = brushDraw(s);
       if (s['tool'] == 'pencil' || bd.grain) {
-        final st = bd.grain ? cache.textures.images : null;
+        final st = bd.grain ? cache.textures.imagesFor(s['tool']) : null;
         paintPencil(
           canvas,
           s,
@@ -1247,7 +1257,7 @@ class PagePainter extends CustomPainter {
           cache.pathOf(s),
           s['color'],
           highlighter: s['tool'] == 'highlighter',
-          alpha: fade * bd.alpha,
+          alpha: fade * bd.alpha * bandAlpha(s['tool']),
           invert: inv && s['tool'] != 'tape',
           darkPaper: _darkPaper,
         );
@@ -1285,7 +1295,7 @@ class PagePainter extends CustomPainter {
       // A shape has no pen points to freeze: it is built each frame.
       final cached = s['shape'] == null;
       if (s['tool'] == 'pencil' || bd.grain) {
-        final st = bd.grain ? cache.textures.images : null;
+        final st = bd.grain ? cache.textures.imagesFor(s['tool']) : null;
         paintPencil(
           canvas,
           s,
@@ -1314,7 +1324,7 @@ class PagePainter extends CustomPainter {
           lp?.frozen ?? strokePath(s),
           s['color'],
           highlighter: s['tool'] == 'highlighter',
-          alpha: bd.alpha,
+          alpha: bd.alpha * bandAlpha(s['tool']),
           invert: inv && s['tool'] != 'tape',
           darkPaper: _darkPaper,
           extra: lp?.open,

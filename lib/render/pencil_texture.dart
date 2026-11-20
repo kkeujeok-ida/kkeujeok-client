@@ -139,13 +139,51 @@ class PencilWalk {
   double s = 0;
 }
 
-/// spec rule `stroke.texture.stamps` (stamps v2). [curve] and [densityCurve]
+/// One row of the parameter table of spec/brush-kinds.md (the pencil row is
+/// the numbers of `stroke.texture.stamps`).
+typedef StampKind = ({
+  String tip,
+  int v,
+  double minR,
+  double maxR,
+  double sizeMul,
+  double sizeJ,
+  double off,
+  double along,
+  bool randomAngle,
+  double a,
+  double aJ,
+  double dBase,
+  double dSlope,
+  double sp0,
+  double sp1,
+  int count,
+  double scatter,
+  double speed,
+});
+
+const stampKinds = <String, StampKind>{
+  'pencil': (tip: 'grain', v: 3, minR: 0.6, maxR: 1.3, sizeMul: 1.6, sizeJ: 0.3, off: 0.25, along: 0.3, randomAngle: true, a: 0.45, aJ: 0.6, dBase: 0.35, dSlope: 0.6, sp0: 0.9, sp1: 0.12, count: 1, scatter: 0, speed: 0),
+  'airbrush': (tip: 'soft', v: 1, minR: 0.8, maxR: 1.2, sizeMul: 2, sizeJ: 0, off: 0, along: 0, randomAngle: false, a: 0.10, aJ: 0, dBase: 0.5, dSlope: 0.5, sp0: 0.30, sp1: 0.10, count: 1, scatter: 0, speed: 0),
+  'paintbrush': (tip: 'disc', v: 1, minR: 0.2, maxR: 1.5, sizeMul: 1, sizeJ: 0.1, off: 0, along: 0, randomAngle: false, a: 0.85, aJ: 0.1, dBase: 0.6, dSlope: 0.4, sp0: 0.25, sp1: 0.08, count: 1, scatter: 0, speed: 0.35),
+  'watercolor': (tip: 'soft', v: 1, minR: 0.7, maxR: 1.3, sizeMul: 2.4, sizeJ: 0.4, off: 0.35, along: 0.3, randomAngle: true, a: 0.06, aJ: 0.5, dBase: 0.4, dSlope: 0.6, sp0: 0.35, sp1: 0.12, count: 1, scatter: 0, speed: 0),
+  'crayon': (tip: 'grain', v: 3, minR: 0.8, maxR: 1.15, sizeMul: 1.8, sizeJ: 0.3, off: 0.3, along: 0.3, randomAngle: true, a: 0.55, aJ: 0.5, dBase: 0.5, dSlope: 0.4, sp0: 0.5, sp1: 0.2, count: 1, scatter: 0, speed: 0),
+  'charcoal': (tip: 'grain', v: 3, minR: 0.5, maxR: 1.6, sizeMul: 2.2, sizeJ: 0.6, off: 0.45, along: 0.4, randomAngle: true, a: 0.35, aJ: 0.8, dBase: 0.25, dSlope: 0.75, sp0: 0.8, sp1: 0.15, count: 1, scatter: 0, speed: 0),
+  'spray': (tip: 'disc', v: 1, minR: 0.8, maxR: 1.2, sizeMul: 0.12, sizeJ: 0.5, off: 0, along: 0, randomAngle: true, a: 0.7, aJ: 0.4, dBase: 0.5, dSlope: 0.5, sp0: 0.9, sp1: 0.3, count: 8, scatter: 0.5, speed: 0),
+};
+
+/// True for a tool drawn with the stamp engine (pencil and the six stamp kinds).
+bool isStampTool(Object? tool) => stampKinds.containsKey(tool);
+
+/// spec rule `stroke.texture.stamps` (stamps v2), with the numbers of [tool]
+/// (`brush.kinds.stamps`, spec/brush-kinds.md); an unknown tool is the pencil. [curve] and [densityCurve]
 /// turn a stored pressure into `q` (size) and `qd` (step); null is the clamped
 /// pressure. [alphaOf] gives the alpha factor `O` of a point (brush.alpha);
 /// null uses [opacityFactor]. With [live] and a [walk], only the stamps new
 /// since the walk's last call are returned (append-only, so the earlier ones
 /// stay valid). [nominal] collects the nominal `s` of each returned stamp.
 List<PencilStampV2> pencilStampsV2({
+  String tool = 'pencil',
   required String id,
   required double width,
   required bool usePressure,
@@ -159,6 +197,7 @@ List<PencilStampV2> pencilStampsV2({
   PencilWalk? walk,
   List<double>? nominal,
 }) {
+  final kd = stampKinds[tool] ?? stampKinds['pencil']!;
   double pressure(List p) {
     if (!usePressure || p.length < 3) return 0.5;
     final v = p[2];
@@ -166,7 +205,8 @@ List<PencilStampV2> pencilStampsV2({
   }
 
   final xs = <double>[], ys = <double>[], qs = <double>[];
-  final ds = <double>[], os = <double>[];
+  final ds = <double>[], os = <double>[], ts = <double>[];
+  var allT = true;
   for (final p in points) {
     final x = (p[0] as num).toDouble(), y = (p[1] as num).toDouble();
     if (xs.isNotEmpty &&
@@ -179,9 +219,32 @@ List<PencilStampV2> pencilStampsV2({
     qs.add(curve?.q(pr) ?? pr.clamp(0.0, 1.0));
     ds.add(densityCurve?.q(pr) ?? pr.clamp(0.0, 1.0));
     os.add(alphaOf?.call(p) ?? opacityFactor);
+    final t = p.length > 3 ? p[3] : null;
+    if (t is num && t.isFinite) {
+      ts.add(t.toDouble());
+    } else {
+      allT = false;
+    }
   }
   if (xs.isEmpty) return const [];
   final n = xs.length;
+  // Speed factor g_i per kept point; 1 when the kind ignores speed or a t is missing.
+  final gs = List<double>.filled(n, 1);
+  if (kd.speed > 0 && allT && n > 1) {
+    final vs = <double>[0];
+    for (var i = 1; i < n; i++) {
+      vs.add(
+        math.sqrt(
+              math.pow(xs[i] - xs[i - 1], 2) + math.pow(ys[i] - ys[i - 1], 2),
+            ) /
+            math.max(1, ts[i] - ts[i - 1]),
+      );
+    }
+    vs[0] = vs[1];
+    for (var i = 0; i < n; i++) {
+      gs[i] = 1 - kd.speed * math.min(1, vs[i] / 2);
+    }
+  }
   final cum = <double>[0];
   for (var i = 1; i < n; i++) {
     cum.add(
@@ -221,42 +284,54 @@ List<PencilStampV2> pencilStampsV2({
     final last = !live && !(s < total - 1e-9);
     if (last) s = total;
     final q = lerp(qs, seg, s), qd = lerp(ds, seg, s);
-    final f = q < 0.5 ? 0.6 + 0.8 * q : 0.7 + 0.6 * q;
-    final w = width * f;
-    final d = (0.35 + 0.6 * qd).clamp(0.0, 1.0) * density;
-    final step = math.max(0.3, w * (0.9 - 0.78 * d));
+    final f = q < 0.5
+        ? kd.minR + (1 - kd.minR) * 2 * q
+        : 1 + (kd.maxR - 1) * (2 * q - 1);
+    final w = width * f * lerp(gs, seg, s);
+    final d = (kd.dBase + kd.dSlope * qd).clamp(0.0, 1.0) * density;
+    final step = math.max(0.3, w * (kd.sp0 - (kd.sp0 - kd.sp1) * d));
     if (live && !(s < total - 1e-9 && s + 0.3 * step < total - 1e-9)) break;
-    var x = (seed ^ k) & 0xFFFFFFFF;
-    if (x == 0) x = 1;
-    double draw() {
-      x ^= (x << 13) & 0xFFFFFFFF;
-      x ^= x >> 17;
-      x ^= (x << 5) & 0xFFFFFFFF;
-      return x / 4294967296;
-    }
+    for (var m = 0; m < kd.count; m++) {
+      var x = (seed ^ (k * kd.count + m)) & 0xFFFFFFFF;
+      if (x == 0) x = 1;
+      double draw() {
+        x ^= (x << 13) & 0xFFFFFFFF;
+        x ^= x >> 17;
+        x ^= (x << 5) & 0xFFFFFFFF;
+        return x / 4294967296;
+      }
 
-    final u1 = draw(), u2 = draw(), u3 = draw();
-    final u4 = draw(), u5 = draw(), u6 = draw();
-    final sp = (s + (2 * u6 - 1) * 0.3 * step).clamp(0.0, total);
-    final g = segOf(seg, sp);
-    double tx = 1, ty = 0;
-    if (n > 1) {
-      final len = cum[g + 1] - cum[g];
-      tx = (xs[g + 1] - xs[g]) / len;
-      ty = (ys[g + 1] - ys[g]) / len;
+      final u1 = draw(), u2 = draw(), u3 = draw();
+      final u4 = draw(), u5 = draw(), u6 = draw();
+      final sp = (s + (2 * u6 - 1) * kd.along * step).clamp(0.0, total);
+      final g = segOf(seg, sp);
+      double tx = 1, ty = 0;
+      if (n > 1) {
+        final len = cum[g + 1] - cum[g];
+        tx = (xs[g + 1] - xs[g]) / len;
+        ty = (ys[g + 1] - ys[g]) / len;
+      }
+      final off = (2 * u1 - 1) * kd.off * w;
+      var cx = lerp(xs, g, sp) + off * -ty;
+      var cy = lerp(ys, g, sp) + off * tx;
+      if (kd.scatter > 0) {
+        final r = kd.scatter * w * math.sqrt(u1);
+        cx += r * math.cos(2 * math.pi * u2);
+        cy += r * math.sin(2 * math.pi * u2);
+      }
+      out.add((
+        x: _round2(cx),
+        y: _round2(cy),
+        size: _round2(kd.sizeMul * w * (1 - kd.sizeJ / 2 + kd.sizeJ * u4)),
+        angle: kd.randomAngle ? _round2(u2 * 360) : 0,
+        alpha:
+            (kd.a * (1 - kd.aJ / 2 + kd.aJ * u5) * lerp(os, g, sp) * 10000)
+                .roundToDouble() /
+            10000,
+        variant: math.min(kd.v - 1, (u3 * kd.v).floor()),
+      ));
+      nominal?.add(s);
     }
-    final off = (2 * u1 - 1) * 0.25 * w;
-    out.add((
-      x: _round2(lerp(xs, g, sp) + off * -ty),
-      y: _round2(lerp(ys, g, sp) + off * tx),
-      size: _round2(1.6 * w * (0.85 + 0.3 * u4)),
-      angle: _round2(u2 * 360),
-      alpha:
-          (0.45 * (0.7 + 0.6 * u5) * lerp(os, g, sp) * 10000).roundToDouble() /
-          10000,
-      variant: math.min(2, (u3 * 3).floor()),
-    ));
-    nominal?.add(s);
     if (last) break;
     s += step;
     k++;
@@ -287,14 +362,53 @@ int _fnv1a(String id) {
 /// (strokes then show the plain alpha polygon) and stays null if one cannot load.
 class PencilTextures extends ChangeNotifier {
   PencilTextures({Future<Uint8List> Function(String asset)? load}) {
+    _makeTips();
     _ready = _load(
       load ?? (a) async => (await rootBundle.load(a)).buffer.asUint8List(),
     );
   }
 
   List<ui.Image>? images;
+  ui.Image? _disc, _soft; // drawn, not assets (spec/brush-kinds.md "Tips")
   late final Future<void> _ready;
   var _disposed = false;
+
+  /// Tip images of stamp tool [tool], indexed by variant; null when not ready
+  /// (the stroke then shows the plain polygon).
+  List<ui.Image>? imagesFor(Object? tool) {
+    final tip = stampKinds[tool]?.tip;
+    if (tip == 'grain' || tip == null) return images;
+    final i = tip == 'soft' ? _soft : _disc;
+    return i == null ? null : [i];
+  }
+
+  void _makeTips() {
+    try {
+      ui.Image make(ui.Paint p) {
+        final rec = ui.PictureRecorder();
+        ui.Canvas(rec).drawCircle(const ui.Offset(64, 64), 64, p);
+        final pic = rec.endRecording();
+        final img = pic.toImageSync(128, 128);
+        pic.dispose();
+        return img;
+      }
+
+      const white = ui.Color(0xFFFFFFFF);
+      _disc = make(ui.Paint()..color = white);
+      // alpha (1 - r)^2 from the centre to the rim
+      _soft = make(
+        ui.Paint()
+          ..shader = ui.Gradient.radial(
+            const ui.Offset(64, 64),
+            64,
+            [for (final a in [1, 0.5625, 0.25, 0.0625, 0]) white.withValues(alpha: a.toDouble())],
+            const [0, 0.25, 0.5, 0.75, 1],
+          ),
+      );
+    } catch (_) {
+      _disc = _soft = null; // plain polygon stays
+    }
+  }
 
   /// Completes when the images are loaded (tests, export).
   Future<void> settled() => _ready;
@@ -330,6 +444,9 @@ class PencilTextures extends ChangeNotifier {
       i.dispose();
     }
     images = null;
+    _disc?.dispose();
+    _soft?.dispose();
+    _disc = _soft = null;
     super.dispose();
   }
 }

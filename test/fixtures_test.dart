@@ -584,6 +584,7 @@ final Map<String, void Function(Case)> runners = {
     final i = c['input'] as Map<String, dynamic>;
     final tol = (c['tolerance'] as num).toDouble();
     List<PencilStampV2> make(Map<String, dynamic> m) => pencilStampsV2(
+      tool: (m['tool'] ?? i['tool'] ?? 'pencil') as String,
       id: m['id'] as String,
       width: (m['width'] as num).toDouble(),
       usePressure: m['usePressure'] as bool,
@@ -956,6 +957,24 @@ final Map<String, void Function(Case)> runners = {
     _same({'slot': out.toJson()}, c['expected']);
   },
   'note.penKinds': (c) => runners['note.formatVersion']!(c),
+  'note.brushKinds': (c) => runners['note.formatVersion']!(c),
+  'brush.kinds.stamps': (c) => runners['stroke.texture.stamps']!(c),
+  'brush.kinds.params': (c) {
+    final tool = (c['input'] as Map)['tool'] as String;
+    final (lo, hi) = penWidthRange(tool);
+    final d = defaultPenOf(tool);
+    final k = stampKinds[tool];
+    _same({
+      'tool': tool,
+      'engine': k == null ? 'band' : 'stamps',
+      'width': {'min': lo, 'max': hi, 'default': d.width, 'step': 0.1},
+      'usePressureDefault': d.usePressure,
+      'opacityDefault': brushResolve(tool, null).opacity,
+      'palette': paletteFamily(tool),
+      'tip': k?.tip,
+      'variants': k?.v,
+    }, c['expected']);
+  },
   'note.brush': (c) => runners['note.formatVersion']!(c),
   'brush.curve': (c) {
     final i = c['input'] as Map<String, dynamic>;
@@ -1419,10 +1438,6 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Story 35.1: runners arrive with 35.2 (Android).
-  'brush.kinds.params',
-  'brush.kinds.stamps',
-  'note.brushKinds',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
 

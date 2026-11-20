@@ -38,6 +38,7 @@ List keptPoints(List points) {
     }
     final nominal = <double>[];
     pencilStampsV2(
+      tool: stamps['tool'] as String? ?? 'pencil',
       id: stamps['id'] as String,
       width: (stamps['width'] as num).toDouble(),
       usePressure: stamps['usePressure'] as bool,

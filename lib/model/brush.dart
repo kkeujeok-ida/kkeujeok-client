@@ -8,7 +8,11 @@ import 'pressure_curve.dart';
 const _linear = [1 / 3, 1 / 3, 2 / 3, 2 / 3];
 
 /// Default opacity of a tool; the highlighter layer alpha.
-double toolOpacity(Object? tool) => tool == 'highlighter' ? 0.4 : 1.0;
+double toolOpacity(Object? tool) => switch (tool) {
+  'highlighter' => 0.4,
+  'marker' => 0.8,
+  _ => 1.0,
+};
 
 typedef BrushParams = ({
   List? pressureCurve,

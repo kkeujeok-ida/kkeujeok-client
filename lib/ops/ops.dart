@@ -568,7 +568,9 @@ OpResult _strokeOp(Note note, Map<String, dynamic> op, Ctx ctx) {
       el['color'] = op['color'];
     } else {
       // Each stroke is clamped to its own tool's range (spec/ops.md).
-      final (lo, hi) = penWidthRange(el['tool'] as String);
+      final tool = el['tool'] as String;
+      if (!penTools.contains(tool)) continue; // unknown tool: width stays
+      final (lo, hi) = penWidthRange(tool);
       el['width'] = width.clamp(lo, hi);
     }
   }

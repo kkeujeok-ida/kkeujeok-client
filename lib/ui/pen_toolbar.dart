@@ -809,13 +809,24 @@ const _highlighterD = 'M3 0V36L17 28V0M3 22.3H17';
 const _fountainD = 'M3 0V18L10 36L17 18V0M3 18H17M10 18V26';
 const _pencilD = 'M3 0V28L10 36L17 28V0ZM3 6H17M3 28H17';
 const _tapeD = 'M3 8H17V28H3ZM7 14H13M7 22H13';
+// spec/tool-icons.md#brush-nibs
+const _nibD = {
+  'airbrush': 'M5 0V12L8 18H12L15 12V0M3 22H17M6 26H14M9 30H11',
+  'marker': 'M3 0V30H17V0M3 22H17M3 30L6 36H14L17 30',
+  'paintbrush': 'M5 0V16L10 36L15 16V0M5 16H15',
+  'watercolor': 'M5 0V14L3 24L10 36L17 24L15 14V0M5 14H15',
+  'crayon': 'M4 0V28L7 36H13L16 28V0M4 22H16M4 28H16',
+  'charcoal': 'M5 0V20L3 30L7 36L12 33L17 36V0M5 20H17',
+  'spray':
+      'M6 0V10H14V0M4 10H16V22H4ZM8 28H9M11 30H12M10 34H11M7 33H8M13 26H14',
+};
 
 String _glyphD(String tool) => switch (tool) {
   'highlighter' => _highlighterD,
   'fountain' => _fountainD,
   'pencil' => _pencilD,
   'tape' => _tapeD,
-  _ => _penD,
+  _ => _nibD[tool] ?? _penD,
 };
 const _eraserD = 'M15 3.5L20.5 9L10 19.5L4.5 14ZM8.7 9.8L14.2 15.3';
 const _eraserPartialD = 'M3 22H7M10 22H14M17 22H21';
@@ -1242,17 +1253,18 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                       if (isShape)
                         for (final k in shapeKinds) shapeButton(k)
                       else
-                        for (final k in const [
-                          'pen',
-                          'highlighter',
-                          'fountain',
-                          'pencil',
-                          'tape',
-                        ])
+                        for (final k in _kindRow1)
                           switchButton(k, _kindName(l10n, k)),
                     ],
                   ),
                 ),
+                if (!isShape)
+                  Row(
+                    children: [
+                      for (final k in _kindRow2)
+                        switchButton(k, _kindName(l10n, k)),
+                    ],
+                  ),
                 const SizedBox(height: KkjTokens.spacing3),
                 Row(
                   children: [
@@ -1863,11 +1875,29 @@ class _ColorCell extends StatelessWidget {
   );
 }
 
+// The kind buttons of the pen popover, two rows (spec/brush-kinds.md).
+const _kindRow1 = ['pen', 'highlighter', 'fountain', 'pencil', 'tape', 'marker'];
+const _kindRow2 = [
+  'airbrush',
+  'paintbrush',
+  'watercolor',
+  'crayon',
+  'charcoal',
+  'spray',
+];
+
 String _kindName(AppLocalizations l10n, String tool) => switch (tool) {
   'highlighter' => l10n.toolHighlighter,
   'fountain' => l10n.toolFountain,
   'pencil' => l10n.toolPencil,
   'tape' => l10n.toolTape,
+  'airbrush' => l10n.toolAirbrush,
+  'marker' => l10n.toolMarker,
+  'paintbrush' => l10n.toolPaintbrush,
+  'watercolor' => l10n.toolWatercolor,
+  'crayon' => l10n.toolCrayon,
+  'charcoal' => l10n.toolCharcoal,
+  'spray' => l10n.toolSpray,
   _ => l10n.toolPen,
 };
 

@@ -1,7 +1,7 @@
 import 'number.dart';
 
 /// Highest `formatVersion` this client reads and writes.
-const supportedFormatVersion = 3;
+const supportedFormatVersion = 4;
 
 const backgrounds = {
   'plain',
@@ -60,7 +60,7 @@ class Note {
     if (_isInt(v) && (v as num) > supportedFormatVersion) {
       return const NoteReadResult(ReadStatus.unsupportedVersion);
     }
-    if (!_validNote(json)) return const NoteReadResult(ReadStatus.unreadable);
+    if (!_validNote(json, _isInt(v) ? (v as num).toInt() : 0)) return const NoteReadResult(ReadStatus.unreadable);
     return NoteReadResult(
       ReadStatus.ok,
       Note._(_copy(json) as Map<String, dynamic>),
@@ -155,7 +155,7 @@ Object? _round(Object? v) {
 bool _isInt(Object? v) => v is num && v.isFinite && v == v.truncateToDouble();
 bool _isStr(Object? v) => v is String;
 
-bool _validNote(Map<String, dynamic> m) {
+bool _validNote(Map<String, dynamic> m, int version) {
   if (!_isInt(m['formatVersion']) || (m['formatVersion'] as num) < 1) {
     return false;
   }
@@ -169,7 +169,7 @@ bool _validNote(Map<String, dynamic> m) {
       _isStr(m['orderRev']) &&
       _isInt(m['orderSeq']) &&
       pages is List &&
-      pages.every(_validPage);
+      pages.every((p) => _validPage(p, version));
 }
 
 /// A pattern name, or a `type: "pdf"` or `"custom"` object of any shape (a malformed one is
@@ -180,7 +180,7 @@ bool _validBackground(Object? b) =>
     (b is Map &&
         (b['type'] == 'pdf' || b['type'] == 'custom' || b['type'] == 'color'));
 
-bool _validPage(Object? p) {
+bool _validPage(Object? p, int version) {
   if (p is! Map<String, dynamic>) return false;
   final w = p['width'], h = p['height'], els = p['elements'];
   return _isStr(p['id']) &&
@@ -194,26 +194,31 @@ bool _validPage(Object? p) {
       _isStr(p['editedAt']) &&
       _isStr(p['editedBy']) &&
       els is List &&
-      els.every(_validElement);
+      els.every((e) => _validElement(e, version));
 }
 
 /// True for a well-formed element of `type: "stroke"`.
 bool isValidStroke(Object? e) =>
-    e is Map<String, dynamic> && e['type'] == 'stroke' && _validElement(e);
+    e is Map<String, dynamic> &&
+    e['type'] == 'stroke' &&
+    _validElement(e, supportedFormatVersion);
 
-bool _validElement(Object? e) {
+/// [version] >= 4: any string `tool` is kept (spec/brush-kinds.md "Unknown tools").
+bool _validElement(Object? e, int version) {
   if (e is! Map<String, dynamic> || !_isStr(e['id']) || !_isStr(e['type'])) {
     return false;
   }
   if (e['type'] != 'stroke') return true;
   final pts = e['points'];
-  return const {
-        'pen',
-        'highlighter',
-        'fountain',
-        'pencil',
-        'tape',
-      }.contains(e['tool']) &&
+  return (version >= 4
+          ? _isStr(e['tool'])
+          : const {
+              'pen',
+              'highlighter',
+              'fountain',
+              'pencil',
+              'tape',
+            }.contains(e['tool'])) &&
       _isStr(e['color']) &&
       e['width'] is num &&
       e['usePressure'] is bool &&

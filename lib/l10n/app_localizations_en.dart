@@ -1098,6 +1098,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolTape => 'Answer tape';
 
   @override
+  String get toolAirbrush => 'Airbrush';
+
+  @override
+  String get toolMarker => 'Marker';
+
+  @override
+  String get toolPaintbrush => 'Paintbrush';
+
+  @override
+  String get toolWatercolor => 'Watercolor';
+
+  @override
+  String get toolCrayon => 'Crayon';
+
+  @override
+  String get toolCharcoal => 'Charcoal';
+
+  @override
+  String get toolSpray => 'Spray';
+
+  @override
   String get tapeClosedSemantics => 'Hidden answer, press to show';
 
   @override

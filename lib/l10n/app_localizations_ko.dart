@@ -1036,6 +1036,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get toolTape => '정답지 테이프';
 
   @override
+  String get toolAirbrush => '에어브러시';
+
+  @override
+  String get toolMarker => '마커';
+
+  @override
+  String get toolPaintbrush => '붓';
+
+  @override
+  String get toolWatercolor => '수채';
+
+  @override
+  String get toolCrayon => '크레용';
+
+  @override
+  String get toolCharcoal => '목탄';
+
+  @override
+  String get toolSpray => '스프레이';
+
+  @override
   String get tapeClosedSemantics => '가려진 정답, 누르면 보임';
 
   @override
