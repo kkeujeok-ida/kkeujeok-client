@@ -77,6 +77,7 @@ const _backgroundNames = [
   'grid',
   'dot',
   'grid-s',
+  'dot-s',
   'cornell',
   'lined-wide',
 ];
@@ -861,6 +862,7 @@ class _PaperPickerDialog extends ConsumerWidget {
       'grid': l.backgroundGrid,
       'dot': l.backgroundDot,
       'grid-s': l.backgroundGridSmall,
+      'dot-s': l.backgroundDotSmall,
       'cornell': l.backgroundCornell,
       'lined-wide': l.backgroundLinedWide,
     };

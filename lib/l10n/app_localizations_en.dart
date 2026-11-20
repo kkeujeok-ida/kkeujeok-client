@@ -1926,6 +1926,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backgroundGridSmall => 'Small grid';
 
   @override
+  String get backgroundDotSmall => 'Small dot';
+
+  @override
   String get backgroundCornell => 'Cornell';
 
   @override

@@ -1066,7 +1066,8 @@
       }
     }
   },
-  "backgroundGridSmall": "촘촘한 모눈",
+  "backgroundGridSmall": "작은 모눈",
+  "backgroundDotSmall": "작은 점",
   "backgroundCornell": "코넬",
   "backgroundLinedWide": "넓은 줄",
   "pagePaper": "속지색",

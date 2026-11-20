@@ -1829,7 +1829,10 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get backgroundGridSmall => '촘촘한 모눈';
+  String get backgroundGridSmall => '작은 모눈';
+
+  @override
+  String get backgroundDotSmall => '작은 점';
 
   @override
   String get backgroundCornell => '코넬';

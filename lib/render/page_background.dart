@@ -19,12 +19,30 @@ Map<String, dynamic> pageBackground(
 ]) {
   final width = round2(w.toDouble()), height = round2(h.toDouble());
   final lines = <List<num>>[], dots = <List<num>>[];
+  // Centered positions along [len]: the leftover splits evenly to both edges
+  // (spec page.background `ticks`), so the pattern mirrors about the middle.
+  List<num> ticks(double len, int step) {
+    final n = (len / step).floor(), m = (len - n * step) / 2;
+    return [
+      for (var k = 0; k <= n; k++)
+        if (m + step * k > 0 && m + step * k < len) round2(m + step * k),
+    ];
+  }
+
   void grid(int step) {
-    for (var x = step; x < w; x += step) {
+    for (final x in ticks(width, step)) {
       lines.add([x, 0, x, height]);
     }
-    for (var y = step; y < h; y += step) {
+    for (final y in ticks(height, step)) {
       lines.add([0, y, width, y]);
+    }
+  }
+
+  void dotted(int step) {
+    for (final y in ticks(height, step)) {
+      for (final x in ticks(width, step)) {
+        dots.add([x, y]);
+      }
     }
   }
 
@@ -49,11 +67,9 @@ Map<String, dynamic> pageBackground(
       if (s > 56 && w > 140) lines.add([140, 56, 140, s]);
       if (s > 56) lines.add([0, s, width, s]);
     case 'dot':
-      for (var y = 28; y < h; y += 28) {
-        for (var x = 28; x < w; x += 28) {
-          dots.add([x, y]);
-        }
-      }
+      dotted(28);
+    case 'dot-s':
+      dotted(14);
   }
   final c = _palette[effectivePaper(paper)]!;
   return {

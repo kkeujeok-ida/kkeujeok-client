@@ -1138,6 +1138,7 @@
     }
   },
   "backgroundGridSmall": "Small grid",
+  "backgroundDotSmall": "Small dot",
   "backgroundCornell": "Cornell",
   "backgroundLinedWide": "Wide lined",
   "pagePaper": "Paper color",

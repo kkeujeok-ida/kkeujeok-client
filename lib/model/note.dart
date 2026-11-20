@@ -9,6 +9,7 @@ const backgrounds = {
   'grid',
   'dot',
   'grid-s',
+  'dot-s',
   'cornell',
   'lined-wide',
 };

@@ -3386,6 +3386,12 @@ abstract class AppLocalizations {
   /// **'Small grid'**
   String get backgroundGridSmall;
 
+  /// No description provided for @backgroundDotSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small dot'**
+  String get backgroundDotSmall;
+
   /// No description provided for @backgroundCornell.
   ///
   /// In en, this message translates to:
