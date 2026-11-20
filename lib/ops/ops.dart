@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import '../model/canvas_rules.dart';
 import '../model/eraser.dart';
 import '../model/image_rules.dart';
+import '../model/layers.dart';
 import '../model/note.dart';
 import '../model/note_title.dart';
 import '../model/number.dart';
@@ -82,8 +83,15 @@ class LazyIds extends ListBase<String> {
 
 /// Either a new note plus its inverse, or an error code.
 class OpResult {
-  const OpResult.ok(Note this.note, this.inverse) : error = null;
-  const OpResult.error(String this.error) : note = null, inverse = null;
+  const OpResult.ok(Note this.note, this.inverse, {this.warning})
+    : error = null;
+  const OpResult.error(String this.error)
+    : note = null,
+      inverse = null,
+      warning = null;
+
+  /// `visualChange` for a layer merge that changes the picture.
+  final String? warning;
 
   final Note? note;
   final Map<String, dynamic>? inverse;
@@ -219,8 +227,34 @@ OpResult _applyOp(Note note, Map<String, dynamic> op, Ctx ctx) =>
       'editText' => _editText(note, op, ctx),
       'setTextBoxWidth' => _editText(note, op, ctx),
       final o when pageOpNames.contains(o) => applyPageOp(note, op, ctx),
+      final o when layerOpNames.contains(o) => _layerOp(note, op, ctx),
       _ => const OpResult.error('unknownOp'),
     };
+
+/// Layer operations (spec/layers.md `layers.ops`) on page `op.pageId`. The
+/// inverse is a `restoreLayers` op; [OpResult.warning] is `visualChange` for a
+/// merge that changes the picture.
+OpResult _layerOp(Note note, Map<String, dynamic> op, Ctx ctx) {
+  final json = note.copyJson();
+  final pages = (json['pages'] as List).cast<Map<String, dynamic>>();
+  final at = pages.indexWhere((p) => p['id'] == op['pageId']);
+  if (at < 0) return const OpResult.error('pageNotFound');
+  final r = applyLayerOpToPage(
+    pages[at],
+    op,
+    rev: ctx.rev,
+    now: ctx.now,
+    editedBy: ctx.editedBy,
+    lastSeenRemoteSeq: ctx.lastSeenRemoteSeq,
+    ids: ctx.ids,
+  );
+  if (r.error != null) return OpResult.error(r.error!);
+  pages[at] = r.page!;
+  return OpResult.ok(Note.trusted(json), {
+    ...r.inverse!,
+    'pageId': op['pageId'],
+  }, warning: r.warning);
+}
 
 /// Several ops as one: one history entry, so one undo step (a two-finger
 /// scale and turn). Nothing is applied when one of them fails.
@@ -755,6 +789,12 @@ OpResult _paste(Note note, Map<String, dynamic> op, Ctx ctx) {
       (_noHeight(copyJsonValue(src[i]) as Map) as Map<String, dynamic>)
         ..['id'] = ctx.ids[i],
   ];
+  // Pasted elements go on the given layer (the active one of the target page).
+  if (op['layerId'] is String) {
+    for (final c in copies) {
+      c['layerId'] = op['layerId'];
+    }
+  }
   var dx = 0.0, dy = 0.0;
   final c = (op['target'] as Map?)?['center'] as List?;
   final union = selectionBounds(copies);
@@ -845,6 +885,7 @@ OpResult _createTextBox(Note note, Map<String, dynamic> op, Ctx ctx) {
     'color': colorDefault,
     'bold': false,
     'italic': false,
+    if (op['layerId'] is String) 'layerId': op['layerId'],
   });
   _touch(page, ctx);
   return OpResult.ok(Note.trusted(json), {
@@ -929,6 +970,7 @@ OpResult _insertImage(Note note, Map<String, dynamic> op, Ctx ctx) {
     'ext': op['ext'],
     'pxWidth': op['pxWidth'],
     'pxHeight': op['pxHeight'],
+    if (op['layerId'] is String) 'layerId': op['layerId'],
   });
   _touch(page, ctx);
   return OpResult.ok(Note.trusted(json), {

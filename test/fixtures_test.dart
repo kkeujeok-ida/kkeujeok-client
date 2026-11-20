@@ -21,6 +21,7 @@ import 'package:kkeujeok/model/fill_region.dart';
 import 'package:kkeujeok/model/image_rules.dart';
 import 'package:kkeujeok/model/invert.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
+import 'package:kkeujeok/model/layers.dart';
 import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/model/note_title.dart';
 import 'package:kkeujeok/model/number.dart';
@@ -963,6 +964,47 @@ final Map<String, void Function(Case)> runners = {
   'note.penKinds': (c) => runners['note.formatVersion']!(c),
   'note.brushKinds': (c) => runners['note.formatVersion']!(c),
   'note.fill': (c) => runners['note.formatVersion']!(c),
+  'note.layers': (c) => runners['note.formatVersion']!(c),
+  'layers.normalize': (c) => _same({
+    'page': normalizeLayers(_json((c['input'] as Map)['page']) as Map<String, dynamic>),
+  }, c['expected']),
+  'layers.composite': (c) {
+    final page = normalizeLayers(_json((c['input'] as Map)['page']) as Map<String, dynamic>);
+    _same({
+      'groups': [
+        for (final g in compositeGroups(page))
+          {
+            'layerId': g.layerId,
+            'opacity': g.opacity,
+            'blend': g.blend,
+            'elements': [for (final e in g.elements) (e as Map)['id']],
+          },
+      ],
+    }, c['expected']);
+  },
+  'layers.ops': (c) {
+    final i = _json(c['input']) as Map<String, dynamic>;
+    final cx = i['ctx'] as Map<String, dynamic>;
+    final r = applyLayerOpToPage(
+      i['page'] as Map<String, dynamic>,
+      i['op'] as Map<String, dynamic>,
+      rev: cx['rev'] as String,
+      now: cx['now'] as String,
+      editedBy: cx['editedBy'] as String,
+      lastSeenRemoteSeq: (cx['lastSeenRemoteSeq'] as num?)?.toInt() ?? 0,
+      ids: [for (final x in (cx['ids'] as List? ?? const [])) x as String],
+    );
+    _same(
+      r.error != null
+          ? {'error': r.error}
+          : {
+              'page': r.page,
+              'inverse': r.inverse,
+              'warning': ?r.warning,
+            },
+      c['expected'],
+    );
+  },
   'fill.pick': (c) {
     final p = ((c['input'] as Map)['rgba'] as List).cast<int>();
     _same({'color': fillPick(p[0], p[1], p[2], p[3])}, c['expected']);
@@ -1703,11 +1745,6 @@ void _runOp(Case c) {
 // adds the runner, the entry has to go (a stale entry fails the run).
 // The select.* rules have runners (Story 4.2); the ops.* edit rules (Story 4.1) arrive with the Android stories 4.4, 4.6. The erase rules have runners (Story 5.6): none pending.
 const pendingRules = <String>{
-  // Story 37.1: layers.* and note.layers get Android runners with 37.2.
-  'layers.normalize',
-  'layers.composite',
-  'layers.ops',
-  'note.layers',
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
