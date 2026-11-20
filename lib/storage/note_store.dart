@@ -892,26 +892,6 @@ class NoteStore {
     }
   }
 
-  /// Only whether the note waits to be trashed in Drive: reads `sync.json`
-  /// alone, so the library list does not decode every copy twice more.
-  Future<bool> isPendingTrash(String noteId) async {
-    try {
-      final dir = (await _working(noteId)).parent;
-      return await _locked(noteId, () async {
-        try {
-          return SyncInfo.fromJson(
-                jsonDecode(await File(_in(dir, syncFileName)).readAsString()),
-              )?.pendingTrash ??
-              false;
-        } catch (_) {
-          return false;
-        }
-      });
-    } catch (_) {
-      return false;
-    }
-  }
-
   /// Null when there is no working copy for [noteId]. Removes a leftover temp
   /// file from an interrupted save. A file that cannot be read, or whose
   /// inner noteId is not the folder name, is `unreadable`.

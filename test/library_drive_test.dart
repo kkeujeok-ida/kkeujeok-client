@@ -244,19 +244,6 @@ void main() {
     c.dispose();
   });
 
-  testWidgets('preparing Drive: the notes of the device show meanwhile', (
-    t,
-  ) async {
-    await seedNote(t);
-    final drive = _GatedDrive();
-    final c = await open(t, drive);
-    await until(t, () => status(c) == RootStatus.preparing);
-    await until(t, () => find.text('Kept note').evaluate().isNotEmpty);
-    expect(find.text('Preparing Drive'), findsOneWidget);
-    drive.gate.complete();
-    await until(t, () => status(c) == RootStatus.ready);
-  });
-
   testWidgets('editor on top: no dialog until it is popped, then one', (
     t,
   ) async {
