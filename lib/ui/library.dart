@@ -103,16 +103,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   late final ReceiveScheduler _receive = ReceiveScheduler(
     check: () => ref.read(noteReceiverProvider).check(),
   );
-  Timer? _scanTimer;
   StreamSubscription<String>? _taps;
-  bool _showScan = false; // the scan took longer than 1,000 ms
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _receive.resume();
-    if (ref.read(receiveStateProvider).scanning) _watchScan(true);
     // A tap on the notification of a conflict opens that note (Story 3.19).
     final notifier = ref.read(conflictNotifierProvider);
     _taps = notifier.taps.listen(_openById, onError: (Object _) {});
@@ -176,7 +173,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   @override
   void dispose() {
     _receive.dispose();
-    _scanTimer?.cancel();
     _taps?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     libraryRouteObserver.unsubscribe(this);
@@ -199,18 +195,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     } else if (s == AppLifecycleState.paused) {
       _receive.pause();
       unawaited(coordinator.appBackgrounded());
-    }
-  }
-
-  /// The grey placeholder shows only when a scan lasts over 1,000 ms.
-  void _watchScan(bool scanning) {
-    _scanTimer?.cancel();
-    if (scanning) {
-      _scanTimer = Timer(const Duration(milliseconds: 1000), () {
-        if (mounted) setState(() => _showScan = true);
-      });
-    } else if (_showScan && mounted) {
-      setState(() => _showScan = false);
     }
   }
 
@@ -829,9 +813,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     ref.listen(revivedNoticeProvider, (prev, next) {
       if (next > (prev ?? 0)) _snack(l10n.revivedSnack);
     });
-    ref.listen(receiveStateProvider.select((r) => r.scanning), (_, next) {
-      _watchScan(next);
-    });
     final folder = ref.watch(effectiveFolderProvider);
     ref.listen(effectiveFolderProvider, (_, _) => _clearSelect());
     final tree = ref.watch(folderTreeProvider).value ?? const FolderView();
@@ -947,15 +928,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         )
       else if (emptyFolder)
         cap(_NewNoteCard(onTap: _newNote)),
-      // The local list is still being read: never show it as empty.
-      if (!failed && !async.hasValue) ...[
-        cap(const _ScanPlaceholder()),
-        cap(const _ScanPlaceholder()),
-      ],
-      if (_showScan && recv.scanning) ...[
-        cap(const _ScanPlaceholder()),
-        cap(const _ScanPlaceholder()),
-      ],
       for (final c in remote)
         _RemoteNoteCard(
           card: c,
@@ -1405,18 +1377,6 @@ class _CardThumb extends StatelessWidget {
           ),
         ),
     ],
-  );
-}
-
-/// The grey 3:4 place of a card while the tree is scanned.
-class _ScanPlaceholder extends StatelessWidget {
-  const _ScanPlaceholder();
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: AppLocalizations.of(context).scanningNotes,
-    excludeSemantics: true,
-    child: const _Thumb(child: SizedBox.expand()),
   );
 }
 

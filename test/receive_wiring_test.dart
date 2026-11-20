@@ -174,8 +174,9 @@ void main() {
       expect(find.text('Receiving'), findsNothing);
     });
 
-    testWidgets('a summary card with a badge, the placeholder only after '
-        '1,000 ms of scanning', (t) async {
+    testWidgets('a summary card with a badge while scanning, no placeholder', (
+      t,
+    ) async {
       await open(t);
       rec.state.value = const ReceiveState(
         scanning: true,
@@ -189,28 +190,15 @@ void main() {
           ),
         ],
       );
-      await t.pump(const Duration(milliseconds: 900));
+      await t.pump();
       final cards = find.byType(AspectRatio).evaluate().length;
+      await t.pump(const Duration(milliseconds: 1200));
       expect(find.text('Elsewhere'), findsOneWidget);
       expect(find.text('Receiving'), findsOneWidget);
-      await t.pump(const Duration(milliseconds: 200));
-      expect(find.byType(AspectRatio), findsNWidgets(cards + 2));
+      expect(find.byType(AspectRatio), findsNWidgets(cards));
       rec.state.value = const ReceiveState();
       await t.pump();
-      expect(find.byType(AspectRatio), findsNWidgets(cards - 1));
       expect(find.text('Elsewhere'), findsNothing);
-    });
-
-    testWidgets('a scan under 1,000 ms never shows the placeholder', (
-      t,
-    ) async {
-      await open(t);
-      final cards = find.byType(AspectRatio).evaluate().length;
-      rec.state.value = const ReceiveState(scanning: true);
-      await t.pump(const Duration(milliseconds: 500));
-      rec.state.value = const ReceiveState();
-      await t.pump(const Duration(seconds: 2));
-      expect(find.byType(AspectRatio), findsNWidgets(cards));
     });
 
     testWidgets('a new version reloads the list', (t) async {
