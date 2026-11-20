@@ -7,6 +7,7 @@ import 'library.dart' show libraryRouteObserver;
 import 'kk.dart';
 import 'providers.dart';
 import 'account_gate.dart';
+import 'shell.dart';
 import 'sign_in.dart';
 
 // Generated from kkeujeok-web/design_tokens (symlinked as lib/design_tokens).
@@ -116,10 +117,14 @@ class _Gate extends ConsumerWidget {
   const _Gate();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      switch (ref.watch(authProvider).phase) {
-        AuthPhase.signedIn => const AccountGate(),
-        AuthPhase.checking => const Scaffold(),
-        _ => const SignInScreen(),
-      };
+  Widget build(BuildContext context, WidgetRef ref) {
+    final phase = ref.watch(authProvider).phase;
+    if (phase == AuthPhase.signedIn) return const AccountGate();
+    // Not (yet) signed in: a device with notes opens on them, never blank
+    // while the sign-in is restored. Uploads wait for the sign-in.
+    final local = ref.watch(hasLocalDataProvider);
+    if (local.value == true) return const Shell();
+    if (phase == AuthPhase.checking || !local.hasValue) return const Scaffold();
+    return const SignInScreen();
+  }
 }

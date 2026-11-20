@@ -104,35 +104,42 @@ void main() {
     );
   });
 
-  Future<void> pump(WidgetTester t, {NoteStore? notes}) => pumpApp(
-    t,
-    auth: gate,
-    noteStore: notes,
-    stubUnsent: false,
-    overrides: [
-      ...idleShell(),
-      syncDeviceStoreProvider.overrideWithValue(device),
-      unsentIdsProvider.overrideWithValue(() async {
-        rec.unsentCalls++;
-        await rec.hold?.future;
-        return rec.ids;
-      }),
-      discardLocalDataProvider.overrideWithValue(() async {
-        rec.discardCalls++;
-        return rec.discards.length > 1
-            ? rec.discards.removeAt(0)
-            : rec.discards.first;
-      }),
-      exportDirProvider.overrideWithValue(() async => exportDir),
-      noteFilesSharerProvider.overrideWithValue((files) async {
-        rec.shared.add({
-          for (final f in files) f.uri.pathSegments.last: f.readAsBytesSync(),
-        });
-        await rec.shareHold?.future;
-        if (rec.shareFails) throw StateError('share failed');
-      }),
-    ],
-  );
+  Future<void> pump(WidgetTester t, {NoteStore? notes, bool settle = true}) =>
+      pumpApp(
+        t,
+        auth: gate,
+        settle: settle,
+        noteStore: notes,
+        stubUnsent: false,
+        stubLocal: false,
+        overrides: [
+          ...idleShell(),
+          syncDeviceStoreProvider.overrideWithValue(device),
+          hasLocalDataProvider.overrideWith(
+            (ref) async => (await device.read()).sub != null,
+          ),
+          unsentIdsProvider.overrideWithValue(() async {
+            rec.unsentCalls++;
+            await rec.hold?.future;
+            return rec.ids;
+          }),
+          discardLocalDataProvider.overrideWithValue(() async {
+            rec.discardCalls++;
+            return rec.discards.length > 1
+                ? rec.discards.removeAt(0)
+                : rec.discards.first;
+          }),
+          exportDirProvider.overrideWithValue(() async => exportDir),
+          noteFilesSharerProvider.overrideWithValue((files) async {
+            rec.shared.add({
+              for (final f in files)
+                f.uri.pathSegments.last: f.readAsBytesSync(),
+            });
+            await rec.shareHold?.future;
+            if (rec.shareFails) throw StateError('share failed');
+          }),
+        ],
+      );
 
   void expectNoShell() {
     expect(find.byType(Shell), findsNothing);
@@ -180,6 +187,35 @@ void main() {
       expect(find.text('Sign in with Google'), findsOneWidget);
       expect(find.byType(AlertDialog), findsNothing);
       expect(rec.discardCalls, 0);
+    });
+
+    testWidgets('restore pending: the notes show, not a blank screen', (
+      t,
+    ) async {
+      gate = FakeAuthGateway(restored: false);
+      await pump(t, settle: false);
+      await t.pump();
+      await t.pump();
+      expect(find.byType(Shell), findsOneWidget);
+      expect(find.byType(LibraryScreen), findsOneWidget);
+    });
+
+    testWidgets('signed out with notes on the device: the library, no '
+        'Drive work', (t) async {
+      gate = FakeAuthGateway(restored: false);
+      await pump(t);
+      expect(find.byType(Shell), findsOneWidget);
+      expect(find.text('Sign in with Google'), findsOneWidget);
+    });
+
+    testWidgets('a fresh device (no account tag) shows sign-in only', (
+      t,
+    ) async {
+      gate = FakeAuthGateway(restored: false);
+      device.device = const SyncDevice();
+      await pump(t);
+      expect(find.byType(Shell), findsNothing);
+      expect(find.text('Sign in with Google'), findsOneWidget);
     });
 
     testWidgets('the old account signing in again goes straight on', (t) async {
@@ -374,7 +410,9 @@ void main() {
       expect(find.text(download), findsNothing);
     });
 
-    testWidgets('mounting the gate removes an old kkj-unsent folder', (t) async {
+    testWidgets('mounting the gate removes an old kkj-unsent folder', (
+      t,
+    ) async {
       final old = Directory('${exportDir.path}/kkj-unsent-x')..createSync();
       final fresh = Directory('${exportDir.path}/kkj-unsent-y')..createSync();
       await t.runAsync(() async {
@@ -434,11 +472,11 @@ void main() {
       expect(rec.unsentCalls, 0);
     });
 
-    testWidgets('account unknown: the device is not even read', (t) async {
+    testWidgets('account unknown: nothing is counted or discarded', (t) async {
       gate.account = null;
       await pump(t);
       expect(find.byType(Shell), findsOneWidget);
-      expect(device.reads, 0);
+      expect(rec.unsentCalls, 0);
       expect(rec.discardCalls, 0);
     });
 
