@@ -558,9 +558,19 @@ class FolderTreeNotifier extends AsyncNotifier<FolderView> {
   Future<void> _publish() async {
     final v = await _view();
     if (!ref.mounted) return;
+    final before = state.value;
     state = AsyncData(v);
-    // Which notes show, and in which folder, comes from the same tree.
-    unawaited(ref.read(libraryProvider.notifier).reload());
+    // Which notes show, and in which folder, comes from the same tree. A note
+    // list is read from disk again only when the set of hidden notes changed;
+    // a plain move just retags the loaded entries.
+    final lib = ref.read(libraryProvider.notifier);
+    if (before == null ||
+        before.hiddenNotes.length != v.hiddenNotes.length ||
+        !before.hiddenNotes.containsAll(v.hiddenNotes)) {
+      unawaited(lib.reload());
+    } else {
+      lib.retag(v);
+    }
   }
 
   /// Sends what waits and reads Drive again; the old tree stays on failure.
@@ -1162,18 +1172,52 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     try {
       tree = await ref.read(folderServiceProvider).view();
     } catch (_) {}
-    return [
+    final shown = [
       for (final r in rows)
+        if (!tree.hiddenNotes.contains(r.noteId)) r,
+    ];
+    final trashed = await Future.wait([
+      for (final r in shown)
+        store.readSync(r.noteId).then((s) => s.info.pendingTrash),
+    ]);
+    return [
+      for (var i = 0; i < shown.length; i++)
         // Story 7.7: a deleted note waiting to be trashed is not shown.
-        if (!tree.hiddenNotes.contains(r.noteId) &&
-            !(await store.readSync(r.noteId)).info.pendingTrash)
+        if (!trashed[i])
           LibraryEntry(
-            r.noteId,
-            r.result.note,
-            r.result.note == null ? null : _lastEdited(r.result.note!),
-            folderId: tree.noteFolder[r.noteId],
+            shown[i].noteId,
+            shown[i].result.note,
+            shown[i].result.note == null
+                ? null
+                : _lastEdited(shown[i].result.note!),
+            folderId: tree.noteFolder[shown[i].noteId],
           ),
     ]..sort(_compare);
+  }
+
+  /// Sets each loaded entry's folder from [tree] without reading any file;
+  /// nothing is published when no folder changed.
+  void retag(FolderView tree) {
+    final cur = state.value;
+    if (cur == null) return;
+    var changed = false;
+    final next = [
+      for (final e in cur)
+        if (e.folderId == tree.noteFolder[e.noteId])
+          e
+        else ...[
+          () {
+            changed = true;
+            return LibraryEntry(
+              e.noteId,
+              e.note,
+              e.editedAt,
+              folderId: tree.noteFolder[e.noteId],
+            );
+          }(),
+        ],
+    ];
+    if (changed) state = AsyncData(next);
   }
 
   /// Reads the folder again; keeps the old list when that fails, and stays

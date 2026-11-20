@@ -895,14 +895,17 @@ class NoteStore {
   /// Null when there is no working copy for [noteId]. Removes a leftover temp
   /// file from an interrupted save. A file that cannot be read, or whose
   /// inner noteId is not the folder name, is `unreadable`.
-  Future<NoteReadResult?> read(String noteId) async {
+  Future<NoteReadResult?> read(String noteId, {bool offMain = false}) async {
     final file = await _working(noteId);
     return _locked(noteId, () async {
       try {
         final tmp = File('${file.path}.tmp');
         if (await tmp.exists()) await tmp.delete();
         if (!await file.exists()) return null;
-        final r = decodeKkj(await file.readAsBytes());
+        final bytes = await file.readAsBytes();
+        final r = offMain
+            ? await Isolate.run(() => decodeKkj(bytes))
+            : decodeKkj(bytes);
         if (r.note != null && r.note!.noteId != noteId) {
           return const NoteReadResult(ReadStatus.unreadable);
         }
@@ -941,15 +944,16 @@ class NoteStore {
   /// name, never read from inside the file.
   Future<List<({String noteId, NoteReadResult result})>> list() async {
     final root = await _data.notesDir();
-    final out = <({String noteId, NoteReadResult result})>[];
-    if (!await root.exists()) return out;
-    await for (final e in root.list()) {
-      if (e is! Directory) continue;
-      final id = e.path.split(RegExp(r'[/\\]')).last;
-      if (!_uuid.hasMatch(id)) continue;
-      final r = await read(id);
-      if (r != null) out.add((noteId: id, result: r));
-    }
-    return out;
+    if (!await root.exists()) return const [];
+    final ids = [
+      await for (final e in root.list())
+        if (e is Directory && _uuid.hasMatch(e.path.split(_pathSep).last))
+          e.path.split(_pathSep).last,
+    ];
+    final results = await Future.wait(ids.map((id) => read(id, offMain: true)));
+    return [
+      for (var i = 0; i < ids.length; i++)
+        if (results[i] != null) (noteId: ids[i], result: results[i]!),
+    ];
   }
 }
