@@ -1,3 +1,4 @@
+import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -11,11 +12,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/brush.dart';
+import '../model/brush_advanced.dart';
 import '../model/eraser.dart';
 import '../model/pen.dart';
 import '../model/pen_palette.dart';
 import '../model/shape.dart' show shapeKinds;
-import '../render/page_painter.dart' show fillStroke, parseColor;
+import '../render/page_painter.dart'
+    show
+        StampBatch,
+        StrokePathCache,
+        applyGrain,
+        brushDraw,
+        customGrain,
+        fillStroke,
+        parseColor,
+        stampsOf,
+        strokeBox;
 import '../render/stroke_outline.dart';
 import 'library_fab.dart' show kkjShadow;
 import 'pen_advanced.dart';
@@ -1404,10 +1416,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                 ],
                 const SizedBox(height: KkjTokens.spacing3),
                 ExcludeSemantics(
-                  child: SizedBox(
-                    height: 64,
-                    child: CustomPaint(painter: PenPreviewPainter(pen)),
-                  ),
+                  child: SizedBox(height: 64, child: _PenPreview(pen)),
                 ),
                 if (!isShape) Divider(color: Kk.colorBorderHairline),
                 // Closes the popover; the editor removes the slot and offers
@@ -1966,35 +1975,59 @@ const _previewAmp = 12.0, _previewMargin = 24.0; // margin: room for the caps
 /// [strokeOutline] with the pen's `usePressure`; flat when it is off. Built in
 /// a fixed box and scaled to the paint size, clipped to it.
 class PenPreviewPainter extends CustomPainter {
-  PenPreviewPainter(this.pen)
+  PenPreviewPainter(this.pen, {this.cache})
     : polygon = pen.isHighlighter ? const [] : _polygon(pen),
-      rects = pen.isHighlighter ? _rects(pen) : const [];
+      rects = pen.isHighlighter ? _rects(pen) : const [],
+      stroke = _stroke(pen),
+      super(repaint: cache?.textures);
 
   final Pen pen;
+
+  /// Owns the stamp images; with it the preview shows stamps, tips and grain.
+  final StrokePathCache? cache;
+
+  /// The wave as a stroke of the pen, for the stamp and grain drawing.
+  final Map<String, dynamic>? stroke;
+
+  static Map<String, dynamic>? _stroke(Pen pen) =>
+      pen.tool == 'highlighter' || pen.tool == 'tape'
+      ? null
+      : {
+          'id': 'preview',
+          'type': 'stroke',
+          'tool': pen.tool,
+          'color': pen.color,
+          'width': _width(pen),
+          'usePressure': pen.usePressure,
+          if (pen.brush != null) 'brush': pen.brush,
+          'points': _points(pen),
+        };
+
+  static double _width(Pen pen) => math.min(
+    pen.width * _previewScale,
+    math.min(
+      (_previewH / 2 - 2 - _previewAmp) / 0.875,
+      (_previewMargin - 2) / 0.875,
+    ),
+  );
+
+  static List<List<num>> _points(Pen pen) =>
+      stabilizePoints(pen.brush?['stabilizer'], [
+        for (var i = 0; i <= 40; i++)
+          [
+            _previewMargin + (_previewW - 2 * _previewMargin) * i / 40,
+            _previewH / 2 + _previewAmp * math.sin(2 * math.pi * i / 40),
+            0.1 + 0.8 * math.sin(math.pi * i / 40),
+            i * 10,
+          ],
+      ]);
   final List<List<double>> polygon;
   final List<List<List<double>>> rects;
 
-  static List<List<double>> _polygon(Pen pen) {
-    const n = 40;
-    final pts = [
-      for (var i = 0; i <= n; i++)
-        [
-          _previewMargin + (_previewW - 2 * _previewMargin) * i / n,
-          _previewH / 2 + _previewAmp * math.sin(2 * math.pi * i / n),
-          0.1 + 0.8 * math.sin(math.pi * i / n),
-          i * 10,
-        ],
-    ];
-    // A radius is at most 1.75x half the width: keep it inside the box.
-    final w = math.min(
-      pen.width * _previewScale,
-      math.min(
-        (_previewH / 2 - 2 - _previewAmp) / 0.875,
-        (_previewMargin - 2) / 0.875,
-      ),
-    );
-    return strokeOutlineFor(pen.tool, w, pen.usePressure, pts);
-  }
+  static List<List<double>> _polygon(Pen pen) =>
+      strokeOutlineFor(pen.tool, _width(pen), pen.usePressure, [
+        for (final p in _points(pen)) [for (final n in p) n.toDouble()],
+      ]);
 
   static List<List<List<double>>> _rects(Pen pen) {
     const n = 40;
@@ -2024,6 +2057,27 @@ class PenPreviewPainter extends CustomPainter {
       const Rect.fromLTWH(0, 0, _previewW, _previewH),
       Paint()..color = const Color(0xFFFFFFFF),
     );
+    final st = stroke, c = cache;
+    if (st != null && c != null) {
+      if (brushDraw(st).grain) {
+        final im = c.stampImages(st);
+        if (im != null) {
+          StampBatch(parseColor(pen.color), 1)
+            ..add(stampsOf(st))
+            ..paint(canvas, im);
+          return;
+        }
+      }
+      final gr = customGrain(st);
+      if (gr != null) {
+        final box = strokeBox(st);
+        canvas.saveLayer(box, Paint());
+        fillStroke(canvas, outlinePath(polygon), pen.color);
+        applyGrain(canvas, box, gr);
+        canvas.restore();
+        return;
+      }
+    }
     fillStroke(
       canvas,
       pen.isHighlighter ? highlighterPath(rects) : outlinePath(polygon),
@@ -2037,5 +2091,30 @@ class PenPreviewPainter extends CustomPainter {
       old.pen.tool != pen.tool ||
       old.pen.usePressure != pen.usePressure ||
       old.pen.color != pen.color ||
-      old.pen.width != pen.width;
+      old.pen.width != pen.width ||
+      jsonEncode(old.pen.brush) != jsonEncode(pen.brush);
+}
+
+/// The preview of [pen], with its own stamp images (loaded once).
+class _PenPreview extends StatefulWidget {
+  const _PenPreview(this.pen);
+
+  final Pen pen;
+
+  @override
+  State<_PenPreview> createState() => _PenPreviewState();
+}
+
+class _PenPreviewState extends State<_PenPreview> {
+  final _cache = StrokePathCache();
+
+  @override
+  void dispose() {
+    _cache.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: PenPreviewPainter(widget.pen, cache: _cache));
 }

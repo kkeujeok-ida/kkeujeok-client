@@ -3338,6 +3338,186 @@ abstract class AppLocalizations {
   /// **'Density'**
   String get brushDensity;
 
+  /// No description provided for @brushTipImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip image'**
+  String get brushTipImage;
+
+  /// No description provided for @brushTextureImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Texture image'**
+  String get brushTextureImage;
+
+  /// No description provided for @brushImportImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Import image'**
+  String get brushImportImage;
+
+  /// No description provided for @brushImageRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove image'**
+  String get brushImageRemove;
+
+  /// No description provided for @brushImageNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get brushImageNone;
+
+  /// No description provided for @brushImageSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Set'**
+  String get brushImageSet;
+
+  /// No description provided for @brushSpacing.
+  ///
+  /// In en, this message translates to:
+  /// **'Spacing'**
+  String get brushSpacing;
+
+  /// No description provided for @brushScatter.
+  ///
+  /// In en, this message translates to:
+  /// **'Scatter'**
+  String get brushScatter;
+
+  /// No description provided for @brushRotation.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotation'**
+  String get brushRotation;
+
+  /// No description provided for @brushSizeJitter.
+  ///
+  /// In en, this message translates to:
+  /// **'Size jitter'**
+  String get brushSizeJitter;
+
+  /// No description provided for @brushOpacityJitter.
+  ///
+  /// In en, this message translates to:
+  /// **'Opacity jitter'**
+  String get brushOpacityJitter;
+
+  /// No description provided for @brushAngleJitter.
+  ///
+  /// In en, this message translates to:
+  /// **'Angle jitter'**
+  String get brushAngleJitter;
+
+  /// No description provided for @brushTipScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip scale'**
+  String get brushTipScale;
+
+  /// No description provided for @brushTipRotation.
+  ///
+  /// In en, this message translates to:
+  /// **'Tip rotation'**
+  String get brushTipRotation;
+
+  /// No description provided for @brushTipFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip'**
+  String get brushTipFlip;
+
+  /// No description provided for @brushFlipNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get brushFlipNone;
+
+  /// No description provided for @brushFlipH.
+  ///
+  /// In en, this message translates to:
+  /// **'Left-right'**
+  String get brushFlipH;
+
+  /// No description provided for @brushFlipV.
+  ///
+  /// In en, this message translates to:
+  /// **'Up-down'**
+  String get brushFlipV;
+
+  /// No description provided for @brushFlipHV.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get brushFlipHV;
+
+  /// No description provided for @brushTextureScale.
+  ///
+  /// In en, this message translates to:
+  /// **'Texture size'**
+  String get brushTextureScale;
+
+  /// No description provided for @brushTextureStrength.
+  ///
+  /// In en, this message translates to:
+  /// **'Texture strength'**
+  String get brushTextureStrength;
+
+  /// No description provided for @brushStabilizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Stabilizer'**
+  String get brushStabilizer;
+
+  /// No description provided for @brushValueDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get brushValueDefault;
+
+  /// No description provided for @brushResetDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get brushResetDefault;
+
+  /// No description provided for @brushImageUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Only PNG and WebP images can be imported.'**
+  String get brushImageUnsupported;
+
+  /// No description provided for @brushImageTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Images larger than 2 MB cannot be imported.'**
+  String get brushImageTooLarge;
+
+  /// No description provided for @brushImageTooManyPixels.
+  ///
+  /// In en, this message translates to:
+  /// **'Images wider or taller than 1024 px cannot be imported.'**
+  String get brushImageTooManyPixels;
+
+  /// No description provided for @brushImageUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'This image could not be read.'**
+  String get brushImageUnreadable;
+
+  /// No description provided for @brushImageBlank.
+  ///
+  /// In en, this message translates to:
+  /// **'This image has nothing to draw with.'**
+  String get brushImageBlank;
+
+  /// No description provided for @brushImageStoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The image could not be saved.'**
+  String get brushImageStoreFailed;
+
   /// No description provided for @tiltCurveGraph.
   ///
   /// In en, this message translates to:

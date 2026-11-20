@@ -1894,6 +1894,99 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brushDensity => 'Density';
 
   @override
+  String get brushTipImage => 'Tip image';
+
+  @override
+  String get brushTextureImage => 'Texture image';
+
+  @override
+  String get brushImportImage => 'Import image';
+
+  @override
+  String get brushImageRemove => 'Remove image';
+
+  @override
+  String get brushImageNone => 'None';
+
+  @override
+  String get brushImageSet => 'Set';
+
+  @override
+  String get brushSpacing => 'Spacing';
+
+  @override
+  String get brushScatter => 'Scatter';
+
+  @override
+  String get brushRotation => 'Rotation';
+
+  @override
+  String get brushSizeJitter => 'Size jitter';
+
+  @override
+  String get brushOpacityJitter => 'Opacity jitter';
+
+  @override
+  String get brushAngleJitter => 'Angle jitter';
+
+  @override
+  String get brushTipScale => 'Tip scale';
+
+  @override
+  String get brushTipRotation => 'Tip rotation';
+
+  @override
+  String get brushTipFlip => 'Flip';
+
+  @override
+  String get brushFlipNone => 'None';
+
+  @override
+  String get brushFlipH => 'Left-right';
+
+  @override
+  String get brushFlipV => 'Up-down';
+
+  @override
+  String get brushFlipHV => 'Both';
+
+  @override
+  String get brushTextureScale => 'Texture size';
+
+  @override
+  String get brushTextureStrength => 'Texture strength';
+
+  @override
+  String get brushStabilizer => 'Stabilizer';
+
+  @override
+  String get brushValueDefault => 'Default';
+
+  @override
+  String get brushResetDefault => 'Reset to default';
+
+  @override
+  String get brushImageUnsupported =>
+      'Only PNG and WebP images can be imported.';
+
+  @override
+  String get brushImageTooLarge =>
+      'Images larger than 2 MB cannot be imported.';
+
+  @override
+  String get brushImageTooManyPixels =>
+      'Images wider or taller than 1024 px cannot be imported.';
+
+  @override
+  String get brushImageUnreadable => 'This image could not be read.';
+
+  @override
+  String get brushImageBlank => 'This image has nothing to draw with.';
+
+  @override
+  String get brushImageStoreFailed => 'The image could not be saved.';
+
+  @override
   String get tiltCurveGraph =>
       'Tilt curve graph. Tap an empty spot to add a point, move a point with the arrow keys or drag it, drag it out of the graph to delete it';
 

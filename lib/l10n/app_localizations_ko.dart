@@ -1804,6 +1804,96 @@ class AppLocalizationsKo extends AppLocalizations {
   String get brushDensity => '농도';
 
   @override
+  String get brushTipImage => '팁 이미지';
+
+  @override
+  String get brushTextureImage => '텍스처 이미지';
+
+  @override
+  String get brushImportImage => '이미지 가져오기';
+
+  @override
+  String get brushImageRemove => '이미지 제거';
+
+  @override
+  String get brushImageNone => '없음';
+
+  @override
+  String get brushImageSet => '설정됨';
+
+  @override
+  String get brushSpacing => '간격';
+
+  @override
+  String get brushScatter => '산포';
+
+  @override
+  String get brushRotation => '회전';
+
+  @override
+  String get brushSizeJitter => '크기 지터';
+
+  @override
+  String get brushOpacityJitter => '불투명도 지터';
+
+  @override
+  String get brushAngleJitter => '각도 지터';
+
+  @override
+  String get brushTipScale => '팁 배율';
+
+  @override
+  String get brushTipRotation => '팁 회전';
+
+  @override
+  String get brushTipFlip => '반전';
+
+  @override
+  String get brushFlipNone => '없음';
+
+  @override
+  String get brushFlipH => '좌우';
+
+  @override
+  String get brushFlipV => '상하';
+
+  @override
+  String get brushFlipHV => '상하좌우';
+
+  @override
+  String get brushTextureScale => '텍스처 크기';
+
+  @override
+  String get brushTextureStrength => '텍스처 강도';
+
+  @override
+  String get brushStabilizer => '손떨림 보정';
+
+  @override
+  String get brushValueDefault => '기본';
+
+  @override
+  String get brushResetDefault => '기본값으로';
+
+  @override
+  String get brushImageUnsupported => 'PNG, WebP 이미지만 가져올 수 있어요.';
+
+  @override
+  String get brushImageTooLarge => '2MB보다 큰 이미지는 가져올 수 없어요.';
+
+  @override
+  String get brushImageTooManyPixels => '가로나 세로가 1024px보다 큰 이미지는 가져올 수 없어요.';
+
+  @override
+  String get brushImageUnreadable => '이미지를 읽지 못했어요.';
+
+  @override
+  String get brushImageBlank => '그릴 수 있는 부분이 없는 이미지예요.';
+
+  @override
+  String get brushImageStoreFailed => '이미지를 저장하지 못했어요.';
+
+  @override
   String get tiltCurveGraph =>
       '기울기 커브 그래프. 빈 곳을 눌러 점을 더하고, 방향키로 점을 옮기거나 끌어서 옮기고, 그래프 밖으로 끌어 놓으면 지워요';
 

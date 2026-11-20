@@ -47,7 +47,9 @@ import '../platform/gesture_exclusion.dart';
 import '../ops/history.dart';
 import '../ops/ops.dart';
 import '../ops/resolve_conflict.dart';
+import '../model/brush_advanced.dart';
 import '../render/asset_images.dart';
+import '../render/brush_assets.dart';
 import '../render/pdf_pages.dart';
 import '../model/pdf_rules.dart' show isPdfBackground;
 import '../model/canvas_rules.dart';
@@ -431,6 +433,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         m[bg['asset'] as String] = 'pdf';
       }
       if (isCustomBackground(bg)) m[bg['asset'] as String] = '';
+    }
+    // Tip and texture images of the brushes (a missing one only changes the look).
+    for (final h in brushReferencedAssets(_pages)) {
+      m.putIfAbsent(h, () => 'png');
     }
     if (m.isNotEmpty) unawaited(_assetSync.ensure(m));
   }
@@ -2310,6 +2316,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _hosts.register(widget.note.noteId, _host);
     _images.addListener(_onAssets);
     _pdf.addListener(_onAssets);
+    BrushAssets.instance.attach(_assetStore, _assetSync);
     _syncAssets();
     _loadLastSeen();
     // A receive may have replaced the note before the mark was set.
@@ -4050,9 +4057,14 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   /// The points to show and store: the first and last raw point once
   /// straightened or in line drawing, the end snapped (`shape.lineSnap`).
-  List<List<num>> _shownPoints() {
-    if (!(_straight || _line) || _points.length < 2) return List.of(_points);
-    final a = _points.first, b = _points.last;
+  List<List<num>> _shownPoints({bool live = true}) {
+    // The stabilizer smooths the path while drawing; the stored points are the
+    // smoothed ones (spec brush.advanced.stabilize). Straightening works on them.
+    final pts = _tool == _Tool.pen && !_erasing
+        ? stabilizePoints(_pen.brush?['stabilizer'], _points, live: live)
+        : _points;
+    if (!(_straight || _line) || pts.length < 2) return List.of(pts);
+    final a = pts.first, b = pts.last;
     final (x, y) = lineSnapEnd(a, b);
     return [
       a,
@@ -4645,7 +4657,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       return;
     }
     final stroke = _stroke(
-      _shownPoints(),
+      _shownPoints(live: false),
       shape,
       _shaping ? ref.read(shapePenProvider) : null,
     );

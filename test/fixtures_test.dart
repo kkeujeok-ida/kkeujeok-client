@@ -33,6 +33,7 @@ import 'package:kkeujeok/model/pdf_rules.dart';
 import 'package:kkeujeok/model/pen.dart';
 import 'package:kkeujeok/model/pen_palette.dart';
 import 'package:kkeujeok/model/brush.dart';
+import 'package:kkeujeok/model/brush_advanced.dart';
 import 'package:kkeujeok/render/live_stroke.dart';
 import 'package:kkeujeok/model/curve.dart';
 import 'package:kkeujeok/model/pressure_curve.dart';
@@ -995,6 +996,189 @@ final Map<String, void Function(Case)> runners = {
       if (r.simplified) 'simplified': true,
     }, c['expected']);
   },
+  'note.brushAdvanced': (c) => runners['note.formatVersion']!(c),
+  'brush.advanced.params': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final p = brushAdvanced(i['tool'], i['brush']);
+    final t = p.tip;
+    _same({
+      'tip': t == null
+          ? null
+          : {
+              'asset': t.asset,
+              'scale': t.scale,
+              'rotation': t.rotation,
+              'flip': t.flip,
+            },
+      'texture': {
+        'kind': p.texture.kind,
+        'asset': ?p.texture.asset,
+        'scale': p.texture.scale,
+        'strength': p.texture.strength,
+      },
+      'spacing': p.spacing,
+      'scatter': p.scatter,
+      'sizeJitter': p.sizeJitter,
+      'opacityJitter': p.opacityJitter,
+      'angleJitter': p.angleJitter,
+      'rotation': p.rotation,
+      'stabilizer': p.stabilizer,
+    }, c['expected']);
+  },
+  'brush.advanced.stamps': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final tol = (c['tolerance'] as num).toDouble();
+    Map<String, Object?> run(Map<String, dynamic> m) {
+      final tool = (m['tool'] ?? i['tool']) as String;
+      final a = brushAdvanced(tool, m['brush']);
+      const band = ['highlighter', 'tape', 'marker'];
+      var texture = a.texture.kind;
+      if (texture == 'asset' && !(m['textureReady'] as bool? ?? true)) {
+        texture = tool == 'pencil' ? 'pencil' : 'none';
+      }
+      if (band.contains(tool)) {
+        return {
+          'engine': 'polygon',
+          'tip': null,
+          'texture': 'none',
+          'stamps': [],
+        };
+      }
+      final tipOn = a.tip != null && (m['tipReady'] as bool? ?? true);
+      final kind = stampKinds[tool];
+      final isKind = kind != null && tool != 'pencil';
+      Object? tip;
+      if (isKind || tipOn || texture == 'pencil') {
+        tip = tipOn
+            ? {'source': 'asset', 'asset': a.tip!.asset, 'flip': a.tip!.flip}
+            : {'source': kind?.tip ?? 'grain'};
+      } else {
+        return {
+          'engine': 'polygon',
+          'tip': null,
+          'texture': texture,
+          'stamps': [],
+        };
+      }
+      final plan = stampPlan(tool, m['brush'], tipReady: tipOn);
+      final st = pencilStampsV2(
+        tool: tool,
+        id: m['id'] as String,
+        width: (m['width'] as num).toDouble(),
+        usePressure: m['usePressure'] as bool,
+        points: m['points'] as List,
+        density: ((m['density'] as num?) ?? 1).toDouble(),
+        opacityFactor: ((m['opacityFactor'] as num?) ?? 1).toDouble(),
+        live: m['live'] as bool? ?? false,
+        row: plan.row,
+        adv: plan.adv,
+      );
+      return {
+        'engine': 'stamps',
+        'tip': tip,
+        'texture': texture,
+        'stamps': [
+          for (final t in st)
+            {
+              'x': t.x,
+              'y': t.y,
+              'size': t.size,
+              'angle': t.angle,
+              'alpha': t.alpha,
+              'variant': t.variant,
+            },
+        ],
+      };
+    }
+
+    final want = c['expected'] as Map<String, dynamic>;
+    if (i['fn'] == 'prefixOf') {
+      final a = run(i['short'] as Map<String, dynamic>)['stamps'] as List;
+      final b = run(i['long'] as Map<String, dynamic>)['stamps'] as List;
+      expect(a.length, want['shortCount']);
+      expect(b.length, want['longCount']);
+      var prefix = a.length <= b.length;
+      for (var k = 0; prefix && k < a.length; k++) {
+        for (final f in const ['x', 'y', 'size', 'angle', 'alpha', 'variant']) {
+          final d = ((a[k] as Map)[f] as num) - ((b[k] as Map)[f] as num);
+          if (d.abs() > tol) prefix = false;
+        }
+      }
+      expect(prefix, want['prefix']);
+      return;
+    }
+    _near(run(i), want, tol);
+  },
+  'brush.advanced.stabilize': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final tol = (c['tolerance'] as num).toDouble();
+    List<List<num>> pts(Object? v) => [
+      for (final p in v as List) [for (final n in p as List) n as num],
+    ];
+    final want = c['expected'] as Map<String, dynamic>;
+    if (i['fn'] == 'prefixOf') {
+      List<List<num>> run(Map m) => stabilizePoints(
+        m['stabilizer'],
+        pts(m['points']),
+        live: m['live'] as bool? ?? false,
+      );
+      final a = run(i['short'] as Map), b = run(i['long'] as Map);
+      expect(a.length, want['shortCount']);
+      expect(b.length, want['longCount']);
+      var prefix = a.length <= b.length;
+      for (var k = 0; prefix && k < a.length; k++) {
+        for (var f = 0; f < a[k].length; f++) {
+          if ((a[k][f] - b[k][f]).abs() > tol) prefix = false;
+        }
+      }
+      expect(prefix, want['prefix']);
+      return;
+    }
+    _near(
+      {
+        'points': stabilizePoints(
+          i['stabilizer'],
+          pts(i['points']),
+          live: i['live'] as bool? ?? false,
+        ),
+      },
+      want,
+      tol,
+    );
+  },
+  'brush.advanced.asset': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    switch (i['fn']) {
+      case 'alpha':
+        final px = [
+          for (final p in i['pixels'] as List) ...[
+            for (final n in p as List) n as int,
+          ],
+        ];
+        final r = brushAssetAlpha(px);
+        _same(
+          r == null ? {'error': 'blank'} : {'mode': r.mode, 'alpha': r.alpha},
+          c['expected'],
+        );
+      case 'referenced':
+        _same(
+          brushReferencedAssets([
+            for (final p in (i['note'] as Map)['pages'] as List) p as Map,
+          ]),
+          c['expected'],
+        );
+      default:
+        _same(
+          brushAssetAccept(
+            i['head'] as String,
+            i['size'] as int,
+            i['width'] as int,
+            i['height'] as int,
+          ),
+          c['expected'],
+        );
+    }
+  },
   'brush.kinds.stamps': (c) => runners['stroke.texture.stamps']!(c),
   'brush.kinds.params': (c) {
     final tool = (c['input'] as Map)['tool'] as String;
@@ -1475,14 +1659,9 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Story 36.1: the brush.advanced.* runners arrive with 36.2/36.4/36.6/36.8/36.10 (Android).
-  'brush.advanced.params',
-  'brush.advanced.stamps',
-  'brush.advanced.stabilize',
+  // Story 36.1: blend and package get their runners in 36.8/36.10 (Android); the others have them (36.2/36.4/36.6).
   'brush.advanced.blend',
-  'brush.advanced.asset',
   'brush.advanced.package',
-  'note.brushAdvanced',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };

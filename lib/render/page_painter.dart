@@ -1,11 +1,13 @@
 import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
-import 'dart:ui' as ui show Gradient, Image;
+import 'dart:typed_data' show Float64List;
+import 'dart:ui' as ui show Gradient, Image, ImageShader;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../model/brush.dart';
+import '../model/brush_advanced.dart';
 import '../model/curve.dart' show opacityPressureCurve;
 import '../model/invert.dart';
 import '../model/note.dart' show effectivePaper, isCustomBackground;
@@ -14,6 +16,7 @@ import '../model/shape.dart' show shapeRings;
 import '../model/smooth.dart';
 import '../ui/kk.dart';
 import 'asset_images.dart';
+import 'brush_assets.dart';
 import 'pdf_pages.dart';
 import '../model/pdf_rules.dart' show isPdfBackground, patternOf;
 import 'page_background.dart';
@@ -406,15 +409,98 @@ Path polygonsPath(Object? tool, List<List<List<double>>> polys) =>
 /// (spec/brush-kinds.md); [brushDraw] alpha is relative to it.
 double bandAlpha(Object? tool) => tool == 'marker' ? 0.8 : 1.0;
 
+/// The custom tip of [s] when it is used: valid and its image is ready
+/// (spec/brush-advanced.md "When the asset is not there").
+BrushTip? usedTip(Map<String, dynamic> s) {
+  final b = s['brush'];
+  if (b is! Map) return null;
+  final t = brushAdvanced(s['tool'], b).tip;
+  return t != null && BrushAssets.instance.tipReady(t.asset) ? t : null;
+}
+
+/// The custom texture of [s] drawn as a grain over its polygon, when ready.
+({String hash, double scale, double strength})? customGrain(
+  Map<String, dynamic> s,
+) {
+  final b = s['brush'];
+  if (b is! Map) return null;
+  final a = brushAdvanced(s['tool'], b);
+  final h = a.texture.asset;
+  if (a.texture.kind != 'asset' ||
+      h == null ||
+      a.tip != null && BrushAssets.instance.tipReady(a.tip!.asset) ||
+      !BrushAssets.instance.grainReady(h)) {
+    return null;
+  }
+  return (hash: h, scale: a.texture.scale, strength: a.texture.strength);
+}
+
+/// A box around the stroke's points, for the layer of a grain.
+Rect strokeBox(Map<String, dynamic> s) {
+  var l = double.infinity, t = double.infinity;
+  var r = -double.infinity, b = -double.infinity;
+  for (final p in s['points'] as List) {
+    final x = (p[0] as num).toDouble(), y = (p[1] as num).toDouble();
+    l = math.min(l, x);
+    r = math.max(r, x);
+    t = math.min(t, y);
+    b = math.max(b, y);
+  }
+  if (l > r) return Rect.zero;
+  return Rect.fromLTRB(l, t, r, b).inflate((s['width'] as num).toDouble() * 2 + 2);
+}
+
+/// Multiplies the alpha of the layer in [box] by `1 - strength * (1 - G)`, G
+/// the tiled texture alpha (spec/brush-advanced.md "Grain"): one image pixel
+/// is `scale` pt, tiled from the page's top-left corner.
+void applyGrain(
+  Canvas c,
+  Rect box,
+  ({String hash, double scale, double strength}) g,
+) {
+  final img = BrushAssets.instance.grain(g.hash);
+  if (img == null) return;
+  final sh = ui.ImageShader(
+    img,
+    TileMode.repeated,
+    TileMode.repeated,
+    Float64List.fromList([
+      g.scale, 0, 0, 0, //
+      0, g.scale, 0, 0,
+      0, 0, 1, 0,
+      0, 0, 0, 1,
+    ]),
+    filterQuality: FilterQuality.medium,
+  );
+  c.drawRect(
+    box,
+    Paint()
+      ..shader = sh
+      ..blendMode = BlendMode.dstIn
+      ..colorFilter = ColorFilter.matrix([
+        1, 0, 0, 0, 0, //
+        0, 1, 0, 0, 0,
+        0, 0, 1, 0, 0,
+        0, 0, 0, g.strength, 255 * (1 - g.strength),
+      ]),
+  );
+  sh.dispose();
+}
+
 /// Layer alpha of a stroke from its brush, and whether it is drawn through
 /// the pencil grain (spec/brush.md).
 ({double alpha, bool grain}) brushDraw(Map<String, dynamic> s) {
   final tool = s['tool'];
   // The six stamp kinds ignore `texture`: the kind is the look (spec/brush-kinds.md).
+  // A ready custom tip is stamps; a ready custom texture is a grain over the polygon.
   final grain = tool == 'highlighter' || tool == 'tape'
       ? false
       : isStampTool(tool) && tool != 'pencil'
       ? true
+      : usedTip(s) != null
+      ? true
+      : customGrain(s) != null
+      ? false
       : s['brush'] == null
       ? tool == 'pencil'
       : brushResolve(tool, s['brush']).texture == 'pencil';
@@ -574,8 +660,11 @@ List<PencilStampV2> stampsOf(
       : opacityPressureCurve(s['brush']);
   double? at(List p, int i) =>
       p.length > i && p[i] is num ? (p[i] as num).toDouble() : null;
+  final plan = stampPlan(s['tool'], s['brush'], tipReady: usedTip(s) != null);
   return pencilStampsV2(
     tool: s['tool'] as String? ?? 'pencil',
+    row: plan.row,
+    adv: plan.adv,
     id: s['id'] as String,
     width: (s['width'] as num).toDouble(),
     usePressure: up,
@@ -850,7 +939,7 @@ class LiveCache {
 
   /// The stamps of the live pencil stroke [s], with the new ones added.
   StampBatch batchOf(Map<String, dynamic> s, bool invert) {
-    _sync(s, invert);
+    _sync(s, [invert, usedTip(s)?.asset]);
     final kept = keptPoints(s['points'] as List);
     if (kept.length < _stampKept ||
         (_stampKept > 0 && !_eq(_stampLast, kept[_stampKept - 1]))) {
@@ -943,10 +1032,18 @@ class StrokePathCache {
     return p;
   }
 
+  /// The stamp images of [s]: its custom tip when ready, else its kind's own.
+  List<ui.Image>? stampImages(Map<String, dynamic> s) {
+    final t = usedTip(s);
+    if (t == null) return textures.imagesFor(s['tool']);
+    final i = BrushAssets.instance.tip(t.asset, t.flip);
+    return i == null ? null : [i];
+  }
+
   /// Finished-stroke stamp batch, rebuilt only when the stroke or its look changes.
   StampBatch batchOf(Map<String, dynamic> s, double fade, bool invert) {
     final id = s['id'] as String;
-    final key = [..._key(s), s['color'], fade, invert];
+    final key = [..._key(s), s['color'], fade, invert, usedTip(s)?.asset];
     final hit = _batches[id];
     if (hit != null && _same(hit.$1, key)) return hit.$2;
     final b = buildBatch(s, fade, invert);
@@ -1260,8 +1357,11 @@ class PagePainter extends CustomPainter {
       }
       final fade = ep != null && ep.fade.contains(s['id']) ? ep.alpha : 1.0;
       final bd = brushDraw(s);
-      if (s['tool'] == 'pencil' || bd.grain) {
-        final st = bd.grain ? cache.textures.imagesFor(s['tool']) : null;
+      final gr = customGrain(s);
+      final grBox = gr == null ? null : strokeBox(s);
+      if (grBox != null) canvas.saveLayer(grBox, Paint());
+      if ((s['tool'] == 'pencil' && gr == null) || bd.grain) {
+        final st = bd.grain ? cache.stampImages(s) : null;
         paintPencil(
           canvas,
           s,
@@ -1298,6 +1398,10 @@ class PagePainter extends CustomPainter {
           darkPaper: _darkPaper,
         );
       }
+      if (grBox != null) {
+        applyGrain(canvas, grBox, gr!);
+        canvas.restore();
+      }
       if (pcs != null) canvas.restore();
     }
 
@@ -1330,8 +1434,11 @@ class PagePainter extends CustomPainter {
       final bd = brushDraw(s);
       // A shape has no pen points to freeze: it is built each frame.
       final cached = s['shape'] == null;
-      if (s['tool'] == 'pencil' || bd.grain) {
-        final st = bd.grain ? cache.textures.imagesFor(s['tool']) : null;
+      final gr = customGrain(s);
+      final grBox = gr == null ? null : strokeBox(s);
+      if (grBox != null) canvas.saveLayer(grBox, Paint());
+      if ((s['tool'] == 'pencil' && gr == null) || bd.grain) {
+        final st = bd.grain ? cache.stampImages(s) : null;
         paintPencil(
           canvas,
           s,
@@ -1365,6 +1472,10 @@ class PagePainter extends CustomPainter {
           darkPaper: _darkPaper,
           extra: lp?.open,
         );
+      }
+      if (grBox != null) {
+        applyGrain(canvas, grBox, gr!);
+        canvas.restore();
       }
     } else {
       cache.live.clear();

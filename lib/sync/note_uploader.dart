@@ -8,6 +8,7 @@ import '../drive/drive_client.dart';
 import '../drive/duplicates.dart';
 import '../drive/note_summary.dart';
 import '../library/library_rules.dart' show trashNoteRule;
+import '../model/brush_advanced.dart';
 import '../model/ids.dart' as mid;
 import '../model/custom_rules.dart' show userCoverAsset;
 import '../model/image_rules.dart';
@@ -1464,6 +1465,7 @@ class NoteUploader {
   Future<Note> _sendAssets(String noteId, Note working0) async {
     final confirmed = <String>{};
     String? folder;
+    await _sendBrushAssets(noteId, working0);
     for (var round = 0; round < 3; round++) {
       final note = (await store.read(noteId))?.note ?? working0;
       // A user cover's image goes up with the note that names it (custom.md).
@@ -1541,6 +1543,52 @@ class NoteUploader {
       // Edited while the assets went: look at the note again.
     }
     throw _Failure('backoff', reason: 'assetsChanging');
+  }
+
+  /// The tip and texture images of the brushes (spec brush.advanced.asset):
+  /// put on Drive before the note like images, but a missing or failed one
+  /// never stops the note; the next upload tries it again.
+  Future<void> _sendBrushAssets(String noteId, Note working0) async {
+    try {
+      final note = (await store.read(noteId))?.note ?? working0;
+      String? folder;
+      for (final h in brushReferencedAssets(note.pages)) {
+        final b = await assets?.read(h);
+        if (b == null) continue;
+        final found = await _all(
+          noteId,
+          kkeujeokIdQuery('asset:$h'),
+          fields: 'id,size,md5Checksum',
+        );
+        if (found.any(
+          (f) =>
+              f.size == b.length &&
+              f.md5Checksum == crypto.md5.convert(b).toString(),
+        )) {
+          onAssetConfirmed?.call(h);
+          continue;
+        }
+        final root = (await device.read()).rootFolderId;
+        if (root == null) return;
+        folder ??= await _ensureItem(
+          noteId,
+          kkeujeokId: 'assets',
+          kind: 'assets',
+          parentId: root,
+          folder: true,
+          create: () => drive.create({
+            'name': '.assets',
+            'mimeType': _folderMime,
+            'parents': [root],
+            'appProperties': {'kkeujeokId': 'assets'},
+          }),
+        );
+        await _putAsset(noteId, folder, h, await assets?.extOf(h) ?? 'png', b);
+        onAssetConfirmed?.call(h);
+      }
+    } catch (_) {
+      // best effort: the note goes without it
+    }
   }
 
   Future<void> _putAsset(

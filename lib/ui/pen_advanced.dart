@@ -9,6 +9,7 @@ import '../model/brush_preset.dart';
 import '../model/curve.dart';
 import '../model/ids.dart';
 import '../model/pressure_curve.dart';
+import 'brush_stamp_settings.dart';
 import 'curve_editor.dart';
 import 'kk.dart';
 import 'providers.dart';
@@ -257,6 +258,7 @@ class PenAdvancedPanel extends ConsumerWidget {
             // Room between graphs: a drag that misses a graph can scroll.
             const SizedBox(height: KkjTokens.spacing5),
           ],
+          BrushStampSettings(index: index),
         ],
       ),
     );

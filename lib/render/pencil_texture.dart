@@ -6,7 +6,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import '../model/brush_advanced.dart';
 import '../model/pressure_curve.dart';
+import 'brush_assets.dart';
 
 // spec rules `stroke.texture.pencil` and `stroke.texture.pencilStamps`
 // (spec/pen-kinds.md): stamps placed along the stroke from its points and id,
@@ -175,6 +177,57 @@ const stampKinds = <String, StampKind>{
 /// True for a tool drawn with the stamp engine (pencil and the six stamp kinds).
 bool isStampTool(Object? tool) => stampKinds.containsKey(tool);
 
+/// The row of a pen, fountain or pencil stroke with a custom tip
+/// (spec/brush-advanced.md "Engine and row").
+const customTipKind = (tip: 'asset', v: 1, minR: 0.6, maxR: 1.3, sizeMul: 1.0, sizeJ: 0.0, off: 0.0, along: 0.0, randomAngle: false, a: 1.0, aJ: 0.0, dBase: 0.5, dSlope: 0.5, sp0: 0.25, sp1: 0.1, count: 1, scatter: 0.0, speed: 0.0);
+
+/// The row and the overrides a stroke of [tool] walks with
+/// (`brush.advanced.stamps`): [row] null is the row of the tool; [tipReady]
+/// false drops the custom tip but keeps the other fields.
+({StampKind? row, StampAdv adv}) stampPlan(
+  Object? tool,
+  Object? brush, {
+  bool tipReady = true,
+}) {
+  final a = brushAdvanced(tool, brush);
+  final tip = tipReady ? a.tip : null;
+  final k = stampKinds[tool];
+  final StampKind? row = tip == null
+      ? null
+      : k == null || tool == 'pencil'
+      ? customTipKind
+      : (
+          tip: k.tip, v: 1, minR: k.minR, maxR: k.maxR, sizeMul: k.sizeMul,
+          sizeJ: k.sizeJ, off: k.off, along: k.along,
+          randomAngle: k.randomAngle, a: k.a, aJ: k.aJ, dBase: k.dBase,
+          dSlope: k.dSlope, sp0: k.sp0, sp1: k.sp1, count: k.count,
+          scatter: k.scatter, speed: k.speed,
+        );
+  return (
+    row: row,
+    adv: (
+      spacing: a.spacing,
+      scatter: a.scatter,
+      sizeJitter: a.sizeJitter,
+      opacityJitter: a.opacityJitter,
+      angleJitter: a.angleJitter,
+      rotation: a.rotation + (tip?.rotation ?? 0),
+      tipScale: tip?.scale ?? 1,
+    ),
+  );
+}
+
+/// The advanced overrides of `brush.advanced.stamps`; null fields keep the row.
+typedef StampAdv = ({
+  double? spacing,
+  double? scatter,
+  double? sizeJitter,
+  double? opacityJitter,
+  double? angleJitter,
+  double rotation, // brush rotation + tip rotation
+  double tipScale,
+});
+
 /// spec rule `stroke.texture.stamps` (stamps v2), with the numbers of [tool]
 /// (`brush.kinds.stamps`, spec/brush-kinds.md); an unknown tool is the pencil. [curve] and [densityCurve]
 /// turn a stored pressure into `q` (size) and `qd` (step); null is the clamped
@@ -196,8 +249,15 @@ List<PencilStampV2> pencilStampsV2({
   double Function(List p)? alphaOf,
   PencilWalk? walk,
   List<double>? nominal,
+  StampKind? row,
+  StampAdv? adv,
 }) {
-  final kd = stampKinds[tool] ?? stampKinds['pencil']!;
+  final kd = row ?? stampKinds[tool] ?? stampKinds['pencil']!;
+  final sizeJ = adv?.sizeJitter ?? kd.sizeJ;
+  final aJ = adv?.opacityJitter ?? kd.aJ;
+  final scatter = adv?.scatter ?? kd.scatter;
+  final angleJ = adv?.angleJitter ?? (kd.randomAngle ? 1.0 : 0.0);
+  final turn = adv?.rotation ?? 0.0, tipScale = adv?.tipScale ?? 1.0;
   double pressure(List p) {
     if (!usePressure || p.length < 3) return 0.5;
     final v = p[2];
@@ -289,7 +349,12 @@ List<PencilStampV2> pencilStampsV2({
         : 1 + (kd.maxR - 1) * (2 * q - 1);
     final w = width * f * lerp(gs, seg, s);
     final d = (kd.dBase + kd.dSlope * qd).clamp(0.0, 1.0) * density;
-    final step = math.max(0.3, w * (kd.sp0 - (kd.sp0 - kd.sp1) * d));
+    final step = math.max(
+      0.3,
+      adv?.spacing != null
+          ? w * adv!.spacing!
+          : w * (kd.sp0 - (kd.sp0 - kd.sp1) * d),
+    );
     if (live && !(s < total - 1e-9 && s + 0.3 * step < total - 1e-9)) break;
     for (var m = 0; m < kd.count; m++) {
       var x = (seed ^ (k * kd.count + m)) & 0xFFFFFFFF;
@@ -314,18 +379,19 @@ List<PencilStampV2> pencilStampsV2({
       final off = (2 * u1 - 1) * kd.off * w;
       var cx = lerp(xs, g, sp) + off * -ty;
       var cy = lerp(ys, g, sp) + off * tx;
-      if (kd.scatter > 0) {
-        final r = kd.scatter * w * math.sqrt(u1);
+      if (scatter > 0) {
+        final r = scatter * w * math.sqrt(u1);
         cx += r * math.cos(2 * math.pi * u2);
         cy += r * math.sin(2 * math.pi * u2);
       }
       out.add((
         x: _round2(cx),
         y: _round2(cy),
-        size: _round2(kd.sizeMul * w * (1 - kd.sizeJ / 2 + kd.sizeJ * u4)),
-        angle: kd.randomAngle ? _round2(u2 * 360) : 0,
+        size: _round2(kd.sizeMul * w * (1 - sizeJ / 2 + sizeJ * u4) * tipScale),
+        angle: _round2((turn + 360 * angleJ * u2) % 360),
         alpha:
-            (kd.a * (1 - kd.aJ / 2 + kd.aJ * u5) * lerp(os, g, sp) * 10000)
+            (math.min(1.0, kd.a * (1 - aJ / 2 + aJ * u5) * lerp(os, g, sp)) *
+                    10000)
                 .roundToDouble() /
             10000,
         variant: math.min(kd.v - 1, (u3 * kd.v).floor()),
@@ -363,6 +429,7 @@ int _fnv1a(String id) {
 class PencilTextures extends ChangeNotifier {
   PencilTextures({Future<Uint8List> Function(String asset)? load}) {
     _makeTips();
+    BrushAssets.instance.addListener(notifyListeners);
     _ready = _load(
       load ?? (a) async => (await rootBundle.load(a)).buffer.asUint8List(),
     );
@@ -440,6 +507,7 @@ class PencilTextures extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    BrushAssets.instance.removeListener(notifyListeners);
     for (final i in images ?? const <ui.Image>[]) {
       i.dispose();
     }
