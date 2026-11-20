@@ -1438,6 +1438,10 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
+  // Story 35.8: fill and eyedropper rules; runners arrive with 35.9-35.12.
+  'fill.region',
+  'fill.pick',
+  'note.fill',
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
 
