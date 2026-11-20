@@ -1166,7 +1166,7 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
       for (final r in rows)
         // Story 7.7: a deleted note waiting to be trashed is not shown.
         if (!tree.hiddenNotes.contains(r.noteId) &&
-            !(await store.readSync(r.noteId)).info.pendingTrash)
+            !await store.isPendingTrash(r.noteId))
           LibraryEntry(
             r.noteId,
             r.result.note,
