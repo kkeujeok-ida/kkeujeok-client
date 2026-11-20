@@ -1162,16 +1162,20 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     try {
       tree = await ref.read(folderServiceProvider).view();
     } catch (_) {}
+    final trashed = await Future.wait([
+      for (final r in rows) store.isPendingTrash(r.noteId),
+    ]);
     return [
-      for (final r in rows)
+      for (var i = 0; i < rows.length; i++)
         // Story 7.7: a deleted note waiting to be trashed is not shown.
-        if (!tree.hiddenNotes.contains(r.noteId) &&
-            !await store.isPendingTrash(r.noteId))
+        if (!tree.hiddenNotes.contains(rows[i].noteId) && !trashed[i])
           LibraryEntry(
-            r.noteId,
-            r.result.note,
-            r.result.note == null ? null : _lastEdited(r.result.note!),
-            folderId: tree.noteFolder[r.noteId],
+            rows[i].noteId,
+            rows[i].result.note,
+            rows[i].result.note == null
+                ? null
+                : _lastEdited(rows[i].result.note!),
+            folderId: tree.noteFolder[rows[i].noteId],
           ),
     ]..sort(_compare);
   }
