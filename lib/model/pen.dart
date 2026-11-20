@@ -112,13 +112,15 @@ class Pen {
   }
 
   /// spec `pen.switchKind`: the kind's default width and `usePressure`; the
-  /// color stays when it is in the kind's default palette, else the palette's
-  /// first. The same kind resets only the width.
+  /// color stays within a palette family, else when it is in the kind's
+  /// default palette, else the palette's first. The same kind resets only the width.
   Pen withTool(String t) {
     final d = defaultPenOf(t);
     if (t == tool) return _with(width: d.width);
     final c = color.toLowerCase();
-    final keep = paletteFor(t).any((p) => p.hex == c);
+    final keep =
+        paletteFamily(t) == paletteFamily(tool) ||
+        paletteFor(t).any((p) => p.hex == c);
     return _with(
       tool: t,
       color: keep ? color : d.color,

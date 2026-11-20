@@ -1680,19 +1680,30 @@ class _BubbleLayout extends MultiChildLayoutDelegate {
         ? false
         : side == AxisDirection.right || right >= 240 || right >= left;
     final avail = math.max(0.0, onRight ? right : left);
+    // Top edge level with the bubble's; it scrolls inside the room below.
+    // Too little room below (a bubble low in the window): the old fit.
+    final below = size.height - tl.dy - penBubbleMargin;
+    final aligned = below >= 240;
     final e = layoutChild(
       #extra,
       BoxConstraints(
         maxWidth: avail,
-        maxHeight: math.max(0, size.height - penBubbleMargin * 2),
+        maxHeight: aligned
+            ? below
+            : math.max(0, size.height - penBubbleMargin * 2),
       ),
     );
-    final top = tl.dy
-        .clamp(
-          penBubbleMargin,
-          math.max(penBubbleMargin, size.height - penBubbleMargin - e.height),
-        )
-        .toDouble();
+    final top = aligned
+        ? tl.dy
+        : tl.dy
+              .clamp(
+                penBubbleMargin,
+                math.max(
+                  penBubbleMargin,
+                  size.height - penBubbleMargin - e.height,
+                ),
+              )
+              .toDouble();
     positionChild(
       #extra,
       Offset(onRight ? tl.dx + box.width + gap : tl.dx - gap - e.width, top),

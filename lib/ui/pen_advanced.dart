@@ -246,7 +246,7 @@ class PenAdvancedPanel extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(child: blocks[k]),
-                const SizedBox(width: KkjTokens.spacing2),
+                const SizedBox(width: KkjTokens.spacing4),
                 Expanded(
                   child: k + 1 < blocks.length
                       ? blocks[k + 1]
@@ -254,7 +254,8 @@ class PenAdvancedPanel extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: KkjTokens.spacing2),
+            // Room between graphs: a drag that misses a graph can scroll.
+            const SizedBox(height: KkjTokens.spacing5),
           ],
         ],
       ),
