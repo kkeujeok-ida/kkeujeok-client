@@ -70,6 +70,8 @@ OpResult _addPage(Note note, Map<String, dynamic> op, Ctx ctx) {
     'height': ref['height'],
     'background': backgrounds.contains(ref['background'])
         ? ref['background']
+        : isCustomBackground(ref['background'])
+        ? {'type': 'custom', 'asset': ref['background']['asset']}
         : 'plain',
     'rev': '',
     'seq': 0,
@@ -77,6 +79,10 @@ OpResult _addPage(Note note, Map<String, dynamic> op, Ctx ctx) {
     'editedBy': '',
     'elements': <Object?>[],
   };
+  if (backgrounds.contains(ref['background']) &&
+      papers.contains(ref['paper'])) {
+    page['paper'] = ref['paper'];
+  }
   _stamp(page, ctx, ctx.revs[0]);
   _pagesOf(json).insert(i, page);
   _renewOrder(json, ctx);

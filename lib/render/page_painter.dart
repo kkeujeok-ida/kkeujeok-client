@@ -8,7 +8,7 @@ import 'package:flutter/widgets.dart';
 import '../model/brush.dart';
 import '../model/curve.dart' show opacityPressureCurve;
 import '../model/invert.dart';
-import '../model/note.dart' show isCustomBackground;
+import '../model/note.dart' show effectivePaper, isCustomBackground;
 import '../model/pressure_curve.dart';
 import '../model/shape.dart' show shapeRings;
 import '../model/smooth.dart';
@@ -412,6 +412,7 @@ void fillStroke(
   bool highlighter = false,
   double alpha = 1,
   bool invert = false,
+  bool darkPaper = false,
   Path? extra,
 }) {
   p.fillType = PathFillType.nonZero;
@@ -439,7 +440,7 @@ void fillStroke(
             : p.getBounds().expandToInclude(extra.getBounds()))
         .inflate(1),
     Paint()
-      ..blendMode = highlighter && !invert
+      ..blendMode = highlighter && !invert && !darkPaper
           ? BlendMode.multiply
           : BlendMode.srcOver
       ..color = Color.fromRGBO(
@@ -1065,6 +1066,9 @@ class PagePainter extends CustomPainter {
       ..clipRect(Rect.fromLTWH(0, 0, w, h));
 
     final inv = invert && pageInverts(page);
+    _darkPaper = !isPdfBackground(page['background']) &&
+        !isCustomBackground(page['background']) &&
+        effectivePaper(page['paper']) == 'black';
     if (part == PaintPart.live) {
       _paintLive(canvas, inv);
       canvas.restore();
@@ -1245,6 +1249,7 @@ class PagePainter extends CustomPainter {
           highlighter: s['tool'] == 'highlighter',
           alpha: fade * bd.alpha,
           invert: inv && s['tool'] != 'tape',
+          darkPaper: _darkPaper,
         );
       }
       if (pcs != null) canvas.restore();
@@ -1270,6 +1275,9 @@ class PagePainter extends CustomPainter {
 
   /// The stroke being drawn, built from [LiveCache]; clears the cache when
   /// there is none.
+  // Black paper: a highlighter composites source-over, not multiply.
+  bool _darkPaper = false;
+
   void _paintLive(Canvas canvas, bool inv) {
     final s = live?.call();
     if (s != null && drawableStroke(s)) {
@@ -1308,6 +1316,7 @@ class PagePainter extends CustomPainter {
           highlighter: s['tool'] == 'highlighter',
           alpha: bd.alpha,
           invert: inv && s['tool'] != 'tape',
+          darkPaper: _darkPaper,
           extra: lp?.open,
         );
       }

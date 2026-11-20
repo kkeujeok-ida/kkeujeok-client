@@ -1,14 +1,11 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../storage/image_intake.dart';
 import '../storage/user_assets.dart';
-import 'kk.dart';
 import 'providers.dart';
 import 'snack.dart';
 
@@ -43,7 +40,14 @@ Future<UserAsset?> addUserAsset(
     );
     return null;
   }
-  final out = await ref.read(userAssetsProvider).add(kind, r.image!);
+  final have = await ref.read(userAssetsProvider).list(kind);
+  var n = have.length + 1;
+  while (have.any((a) => a.name == l.customImageName(n))) {
+    n++;
+  }
+  final out = await ref
+      .read(userAssetsProvider)
+      .add(kind, r.image!, name: l.customImageName(n));
   if (out.error != null) {
     say(_errorText(l, out.error!));
     return null;
@@ -51,6 +55,60 @@ Future<UserAsset?> addUserAsset(
   ref.read(assetSyncProvider).markLocal(out.asset!.hash);
   ref.invalidate(userAssetListProvider(kind));
   return out.asset;
+}
+
+/// The label of the [i]-th user image: its own name, else "내 이미지 N".
+String userAssetName(AppLocalizations l, UserAsset a, int i) =>
+    a.name ?? l.customImageName(i + 1);
+
+/// Asks for a new name and stores it (blank = the default name).
+Future<void> renameUserAsset(
+  BuildContext context,
+  WidgetRef ref,
+  CustomKind kind,
+  UserAsset a,
+  String current,
+) async {
+  final l = AppLocalizations.of(context);
+  final c = TextEditingController(text: current);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(l.customRename),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        maxLength: userAssetNameMax,
+        decoration: InputDecoration(labelText: l.customNameLabel),
+        onSubmitted: (v) => Navigator.of(ctx).pop(v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: Text(l.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(c.text),
+          child: Text(l.customSave),
+        ),
+      ],
+    ),
+  );
+  c.dispose();
+  if (name == null) return;
+  await ref.read(userAssetsProvider).rename(kind, a.hash, name);
+  ref.invalidate(userAssetListProvider(kind));
+}
+
+/// Stores the new order after a drag.
+Future<void> moveUserAsset(
+  WidgetRef ref,
+  CustomKind kind,
+  int from,
+  int to,
+) async {
+  await ref.read(userAssetsProvider).move(kind, from, to);
+  ref.invalidate(userAssetListProvider(kind));
 }
 
 /// Asks, then drops the image from the list. The file stays: notes that use
@@ -113,71 +171,3 @@ class UserImage extends ConsumerWidget {
     );
   }
 }
-
-/// A 60 x 80 choice tile of a user image; long press (or the delete
-/// accessibility action) removes it.
-Widget userImageTile(
-  BuildContext context, {
-  required String name,
-  required Widget art,
-  required bool selected,
-  required VoidCallback? onTap,
-  VoidCallback? onDelete,
-}) {
-  final theme = Theme.of(context);
-  final l = AppLocalizations.of(context);
-  return Semantics(
-    selected: selected,
-    button: true,
-    label: name,
-    excludeSemantics: true,
-    onTap: onTap,
-    customSemanticsActions: {
-      if (onDelete != null)
-        CustomSemanticsAction(label: l.customDelete): onDelete,
-    },
-    child: InkWell(
-      onTap: onTap,
-      onLongPress: onDelete,
-      borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
-      child: Padding(
-        padding: const EdgeInsets.all(KkjTokens.spacing1),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 60,
-              height: 80,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: selected ? Kk.colorAccent : Kk.componentsInputBorder,
-                  width: selected ? 2 : 1,
-                ),
-                borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
-              ),
-              child: art,
-            ),
-            const SizedBox(height: KkjTokens.spacing1),
-            Text(
-              name,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// The add tile (a plus); [label] is its name.
-Widget addImageTile(BuildContext context, String label, VoidCallback? onTap) =>
-    userImageTile(
-      context,
-      name: label,
-      art: const Center(child: Icon(Icons.add)),
-      selected: false,
-      onTap: onTap,
-    );

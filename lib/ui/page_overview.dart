@@ -14,7 +14,10 @@ import '../model/pdf_rules.dart' show isPdfBackground;
 import '../render/page_painter.dart';
 import '../render/pdf_pages.dart';
 import 'handed_menu.dart';
+import '../model/note.dart' show effectivePaper, isCustomBackground;
 import '../storage/user_assets.dart' show CustomKind, UserAsset;
+import 'choice_row.dart';
+import 'custom_assets.dart';
 import 'providers.dart';
 
 /// What the overview needs from the editor that owns the note: its pages, and
@@ -77,7 +80,6 @@ const _backgroundNames = [
   'cornell',
   'lined-wide',
 ];
-const _paperNames = ['white', 'cream', 'black'];
 
 /// Story 6.2: the full-screen page overview. Pops with the tapped page index,
 /// or null when closed. Story 6.4: [+] and the ⋯ menu add, duplicate and
@@ -201,68 +203,22 @@ class _PageOverviewState extends State<PageOverview> {
     _note(text, undo: true);
   }
 
-  Future<String?> _pickBackground() {
-    final mineFuture = ProviderScope.containerOf(
-      context,
-    ).read(userAssetsProvider).list(CustomKind.paper);
-    final l = AppLocalizations.of(context);
-    final names = {
-      'plain': l.backgroundPlain,
-      'lined': l.backgroundLined,
-      'grid': l.backgroundGrid,
-      'dot': l.backgroundDot,
-      'grid-s': l.backgroundGridSmall,
-      'cornell': l.backgroundCornell,
-      'lined-wide': l.backgroundLinedWide,
-    };
-    final papers = {
-      'white': l.paperWhite,
-      'cream': l.paperCream,
-      'black': l.paperBlack,
-    };
+  Future<String?> _pickBackground(List<String> ids) {
+    final page = host.pages.firstWhere(
+      (p) => p['id'] == ids.first,
+      orElse: () => const <String, dynamic>{},
+    );
     return showDialog<String>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l.pageBackground),
-        children: [
-          for (final b in _backgroundNames)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop(b),
-              child: Text(names[b]!),
-            ),
-          const Divider(),
-          for (final b in _paperNames)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop('paper:$b'),
-              child: Text('${l.pagePaper}: ${papers[b]!}'),
-            ),
-          // The list loads while the dialog is already up.
-          FutureBuilder(
-            future: mineFuture,
-            builder: (context, snap) {
-              final mine = snap.data ?? const <UserAsset>[];
-              return Column(
-                children: [
-                  if (mine.isNotEmpty) const Divider(),
-                  for (final (i, a) in mine.indexed)
-                    SimpleDialogOption(
-                      onPressed: () =>
-                          Navigator.of(context).pop('custom:${a.hash}'),
-                      child: Text(
-                        '${l.customPaperNew}: ${l.customImageName(i + 1)}',
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-        ],
+      builder: (_) => UncontrolledProviderScope(
+        container: ProviderScope.containerOf(context),
+        child: _PaperPickerDialog(page: page),
       ),
     );
   }
 
   Future<void> _background(List<String> ids) async {
-    final b = await _pickBackground();
+    final b = await _pickBackground(ids);
     if (b == null || !mounted) return;
     final l = AppLocalizations.of(context);
     if (b.startsWith('custom:')) {
@@ -274,15 +230,13 @@ class _PageOverviewState extends State<PageOverview> {
     }
     final first = host.pages.indexWhere((p) => p['id'] == ids.first);
     final paper = b.startsWith('paper:') ? b.substring(6) : null;
-    var text = paper != null
+    final text = paper != null
         ? (ids.length == 1
               ? l.pagePaperChanged(first + 1)
               : l.pagesPaperChanged(ids.length))
         : (ids.length == 1
               ? l.pageBackgroundChanged(first + 1)
               : l.pagesBackgroundChanged(ids.length));
-    // Black paper: only a hint about pen colors, nothing is changed.
-    if (paper == 'black') text = '$text ${l.paperBlackHint}';
     final d = host.undoDepth;
     final err = paper != null
         ? host.setPaper(ids, paper)
@@ -880,4 +834,129 @@ class _CellState extends State<_Cell> {
         enabled: f != null,
         child: Text(text),
       );
+}
+
+/// 속지 변경: the background patterns, the paper colors and the user's own
+/// papers as pictures, like the new-note sheet. Pops `<pattern>`,
+/// `paper:<color>` or `custom:<hash>`.
+class _PaperPickerDialog extends ConsumerWidget {
+  const _PaperPickerDialog({required this.page});
+  final Map<String, dynamic> page;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final bg = page['background'];
+    final pattern = bg is String && _backgroundNames.contains(bg) ? bg : null;
+    final paper = effectivePaper(page['paper']);
+    final w = (page['width'] as num?) ?? 595,
+        h = (page['height'] as num?) ?? 842;
+    final landscape = w > h;
+    final mine =
+        ref.watch(userAssetListProvider(CustomKind.paper)).value ??
+        const <UserAsset>[];
+    final names = {
+      'plain': l.backgroundPlain,
+      'lined': l.backgroundLined,
+      'grid': l.backgroundGrid,
+      'dot': l.backgroundDot,
+      'grid-s': l.backgroundGridSmall,
+      'cornell': l.backgroundCornell,
+      'lined-wide': l.backgroundLinedWide,
+    };
+    final papers = {
+      'white': l.paperWhite,
+      'cream': l.paperCream,
+      'black': l.paperBlack,
+    };
+    void pick(String v) => Navigator.of(context).pop(v);
+    final size = paperPreviewSize(landscape, long: 110);
+    return Dialog(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(KkjTokens.spacing4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                l.pageBackground,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            const SizedBox(height: KkjTokens.spacing3),
+            ChoiceRow(
+              artSize: size,
+              items: [
+                for (final b in _backgroundNames)
+                  ChoiceItem(
+                    id: b,
+                    name: names[b]!,
+                    art: PaperPreview(
+                      kind: b,
+                      paper: paper,
+                      landscape: landscape,
+                    ),
+                    selected: pattern == b,
+                    onTap: () => pick(b),
+                  ),
+              ],
+            ),
+            const SizedBox(height: KkjTokens.spacing3),
+            ChoiceSection(
+              title: l.pagePaper,
+              row: ChoiceRow(
+                artSize: size,
+                items: [
+                  for (final e in papers.entries)
+                    ChoiceItem(
+                      id: e.key,
+                      name: e.value,
+                      art: PaperPreview(
+                        kind: pattern ?? 'plain',
+                        paper: e.key,
+                        landscape: landscape,
+                      ),
+                      selected: pattern != null && paper == e.key,
+                      onTap: () => pick('paper:${e.key}'),
+                    ),
+                ],
+              ),
+            ),
+            if (mine.isNotEmpty) ...[
+              const SizedBox(height: KkjTokens.spacing3),
+              ChoiceSection(
+                title: l.customPaperNew,
+                row: ChoiceRow(
+                  artSize: size,
+                  onReorderUser: (f, t) =>
+                      moveUserAsset(ref, CustomKind.paper, f, t),
+                  items: [
+                    for (final (i, a) in mine.indexed)
+                      ChoiceItem(
+                        id: a.hash,
+                        name: userAssetName(l, a, i),
+                        art: UserImage(a.hash),
+                        selected:
+                            isCustomBackground(bg) && bg['asset'] == a.hash,
+                        userIndex: i,
+                        onTap: () => pick('custom:${a.hash}'),
+                        onRename: () => renameUserAsset(
+                          context,
+                          ref,
+                          CustomKind.paper,
+                          a,
+                          userAssetName(l, a, i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }

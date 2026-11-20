@@ -9,8 +9,8 @@ import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/note.dart';
 import '../model/note_title.dart';
-import '../render/page_background.dart';
 import '../storage/user_assets.dart';
+import 'choice_row.dart';
 import 'custom_assets.dart';
 import 'cover_art.dart';
 import 'providers.dart';
@@ -139,6 +139,10 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
       'cream': l10n.paperCream,
       'black': l10n.paperBlack,
     };
+    final landscape = _orientation == 'landscape';
+    final myPapers =
+        ref.watch(userAssetListProvider(CustomKind.paper)).value ??
+        const <UserAsset>[];
     final orientations = {
       'portrait': l10n.orientationPortrait,
       'landscape': l10n.orientationLandscape,
@@ -197,84 +201,97 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
                     ),
                   ),
                   const SizedBox(height: KkjTokens.spacing4),
-                  _BackgroundGroup(
+                  ChoiceSection(
                     title: l10n.pageBackground,
-                    value: _background,
-                    options: backgrounds,
-                    landscape: _orientation == 'landscape',
-                    paper: _paper,
-                    enabled: !_saving,
-                    onChanged: (v) => setState(() => _background = v),
+                    row: ChoiceRow(
+                      artSize: paperPreviewSize(landscape),
+                      enabled: !_saving,
+                      onReorderUser: (f, t) =>
+                          moveUserAsset(ref, CustomKind.paper, f, t),
+                      items: [
+                        addChoice(l10n.customAddPaper, () async {
+                          final a = await addUserAsset(
+                            context,
+                            ref,
+                            CustomKind.paper,
+                          );
+                          if (a != null && mounted) {
+                            setState(() => _customPaper = a.hash);
+                          }
+                        }),
+                        for (final e in backgrounds.entries)
+                          ChoiceItem(
+                            id: e.key,
+                            name: e.value,
+                            art: PaperPreview(
+                              kind: e.key,
+                              paper: _paper,
+                              landscape: landscape,
+                            ),
+                            selected:
+                                _customPaper == null && _background == e.key,
+                            onTap: () => setState(() {
+                              _background = e.key;
+                              _customPaper = null;
+                            }),
+                          ),
+                        for (final (i, a) in myPapers.indexed)
+                          ChoiceItem(
+                            id: a.hash,
+                            name: userAssetName(l10n, a, i),
+                            art: UserImage(a.hash),
+                            selected: _customPaper == a.hash,
+                            userIndex: i,
+                            onTap: () => setState(() => _customPaper = a.hash),
+                            onRename: () => renameUserAsset(
+                              context,
+                              ref,
+                              CustomKind.paper,
+                              a,
+                              userAssetName(l10n, a, i),
+                            ),
+                            onDelete: () async {
+                              if (await deleteUserAsset(
+                                    context,
+                                    ref,
+                                    CustomKind.paper,
+                                    a.hash,
+                                  ) &&
+                                  _customPaper == a.hash &&
+                                  mounted) {
+                                setState(() => _customPaper = null);
+                              }
+                            },
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: KkjTokens.spacing3),
-                  _Group(
+                  ChoiceSection(
                     title: l10n.pagePaper,
-                    value: _paper,
-                    options: papers,
-                    enabled: !_saving,
-                    onChanged: (v) => setState(() => _paper = v),
-                  ),
-                  if (_paper == 'black')
-                    Text(l10n.paperBlackHint, style: theme.textTheme.bodySmall),
-                  const SizedBox(height: KkjTokens.spacing3),
-                  Text(l10n.customMine, style: theme.textTheme.bodySmall),
-                  const SizedBox(height: KkjTokens.spacing2),
-                  Wrap(
-                    spacing: KkjTokens.spacing3,
-                    runSpacing: KkjTokens.spacing3,
-                    children: [
-                      for (final (i, a)
-                          in (ref
-                                      .watch(
-                                        userAssetListProvider(CustomKind.paper),
-                                      )
-                                      .value ??
-                                  const <UserAsset>[])
-                              .indexed)
-                        userImageTile(
-                          context,
-                          name: l10n.customImageName(i + 1),
-                          art: UserImage(a.hash),
-                          selected: _customPaper == a.hash,
-                          onTap: _saving
-                              ? null
-                              : () => setState(
-                                  () => _customPaper = _customPaper == a.hash
-                                      ? null
-                                      : a.hash,
-                                ),
-                          onDelete: _saving
-                              ? null
-                              : () async {
-                                  if (await deleteUserAsset(
-                                        context,
-                                        ref,
-                                        CustomKind.paper,
-                                        a.hash,
-                                      ) &&
-                                      _customPaper == a.hash &&
-                                      mounted) {
-                                    setState(() => _customPaper = null);
-                                  }
-                                },
-                        ),
-                      addImageTile(
-                        context,
-                        l10n.customAddPaper,
-                        _saving
-                            ? null
-                            : () async {
-                                final a = await addUserAsset(
-                                  context,
-                                  ref,
-                                  CustomKind.paper,
-                                );
-                                if (a != null && mounted) {
-                                  setState(() => _customPaper = a.hash);
-                                }
-                              },
-                      ),
-                    ],
+                    row: ChoiceRow(
+                      artSize: paperPreviewSize(landscape),
+                      enabled: !_saving,
+                      items: [
+                        for (final e in papers.entries)
+                          ChoiceItem(
+                            id: e.key,
+                            name: e.value,
+                            art: PaperPreview(
+                              kind: backgrounds.containsKey(_background)
+                                  ? _background
+                                  : 'plain',
+                              paper: e.key,
+                              landscape: landscape,
+                            ),
+                            selected: _customPaper == null && _paper == e.key,
+                            onTap: () => setState(() {
+                              _paper = e.key;
+                              _customPaper = null;
+                            }),
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: KkjTokens.spacing3),
                   _Group(
@@ -432,155 +449,4 @@ class _Group extends StatelessWidget {
       ],
     );
   }
-}
-
-/// The page backgrounds as small page previews, so the choice is seen rather
-/// than read. Each tile is one semantic node (label, selected) of at least
-/// 48dp; the preview follows the chosen orientation.
-class _BackgroundGroup extends StatelessWidget {
-  const _BackgroundGroup({
-    required this.title,
-    required this.value,
-    required this.options,
-    required this.landscape,
-    required this.paper,
-    required this.enabled,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String value;
-  final Map<String, String> options;
-  final bool landscape;
-  final String paper;
-  final bool enabled;
-  final ValueChanged<String> onChanged;
-
-  // A4 in pt; the preview keeps the page's proportions.
-  static const _w = 595.0, _h = 842.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final pageW = landscape ? _h : _w, pageH = landscape ? _w : _h;
-    const long = 132.0;
-    final size = landscape
-        ? Size(long, long * pageH / pageW)
-        : Size(long * pageW / pageH, long);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: theme.textTheme.bodySmall),
-        const SizedBox(height: KkjTokens.spacing2),
-        Wrap(
-          spacing: KkjTokens.spacing3,
-          runSpacing: KkjTokens.spacing3,
-          children: [
-            for (final e in options.entries)
-              Semantics(
-                inMutuallyExclusiveGroup: true,
-                selected: e.key == value,
-                enabled: enabled,
-                label: e.value,
-                excludeSemantics: true,
-                onTap: enabled ? () => onChanged(e.key) : null,
-                child: InkWell(
-                  onTap: enabled ? () => onChanged(e.key) : null,
-                  borderRadius: BorderRadius.circular(
-                    KkjLight.componentsInputRounded,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(KkjTokens.spacing1),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: size.width + 4,
-                          height: size.height + 4,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: e.key == value
-                                  ? Kk.colorAccent
-                                  : Kk.componentsInputBorder,
-                              width: e.key == value ? 2 : 1,
-                            ),
-                            borderRadius: BorderRadius.circular(
-                              KkjTokens.roundedSm,
-                            ),
-                          ),
-                          child: CustomPaint(
-                            size: size,
-                            painter: _BackgroundPreviewPainter(
-                              e.key,
-                              pageW,
-                              pageH,
-                              paper,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: KkjTokens.spacing1),
-                        Text(
-                          e.value,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: e.key == value
-                                ? FontWeight.w600
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Paints the `page.background` rule scaled to the preview. Hairlines are kept
-/// at least one logical pixel so they stay visible at thumbnail size.
-class _BackgroundPreviewPainter extends CustomPainter {
-  _BackgroundPreviewPainter(this.kind, this.pageW, this.pageH, this.paper);
-  final String kind;
-  final String paper;
-  final double pageW, pageH;
-
-  static Color _hex(String h) =>
-      Color(0xFF000000 | int.parse(h.substring(1), radix: 16));
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bg = pageBackground(kind, pageW, pageH, paper);
-    final k = size.width / pageW;
-    canvas.clipRect(Offset.zero & size);
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()..color = _hex(bg['paper'] as String),
-    );
-    final line = Paint()
-      ..color = _hex(bg['lineColor'] as String)
-      ..strokeWidth = 1
-      ..style = PaintingStyle.stroke;
-    for (final l in bg['lines'] as List) {
-      canvas.drawLine(
-        Offset((l[0] as num) * k, (l[1] as num) * k),
-        Offset((l[2] as num) * k, (l[3] as num) * k),
-        line,
-      );
-    }
-    final dot = Paint()..color = _hex(bg['dotColor'] as String);
-    for (final d in bg['dots'] as List) {
-      canvas.drawCircle(Offset((d[0] as num) * k, (d[1] as num) * k), 1, dot);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_BackgroundPreviewPainter old) =>
-      old.kind != kind ||
-      old.paper != paper ||
-      old.pageW != pageW ||
-      old.pageH != pageH;
 }

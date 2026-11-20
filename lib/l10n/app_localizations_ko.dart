@@ -1865,6 +1865,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get customDelete => '삭제';
 
   @override
+  String get customRename => '이름 변경';
+
+  @override
+  String get customMore => '더 보기';
+
+  @override
+  String get customNameLabel => '이름';
+
+  @override
+  String get customSave => '저장';
+
+  @override
   String get customDeleteTitle => '이 이미지를 목록에서 삭제할까요?';
 
   @override

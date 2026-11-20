@@ -3452,6 +3452,30 @@ abstract class AppLocalizations {
   /// **'Delete'**
   String get customDelete;
 
+  /// No description provided for @customRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get customRename;
+
+  /// No description provided for @customMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get customMore;
+
+  /// No description provided for @customNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get customNameLabel;
+
+  /// No description provided for @customSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get customSave;
+
   /// No description provided for @customDeleteTitle.
   ///
   /// In en, this message translates to:

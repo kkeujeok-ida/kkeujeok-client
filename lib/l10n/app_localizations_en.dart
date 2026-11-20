@@ -1960,6 +1960,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get customDelete => 'Delete';
 
   @override
+  String get customRename => 'Rename';
+
+  @override
+  String get customMore => 'More';
+
+  @override
+  String get customNameLabel => 'Name';
+
+  @override
+  String get customSave => 'Save';
+
+  @override
   String get customDeleteTitle => 'Remove this image from the list?';
 
   @override

@@ -2,9 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import 'kk.dart';
-
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -14,6 +11,7 @@ import '../l10n/app_localizations.dart';
 import '../library/library_rules.dart';
 import '../model/custom_rules.dart' show userCoverPrefix;
 import '../storage/user_assets.dart';
+import 'choice_row.dart';
 import 'custom_assets.dart';
 import 'providers.dart';
 
@@ -65,71 +63,48 @@ class CoverChoice extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final covers = ref.watch(coverIndexProvider).value ?? const [];
     final users =
         ref.watch(userAssetListProvider(CustomKind.cover)).value ?? const [];
-    Widget tile(String? id, String name, Widget art, {VoidCallback? onDelete}) {
-      final on = id == selected;
-      return Semantics(
-        inMutuallyExclusiveGroup: true,
-        selected: on,
-        enabled: enabled,
-        label: on ? l.coverOptionSelected(name) : l.coverOptionUnselected(name),
-        excludeSemantics: true,
-        onTap: enabled ? () => onChanged(id) : null,
-        customSemanticsActions: {
-          if (onDelete != null)
-            CustomSemanticsAction(label: l.customDelete): onDelete,
-        },
-        child: InkWell(
-          onTap: enabled ? () => onChanged(id) : null,
-          onLongPress: onDelete,
-          borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
-          child: Padding(
-            padding: const EdgeInsets.all(KkjTokens.spacing1),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 60,
-                  height: 80,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: on ? Kk.colorAccent : Kk.componentsInputBorder,
-                      width: on ? 2 : 1,
-                    ),
-                    borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
-                  ),
-                  child: art,
-                ),
-                const SizedBox(height: KkjTokens.spacing1),
-                Text(
-                  name,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: on ? FontWeight.w600 : FontWeight.w400,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Wrap(
-      spacing: KkjTokens.spacing3,
-      runSpacing: KkjTokens.spacing3,
-      children: [
-        tile(null, l.coverNone, const Center(child: Icon(Icons.block))),
+    ChoiceItem item(String? id, String name, Widget art) => ChoiceItem(
+      id: id ?? 'none',
+      name: name,
+      art: art,
+      selected: id == selected,
+      semanticLabel: id == selected
+          ? l.coverOptionSelected(name)
+          : l.coverOptionUnselected(name),
+      onTap: () => onChanged(id),
+    );
+    return ChoiceRow(
+      artSize: const Size(60, 80),
+      enabled: enabled,
+      onReorderUser: (from, to) =>
+          moveUserAsset(ref, CustomKind.cover, from, to),
+      items: [
+        addChoice(l.customAddCover, () async {
+          final a = await addUserAsset(context, ref, CustomKind.cover);
+          if (a != null) onChanged('$userCoverPrefix${a.hash}');
+        }),
+        item(null, l.coverNone, const Center(child: Icon(Icons.block))),
         for (final c in covers)
-          tile(c.id, coverName(context, c), CoverArt(c.file)),
+          item(c.id, coverName(context, c), CoverArt(c.file)),
         for (final (i, a) in users.indexed)
-          tile(
-            '$userCoverPrefix${a.hash}',
-            l.customImageName(i + 1),
-            UserImage(a.hash),
+          ChoiceItem(
+            id: a.hash,
+            name: userAssetName(l, a, i),
+            art: UserImage(a.hash),
+            selected: '$userCoverPrefix${a.hash}' == selected,
+            semanticLabel: userAssetName(l, a, i),
+            userIndex: i,
+            onTap: () => onChanged('$userCoverPrefix${a.hash}'),
+            onRename: () => renameUserAsset(
+              context,
+              ref,
+              CustomKind.cover,
+              a,
+              userAssetName(l, a, i),
+            ),
             onDelete: () async {
               final id = '$userCoverPrefix${a.hash}';
               if (await deleteUserAsset(
@@ -143,16 +118,6 @@ class CoverChoice extends ConsumerWidget {
               }
             },
           ),
-        addImageTile(
-          context,
-          l.customAddCover,
-          !enabled
-              ? null
-              : () async {
-                  final a = await addUserAsset(context, ref, CustomKind.cover);
-                  if (a != null) onChanged('$userCoverPrefix${a.hash}');
-                },
-        ),
       ],
     );
   }

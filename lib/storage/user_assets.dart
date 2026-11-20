@@ -10,7 +10,10 @@ import 'note_data.dart';
 
 enum CustomKind { cover, paper }
 
-typedef UserAsset = ({String hash, String ext});
+/// [name] is the user's label; null shows the default "내 이미지 N".
+typedef UserAsset = ({String hash, String ext, String? name});
+
+const userAssetNameMax = 40;
 
 /// The user covers and papers this device lists (spec/custom.md). Only the
 /// list is kept here (`assets/user_assets.json`, not synced: the note file and
@@ -36,7 +39,12 @@ class UserAssets {
           if (e is Map &&
               isAssetHash(e['hash']) &&
               (e['ext'] == 'jpg' || e['ext'] == 'png')) {
-            out[k]!.add((hash: e['hash'] as String, ext: e['ext'] as String));
+            final n = e['name'];
+            out[k]!.add((
+              hash: e['hash'] as String,
+              ext: e['ext'] as String,
+              name: n is String && n.isNotEmpty ? n : null,
+            ));
           }
         }
       }
@@ -50,7 +58,8 @@ class UserAssets {
     final j = {
       for (final e in m.entries)
         e.key: [
-          for (final a in e.value) {'hash': a.hash, 'ext': a.ext},
+          for (final a in e.value)
+            {'hash': a.hash, 'ext': a.ext, if (a.name != null) 'name': a.name},
         ],
     };
     await writeFileAtomic(await _file(), utf8.encode(jsonEncode(j)));
@@ -65,8 +74,9 @@ class UserAssets {
   /// `unsupported`: there is no conversion for user images.
   Future<({UserAsset? asset, String? error})> add(
     CustomKind kind,
-    PickedImage img,
-  ) async {
+    PickedImage img, {
+    String? name,
+  }) async {
     final m = await _read();
     final mine = m[kind.name]!;
     final head = [
@@ -87,10 +97,30 @@ class UserAssets {
     if (r['error'] != null) return (asset: null, error: r['error'] as String);
     final ext = r['ext'] as String;
     await _assets.write(img.bytes, ext);
-    final a = (hash: hash, ext: ext);
+    final a = (hash: hash, ext: ext, name: name);
     mine.add(a);
     await _write(m);
     return (asset: a, error: null);
+  }
+
+  /// Sets the label of [hash]; a blank [name] restores the default.
+  Future<void> rename(CustomKind kind, String hash, String name) async {
+    final m = await _read();
+    final l = m[kind.name]!;
+    final i = l.indexWhere((a) => a.hash == hash);
+    if (i < 0) return;
+    final t = String.fromCharCodes(name.trim().runes.take(userAssetNameMax));
+    l[i] = (hash: l[i].hash, ext: l[i].ext, name: t.isEmpty ? null : t);
+    await _write(m);
+  }
+
+  /// Moves the entry at [from] to [to] (indexes of the list before the move).
+  Future<void> move(CustomKind kind, int from, int to) async {
+    final m = await _read();
+    final l = m[kind.name]!;
+    if (from < 0 || from >= l.length || to < 0 || to >= l.length) return;
+    l.insert(to, l.removeAt(from));
+    await _write(m);
   }
 
   Future<void> remove(CustomKind kind, String hash) async {
