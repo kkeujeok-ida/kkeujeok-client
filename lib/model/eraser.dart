@@ -188,8 +188,9 @@ List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
   List elements,
   List<Pt> path,
   double r,
-  bool partial,
-) {
+  bool partial, {
+  Set<String> skip = const {}, // elements on hidden layers
+}) {
   final out = <Object?>[];
   final fade = <String>{};
   if (path.isEmpty) return (elements: List.of(elements), fade: fade);
@@ -206,6 +207,10 @@ List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
   y0 -= r;
   y1 += r;
   for (final e in elements) {
+    if (e is Map && skip.contains(e['id'])) {
+      out.add(e);
+      continue;
+    }
     // A stroke whose box is farther than r from the path's box cannot be touched.
     final tw = e is Map && e['tool'] == 'tape'
         ? ((e['width'] as num?)?.toDouble() ?? 0) / 2

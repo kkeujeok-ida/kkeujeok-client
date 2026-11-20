@@ -37,6 +37,7 @@ import '../model/number.dart';
 import '../model/page_view_mode.dart';
 import '../model/pen.dart';
 import '../model/pen_only.dart';
+import '../model/layers.dart';
 import '../model/select.dart';
 import '../model/shape.dart';
 import '../model/tape_hit.dart';
@@ -65,6 +66,7 @@ import 'page_overview.dart';
 import 'dock_dialog.dart';
 import 'eraser_dialog.dart';
 import 'fill_dialog.dart';
+import 'layer_panel.dart';
 import 'note_order.dart';
 import 'page_layout.dart';
 import 'pen_toolbar.dart';
@@ -519,6 +521,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       'y': cy - h / 2,
       'width': w,
       'height': h,
+      'layerId': ?_layerIdFor(pageId),
     }, _ctx(ids: [id]));
     if (err != null) {
       _snack(l10n.strokeNotAdded);
@@ -738,6 +741,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         'width': te.width,
         'text': text,
         'runs': runs,
+        'layerId': ?_layerIdFor(te.pageId),
       };
     } else if (text != el['text'] ||
         !jsonEqual(
@@ -786,9 +790,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final i = _pageAt(p);
     if (i < 0) return null;
     final page = _pages[i], o = p - _geometry().rects[i].topLeft;
+    final hid = hiddenLayerIds(page);
     final texts = [
       for (final e in page['elements'] as List)
-        if ((e as Map)['type'] == 'text' && e['text'] is String)
+        if ((e as Map)['type'] == 'text' &&
+            e['text'] is String &&
+            !hid.contains(e['id']))
           e.cast<String, dynamic>(),
     ];
     final id = selectTap(texts, (o.dx, o.dy), 0);
@@ -1134,6 +1141,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final err = _history.doOp({
       'op': 'paste',
       'pageId': b.$1,
+      'layerId': ?_layerIdFor(b.$1),
       'elements': clip,
       'target': {
         'pageId': b.$1,
@@ -1665,6 +1673,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       builder: (_) => FillDialog(
         tolerance: _fillTol,
         gap: _fillGap,
+        allVisible: _fillAllVisible,
+        onSource: (v) => _fillAllVisible = v,
         leftHanded: ref.read(leftHandedProvider),
         anchor: () => _toolAnchor(_fillBtn),
         onChanged: (t, g) {
@@ -1688,7 +1698,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void _pickBegin(PointerDownEvent e, Offset doc, String pageId) {
     final i = _pages.indexWhere((p) => p['id'] == pageId);
     if (i < 0) return;
-    final page = _canvasShown(_pages[i]);
+    var page = _canvasShown(_pages[i]);
+    if (!_fillAllVisible && page['layers'] is List) {
+      // [활성 레이어]: only that layer's elements are in the picture the region is found in.
+      final lid = _activeOf(page), ls = pageLayers(page);
+      page = {
+        for (final e in page.entries)
+          if (e.key != 'layers') e.key: e.value,
+        'elements': [
+          for (final e in page['elements'] as List)
+            if (e is Map && layerOf(ls, e) == lid) e,
+        ],
+      };
+    }
     final w = (page['width'] as num).toDouble();
     final h = (page['height'] as num).toDouble();
     final scale = math.min(2.0, math.sqrt(4e6 / (w * h)));
@@ -1809,6 +1831,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           'color': color,
           'path': fillPathToPage(out.path, scale),
           'tolerance': tol,
+          'layerId': ?_layerIdFor(pageId),
         },
       }, _ctx());
       setState(() {});
@@ -1828,6 +1851,204 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   bool _fillBusy = false;
+
+  // ---- layers (Stories 37.2, 37.4, 37.8, 37.10) ---------------------------
+
+  // The active layer per page: client state, not in the note. Unknown or
+  // missing means the top layer.
+  final _activeLayer = <String, String>{};
+  final _layerTick = ValueNotifier<int>(0);
+  // Paint bucket region source (spec/fill.md, 37.10): the active layer only,
+  // or everything visible (the Epic 35 screen-based behaviour).
+  bool _fillAllVisible = false;
+
+  Map<String, dynamic>? _pageById(String? id) =>
+      _pages.where((p) => p['id'] == id).firstOrNull;
+
+  /// `layerId` for a new element on [pageId]; null on a page without layers.
+  String? _layerIdFor(String pageId) {
+    final p = _pageById(pageId);
+    return p == null ? null : targetLayerId(p, _activeLayer[pageId]);
+  }
+
+  /// The layer the panel marks active on [page] (the top layer by default).
+  String _activeOf(Map<String, dynamic> page) {
+    final ls = pageLayers(page);
+    final a = _activeLayer[page['id']];
+    return ls.any((l) => l['id'] == a) ? a! : ls.last['id'] as String;
+  }
+
+  /// One layer operation through the history: one undo step. Error code or null.
+  String? _layerOp(Map<String, dynamic> op, {List<String> ids = const []}) {
+    if (_leaving || !mounted || _readOnly || _receiving || _pointer != null) {
+      return 'busy';
+    }
+    _commitText();
+    if (_history.isLocked(op['pageId'] as String?)) {
+      _blocked();
+      return 'pageReadOnly';
+    }
+    final err = _history.doOp(op, _ctx(ids: ids));
+    if (err != null) {
+      final l10n = AppLocalizations.of(context);
+      _snack(
+        err == 'limit'
+            ? l10n.layerLimit
+            : err == 'lastLayer'
+            ? l10n.layerLast
+            : l10n.historyNotApplied,
+      );
+      return err;
+    }
+    setState(() {});
+    _tick.value++;
+    _layerTick.value++;
+    _commit();
+    return null;
+  }
+
+  void _openLayers() {
+    if (_pointer != null || _leaving) return;
+    final pageId = _pages[_activeIndex()]['id'] as String;
+    Map<String, dynamic> page() => _pageById(pageId) ?? _pages.first;
+    final host = LayerPanelHost(
+      changed: Listenable.merge([_layerTick, _tick]),
+      page: page,
+      active: () => _activeOf(page()),
+      onActive: (id) {
+        _activeLayer[pageId] = id;
+        _layerTick.value++;
+      },
+      onAdd: () {
+        final id = newId();
+        final r = _layerOp({
+          'op': 'addLayer',
+          'pageId': pageId,
+          'id': id,
+          'above': _activeOf(page()),
+        });
+        if (r == null) {
+          _activeLayer[pageId] = id;
+          _layerTick.value++;
+        }
+      },
+      onDuplicate: (id) {
+        final n = normalizeLayers(
+          page(),
+        )['elements'].where((e) => (e as Map)['layerId'] == id).length;
+        final nid = newId();
+        final r = _layerOp({
+          'op': 'duplicateLayer',
+          'pageId': pageId,
+          'id': id,
+          'newId': nid,
+        }, ids: [for (var i = 0; i < n; i++) newId()]);
+        if (r == null) {
+          _activeLayer[pageId] = nid;
+          _layerTick.value++;
+        }
+      },
+      onMerge: (id) => unawaited(_layerMerge(pageId, id)),
+      onDelete: (id) {
+        final r = _layerOp({'op': 'deleteLayer', 'pageId': pageId, 'id': id});
+        if (r == null) _clearSelection();
+      },
+      onRename: (id, name) => _layerOp({
+        'op': 'renameLayer',
+        'pageId': pageId,
+        'id': id,
+        'name': name,
+      }),
+      onMove: (id, index) => _layerOp({
+        'op': 'moveLayer',
+        'pageId': pageId,
+        'id': id,
+        'index': index,
+      }),
+      onVisible: (id, v) => _layerOp({
+        'op': 'setLayerVisible',
+        'pageId': pageId,
+        'id': id,
+        'visible': v,
+      }),
+      onOpacity: (id, v) => _layerOp({
+        'op': 'setLayerOpacity',
+        'pageId': pageId,
+        'id': id,
+        'opacity': v,
+      }),
+    );
+    unawaited(showLayerPanel(context, host));
+  }
+
+  /// Merge down; when the picture changes, asks first (spec/layers.md).
+  Future<void> _layerMerge(String pageId, String id) async {
+    final page = _pageById(pageId);
+    if (page == null) return;
+    final op = {'op': 'mergeDown', 'pageId': pageId, 'id': id};
+    final dry = applyLayerOpToPage(
+      page,
+      op,
+      rev: '',
+      now: '',
+      editedBy: '',
+      lastSeenRemoteSeq: 0,
+      ids: const [],
+    );
+    if (dry.error != null) return;
+    if (dry.warning == 'visualChange') {
+      final l10n = AppLocalizations.of(context);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(l10n.layerMergeWarnTitle),
+          content: Text(l10n.layerMergeWarnBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(l10n.cancel),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(l10n.layerMergeConfirm),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    if (_layerOp(op) == null) _activeLayer.remove(pageId); // top layer is the safe default
+  }
+
+  /// [레이어로 이동]: the selected elements go to a layer picked from a list.
+  Future<void> _moveSelToLayer() async {
+    final pageId = _selPage, page = _pageById(pageId);
+    if (pageId == null || page == null || !_canEditSel || _selected.isEmpty) {
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final ls = pageLayers(page);
+    final to = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text(l10n.layerMoveToTitle),
+        children: [
+          for (var i = ls.length - 1; i >= 0; i--)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, ls[i]['id'] as String),
+              child: Text(layerLabel(l10n, ls[i], i)),
+            ),
+        ],
+      ),
+    );
+    if (to == null || !mounted) return;
+    _layerOp({
+      'op': 'moveElements',
+      'pageId': pageId,
+      'ids': _selected.toList(),
+      'layerId': to,
+    });
+  }
 
   PenBubbleAnchor _toolAnchor(GlobalKey key) {
     final pos = ref.read(toolbarPosProvider);
@@ -2987,6 +3208,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _anim.dispose();
     _tick.dispose();
     _baseTick.dispose();
+    _layerTick.dispose();
     _slotFocus.dispose();
     _canvasFocus.dispose();
     final te = _te;
@@ -3067,6 +3289,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       [for (final p in _points) (p[0].toDouble(), p[1].toDouble())],
       eraserDefaultWidth / 2,
       partial,
+      skip: hiddenLayerIds(page),
     );
     _epLen = _points.length;
     _epFirst = _points.first;
@@ -4667,10 +4890,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_mode == _Mode.pen || _mode == _Mode.touchStroke) _mode = _Mode.none;
     // The saved stroke keeps the shape it had live: no rebuild at pen up.
     _caches[pageId]?.adopt(stroke);
+    final lid = _layerIdFor(pageId);
     final err = _history.doOp({
       'op': 'addStroke',
       'pageId': pageId,
-      'stroke': stroke,
+      'stroke': lid == null ? stroke : {...stroke, 'layerId': lid},
     }, _ctx());
     setState(() {});
     _tick.value++;
@@ -4733,9 +4957,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       return;
     }
     final o = doc - _geometry().rects[i].topLeft;
+    final hid = hiddenLayerIds(_pages[i]);
     final els = [
       for (final e in _pages[i]['elements'] as List)
-        (e as Map).cast<String, dynamic>(),
+        if (!hid.contains((e as Map)['id'])) e.cast<String, dynamic>(),
     ];
     // A fingertip is wider than a pen tip.
     final hit = selectTap(els, (o.dx, o.dy), 12);
@@ -4775,10 +5000,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   void _finishLasso(String pageId) {
+    final pg = _pages.firstWhere((p) => p['id'] == pageId);
+    final hid = hiddenLayerIds(pg);
     final els = [
-      for (final e
-          in _pages.firstWhere((p) => p['id'] == pageId)['elements'] as List)
-        (e as Map).cast<String, dynamic>(),
+      for (final e in pg['elements'] as List)
+        if (!hid.contains((e as Map)['id'])) e.cast<String, dynamic>(),
     ];
     final List<String> ids;
     if (_lassoMoved) {
@@ -5485,6 +5711,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                         onWidth: _pickWidth,
                         onCut: _cut,
                         onDelete: _delete,
+                        onMoveLayer: _moveSelToLayer,
                       ),
                     );
                   },
@@ -5531,6 +5758,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                           ? null
                           : _openHistory,
                       onExport: _openExport,
+                      onLayers: readOnly || receiving ? null : _openLayers,
                       canvas: isCanvas,
                       onExportPng: _exportPng,
                     );
@@ -5758,6 +5986,7 @@ class _MoreMenu extends StatelessWidget {
     required this.onVersionHistory,
     required this.onExport,
     required this.onPages,
+    required this.onLayers,
     this.canvas = false,
     this.onExportPng,
   });
@@ -5766,6 +5995,7 @@ class _MoreMenu extends StatelessWidget {
   final VoidCallback? onExportPng;
 
   final VoidCallback onPages;
+  final VoidCallback? onLayers;
   final MenuController menu;
 
   final PageViewMode viewMode;
@@ -5817,6 +6047,18 @@ class _MoreMenu extends StatelessWidget {
               icon: const Icon(Icons.grid_view),
               onPressed: onPages,
             ),
+          IconButton(
+            tooltip: l10n.layers,
+            constraints: const BoxConstraints(
+              minWidth: _toolbarHeight,
+              minHeight: _toolbarHeight,
+            ),
+            style: cornerButtonStyle,
+            padding: EdgeInsets.zero,
+            iconSize: 18,
+            icon: const Icon(Icons.layers_outlined),
+            onPressed: onLayers,
+          ),
           MenuAnchor(
             controller: menu,
             style: MenuStyle(

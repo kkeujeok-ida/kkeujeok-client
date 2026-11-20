@@ -2210,4 +2210,81 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get brushFileFull => 'The preset list is full. Delete one first.';
+
+  @override
+  String get layers => 'Layers';
+
+  @override
+  String layerName(int n) {
+    return 'Layer $n';
+  }
+
+  @override
+  String get layerAdd => 'Add layer';
+
+  @override
+  String get layerDuplicate => 'Duplicate layer';
+
+  @override
+  String get layerMergeDown => 'Merge down';
+
+  @override
+  String get layerRename => 'Rename layer';
+
+  @override
+  String get layerDelete => 'Delete layer';
+
+  @override
+  String get layerShow => 'Show layer';
+
+  @override
+  String get layerHide => 'Hide layer';
+
+  @override
+  String layerOpacity(int p) {
+    return 'Opacity $p%';
+  }
+
+  @override
+  String get layerMoveUp => 'Move layer up';
+
+  @override
+  String get layerMoveDown => 'Move layer down';
+
+  @override
+  String get layerActive => 'Active layer';
+
+  @override
+  String get layerSelect => 'Draw on this layer';
+
+  @override
+  String get layerLimit => 'A page has at most 32 layers.';
+
+  @override
+  String get layerLast => 'The last layer cannot be deleted.';
+
+  @override
+  String get layerMergeWarnTitle => 'Merge changes the picture';
+
+  @override
+  String get layerMergeWarnBody =>
+      'The two layers differ in visibility, opacity or blend. Merging keeps the settings of the lower layer. Merge anyway?';
+
+  @override
+  String get layerMergeConfirm => 'Merge';
+
+  @override
+  String get layerMoveTo => 'Move to layer';
+
+  @override
+  String get layerMoveToTitle => 'Move to which layer?';
+
+  @override
+  String get fillSource => 'Fill region from';
+
+  @override
+  String get fillSourceLayer => 'Active layer';
+
+  @override
+  String get fillSourceAll => 'All visible';
 }

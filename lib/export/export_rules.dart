@@ -1,3 +1,4 @@
+import '../model/layers.dart' show layersTrivial;
 import '../model/brush_advanced.dart' show brushAssetRefs, brushBlend;
 import '../model/image_rules.dart' show isAssetHash;
 import '../model/note.dart';
@@ -202,13 +203,15 @@ Map<String, dynamic> exportPlan(
     final ref = isPdf ? p['background'] as Map : null;
     // A page with a tape is one raster (spec/export.md "Answer tape"): its
     // elements, fonts, assets and PDF are not exported as objects.
-    final raster = (p['elements'] as List).any(
-      (e) =>
-          e is Map &&
-          (e['type'] == 'fill' || // a fill is raster like the Epic 35 kinds
-              (e['type'] == 'stroke' &&
-                  (_rasterTools.contains(e['tool']) || _customBrush(e)))),
-    );
+    final raster =
+        !layersTrivial(p) || // layers compose as one raster (spec/layers.md)
+        (p['elements'] as List).any(
+          (e) =>
+              e is Map &&
+              (e['type'] == 'fill' || // a fill is raster like the Epic 35 kinds
+                  (e['type'] == 'stroke' &&
+                      (_rasterTools.contains(e['tool']) || _customBrush(e)))),
+        );
     if (ref != null && !raster) pdfAssets.add(ref['asset'] as String);
     final isCustom = isCustomBackground(p['background']);
     if (isCustom) assets.add((p['background'] as Map)['asset'] as String);

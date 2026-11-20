@@ -10,6 +10,7 @@ import '../model/brush.dart';
 import '../model/brush_advanced.dart';
 import '../model/curve.dart' show opacityPressureCurve;
 import '../model/invert.dart';
+import '../model/layers.dart';
 import '../model/note.dart' show effectivePaper, isCustomBackground;
 import '../model/pressure_curve.dart';
 import '../model/shape.dart' show shapeRings;
@@ -1425,15 +1426,37 @@ class PagePainter extends CustomPainter {
     }
 
     final sp = selPreview?.call();
-    for (final e in els) {
-      final moved = sp != null && e is Map && sp.ids.contains(e['id']);
-      if (moved) {
-        canvas
-          ..save()
-          ..transform(sp.m.storage);
+    void paintEls(Iterable<Object?> list) {
+      for (final e in list) {
+        final moved = sp != null && e is Map && sp.ids.contains(e['id']);
+        if (moved) {
+          canvas
+            ..save()
+            ..transform(sp.m.storage);
+        }
+        paintOne(e);
+        if (moved) canvas.restore();
       }
-      paintOne(e);
-      if (moved) canvas.restore();
+    }
+
+    if (layersTrivial(page)) {
+      paintEls(els);
+    } else {
+      // spec/layers.md `layers.composite`: each layer is drawn as one group,
+      // then composed once with its opacity and blend. Hidden layers draw nothing.
+      for (final g in compositeGroups(page, els)) {
+        final plain = g.opacity == 1 && g.blend == 'normal';
+        if (!plain) {
+          canvas.saveLayer(
+            Rect.fromLTWH(0, 0, w, h),
+            Paint()
+              ..color = Color.fromRGBO(0, 0, 0, g.opacity)
+              ..blendMode = BlendMode.values.byName(brushBlends[g.blend]!.$1),
+          );
+        }
+        paintEls(g.elements);
+        if (!plain) canvas.restore();
+      }
     }
     final d = draft?.call();
     if (d != null && drawableText(d)) paintTextBox(canvas, d, invert: inv);

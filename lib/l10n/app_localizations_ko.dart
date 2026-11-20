@@ -2105,4 +2105,81 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get brushFileFull => '프리셋이 가득 찼어요. 먼저 하나를 지워 주세요.';
+
+  @override
+  String get layers => '레이어';
+
+  @override
+  String layerName(int n) {
+    return '레이어 $n';
+  }
+
+  @override
+  String get layerAdd => '레이어 추가';
+
+  @override
+  String get layerDuplicate => '레이어 복제';
+
+  @override
+  String get layerMergeDown => '아래로 병합';
+
+  @override
+  String get layerRename => '이름 바꾸기';
+
+  @override
+  String get layerDelete => '레이어 삭제';
+
+  @override
+  String get layerShow => '레이어 보이기';
+
+  @override
+  String get layerHide => '레이어 숨기기';
+
+  @override
+  String layerOpacity(int p) {
+    return '불투명도 $p%';
+  }
+
+  @override
+  String get layerMoveUp => '레이어 위로';
+
+  @override
+  String get layerMoveDown => '레이어 아래로';
+
+  @override
+  String get layerActive => '활성 레이어';
+
+  @override
+  String get layerSelect => '이 레이어에 그리기';
+
+  @override
+  String get layerLimit => '레이어는 한 페이지에 최대 32개예요.';
+
+  @override
+  String get layerLast => '마지막 레이어는 지울 수 없어요.';
+
+  @override
+  String get layerMergeWarnTitle => '병합하면 그림이 달라져요';
+
+  @override
+  String get layerMergeWarnBody =>
+      '두 레이어의 표시·불투명도·혼합이 달라서, 병합하면 아래 레이어의 설정을 따라요. 병합할까요?';
+
+  @override
+  String get layerMergeConfirm => '병합';
+
+  @override
+  String get layerMoveTo => '레이어로 이동';
+
+  @override
+  String get layerMoveToTitle => '어느 레이어로 옮길까요?';
+
+  @override
+  String get fillSource => '채울 대상';
+
+  @override
+  String get fillSourceLayer => '활성 레이어';
+
+  @override
+  String get fillSourceAll => '보이는 전체';
 }

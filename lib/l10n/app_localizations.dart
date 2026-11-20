@@ -3919,6 +3919,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The preset list is full. Delete one first.'**
   String get brushFileFull;
+
+  /// No description provided for @layers.
+  ///
+  /// In en, this message translates to:
+  /// **'Layers'**
+  String get layers;
+
+  /// No description provided for @layerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Layer {n}'**
+  String layerName(int n);
+
+  /// No description provided for @layerAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add layer'**
+  String get layerAdd;
+
+  /// No description provided for @layerDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate layer'**
+  String get layerDuplicate;
+
+  /// No description provided for @layerMergeDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge down'**
+  String get layerMergeDown;
+
+  /// No description provided for @layerRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename layer'**
+  String get layerRename;
+
+  /// No description provided for @layerDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete layer'**
+  String get layerDelete;
+
+  /// No description provided for @layerShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show layer'**
+  String get layerShow;
+
+  /// No description provided for @layerHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide layer'**
+  String get layerHide;
+
+  /// No description provided for @layerOpacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Opacity {p}%'**
+  String layerOpacity(int p);
+
+  /// No description provided for @layerMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move layer up'**
+  String get layerMoveUp;
+
+  /// No description provided for @layerMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move layer down'**
+  String get layerMoveDown;
+
+  /// No description provided for @layerActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active layer'**
+  String get layerActive;
+
+  /// No description provided for @layerSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Draw on this layer'**
+  String get layerSelect;
+
+  /// No description provided for @layerLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'A page has at most 32 layers.'**
+  String get layerLimit;
+
+  /// No description provided for @layerLast.
+  ///
+  /// In en, this message translates to:
+  /// **'The last layer cannot be deleted.'**
+  String get layerLast;
+
+  /// No description provided for @layerMergeWarnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge changes the picture'**
+  String get layerMergeWarnTitle;
+
+  /// No description provided for @layerMergeWarnBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The two layers differ in visibility, opacity or blend. Merging keeps the settings of the lower layer. Merge anyway?'**
+  String get layerMergeWarnBody;
+
+  /// No description provided for @layerMergeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get layerMergeConfirm;
+
+  /// No description provided for @layerMoveTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to layer'**
+  String get layerMoveTo;
+
+  /// No description provided for @layerMoveToTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to which layer?'**
+  String get layerMoveToTitle;
+
+  /// No description provided for @fillSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill region from'**
+  String get fillSource;
+
+  /// No description provided for @fillSourceLayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Active layer'**
+  String get fillSourceLayer;
+
+  /// No description provided for @fillSourceAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All visible'**
+  String get fillSourceAll;
 }
 
 class _AppLocalizationsDelegate

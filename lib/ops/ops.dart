@@ -722,8 +722,13 @@ OpResult _erase(
   final items = <Map<String, dynamic>>[];
   final newIds = <String>[];
   final out = <Object?>[];
+  final hidden = hiddenLayerIds(page); // not hit (spec/layers.md UI hooks)
   for (var i = 0; i < els.length; i++) {
     final e = els[i] as Map<String, dynamic>;
+    if (hidden.contains(e['id'])) {
+      out.add(e);
+      continue;
+    }
     // A fill is removed whole when an eraser point is inside it (spec/fill.md).
     final isFill = e['type'] == 'fill';
     final pts = _isStroke(e) ? _strokePoints(e) : null;

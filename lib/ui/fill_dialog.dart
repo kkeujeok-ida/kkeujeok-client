@@ -16,11 +16,17 @@ class FillDialog extends StatefulWidget {
     required this.tolerance,
     required this.gap,
     required this.onChanged,
+    this.allVisible = false,
+    this.onSource,
     this.leftHanded = false,
     this.anchor,
   });
 
   final int tolerance, gap;
+
+  /// Region source (Story 37.10): all visible layers, or the active layer.
+  final bool allVisible;
+  final ValueChanged<bool>? onSource;
   final void Function(int tolerance, int gap) onChanged;
   final bool leftHanded;
   final PenBubbleAnchor Function()? anchor;
@@ -31,6 +37,7 @@ class FillDialog extends StatefulWidget {
 
 class _FillDialogState extends State<FillDialog> {
   late int _tol = widget.tolerance, _gap = widget.gap;
+  late bool _all = widget.allVisible;
 
   Widget _row(String label, int value, int max, void Function(int) set) =>
       Row(
@@ -86,6 +93,31 @@ class _FillDialogState extends State<FillDialog> {
                 const SizedBox(height: KkjTokens.spacing2),
                 _row(l10n.fillTolerance, _tol, 255, (v) => _tol = v),
                 _row(l10n.fillGap, _gap, fillGapMax, (v) => _gap = v),
+                if (widget.onSource != null) ...[
+                  const SizedBox(height: KkjTokens.spacing2),
+                  Semantics(
+                    container: true,
+                    label: l10n.fillSource,
+                    child: SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: [
+                        ButtonSegment(
+                          value: false,
+                          label: Text(l10n.fillSourceLayer),
+                        ),
+                        ButtonSegment(
+                          value: true,
+                          label: Text(l10n.fillSourceAll),
+                        ),
+                      ],
+                      selected: {_all},
+                      onSelectionChanged: (s) {
+                        setState(() => _all = s.first);
+                        widget.onSource!(_all);
+                      },
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

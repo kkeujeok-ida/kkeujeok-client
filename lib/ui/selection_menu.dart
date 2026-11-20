@@ -17,7 +17,7 @@ const _pad = KkjLight.componentsPopoverPadding;
 /// One row like the pen toolbar. Editable: [color] and [width] (strokes only),
 /// copy, cut, delete, aspect lock, the step buttons. Read only: copy alone.
 Size selectionMenuSize({required bool edit, required bool strokes}) {
-  final n = edit ? (strokes ? 9 : 7) : 1;
+  final n = edit ? (strokes ? 10 : 8) : 1;
   return Size(n * _hit + _barPad.horizontal, _hit + _barPad.vertical);
 }
 
@@ -44,11 +44,12 @@ class SelectionMenu extends StatelessWidget {
     this.onWidth,
     this.onCut,
     this.onDelete,
+    this.onMoveLayer,
   });
 
   final bool ratioLock, edit, strokes;
   final VoidCallback onRatioLock, onScaleUp, onScaleDown, onRotate90, onCopy;
-  final VoidCallback? onColor, onWidth, onCut, onDelete;
+  final VoidCallback? onColor, onWidth, onCut, onDelete, onMoveLayer;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +101,8 @@ class SelectionMenu extends StatelessWidget {
               if (edit) ...[
                 button(Icons.content_cut, l10n.cut, onCut!),
                 button(Icons.delete_outline, l10n.delete, onDelete!),
+                if (onMoveLayer != null)
+                  button(Icons.layers_outlined, l10n.layerMoveTo, onMoveLayer!),
                 button(
                   ratioLock ? Icons.lock : Icons.lock_open,
                   l10n.ratioLock,
