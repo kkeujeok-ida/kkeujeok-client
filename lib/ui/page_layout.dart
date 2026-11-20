@@ -3,7 +3,7 @@ import 'dart:ui';
 
 import '../model/page_view_mode.dart';
 
-const pageGap = 24.0;
+const pageGap = 12.0;
 const spineGap = 4.0;
 
 /// A phone is a screen whose shorter side is under 600dp (no two-page there).

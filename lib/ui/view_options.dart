@@ -78,7 +78,7 @@ class _GlyphPainter extends CustomPainter {
 }
 
 /// Top-bar view button (icon = the current combination) with its popover of
-/// icon-only rows (spec/page-view.md UI). [mode] is the effective one.
+/// rows (icon over a noun label) (spec/page-view.md UI). [mode] is the effective one.
 class ViewOptionsButton extends StatelessWidget {
   const ViewOptionsButton({
     super.key,
@@ -115,16 +115,29 @@ class ViewOptionsButton extends StatelessWidget {
         child: InkResponse(
           onTap: () => onChanged(to),
           child: Container(
-            width: KkjTokens.spacingHitMinAndroid,
-            height: KkjTokens.spacingHitMinAndroid,
+            constraints: const BoxConstraints(
+              minWidth: 64,
+              minHeight: KkjTokens.spacingHitMinAndroid,
+            ),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: selected ? fg.withValues(alpha: 0.14) : null,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: CustomPaint(
-              size: const Size.square(24),
-              painter: _GlyphPainter(fg, d: d),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CustomPaint(
+                  size: const Size.square(24),
+                  painter: _GlyphPainter(fg, d: d),
+                ),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 11, color: fg),
+                ),
+              ],
             ),
           ),
         ),

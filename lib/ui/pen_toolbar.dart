@@ -394,16 +394,6 @@ class _PenToolbarState extends State<PenToolbar> {
                 child: ColoredBox(color: Kk.colorBorderHairline),
               ),
             ),
-            _HistoryButton(
-              icon: Icons.undo,
-              tooltip: l10n.undo,
-              onPressed: widget.canUndo ? widget.onUndo : null,
-            ),
-            _HistoryButton(
-              icon: Icons.redo,
-              tooltip: l10n.redo,
-              onPressed: widget.canRedo ? widget.onRedo : null,
-            ),
             Builder(
               builder: (_) {
                 final partial = widget.eraserMode == EraserMode.partial;
@@ -572,29 +562,8 @@ class _ScrollArrow extends StatelessWidget {
   );
 }
 
-class _HistoryButton extends StatelessWidget {
-  const _HistoryButton({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String tooltip;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
-    constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
-    iconSize: _icon,
-    style: _compact,
-    icon: Icon(icon),
-    disabledColor: Kk.colorInkDisabled,
-    onPressed: onPressed,
-  );
-}
-
+// shortcut: `canUndo`/`onUndo` stay on PenToolbar only as the history source
+// the tests read; the buttons live in the editor corner. Drop when tests move.
 /// The handle: long-press and drag moves the bar, a tap opens the position
 /// menu (also a TalkBack custom action).
 class _Handle extends StatelessWidget {

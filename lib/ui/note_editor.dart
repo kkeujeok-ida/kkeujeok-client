@@ -5268,6 +5268,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       onReset: isCanvas && _viewRot != 0
                           ? () => setState(() => _viewRot = 0)
                           : null,
+                      canUndo: !readOnly && !locked && _history.undoDepth > 0,
+                      canRedo: !readOnly && !locked && _history.redoDepth > 0,
+                      onUndo: _undo,
+                      onRedo: _redo,
                     );
                     final right = _MoreMenu(
                       noteId: widget.note.noteId,
@@ -5414,17 +5418,38 @@ class _Corner extends StatelessWidget {
     required this.onBack,
     this.resetTooltip,
     this.onReset,
+    this.canUndo = false,
+    this.canRedo = false,
+    this.onUndo,
+    this.onRedo,
   });
 
   final String tooltip;
   final VoidCallback onBack;
+  final bool canUndo, canRedo;
+  final VoidCallback? onUndo, onRedo;
 
   /// Canvas only, while the view is turned: puts it upright again.
   final String? resetTooltip;
   final VoidCallback? onReset;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    Widget history(IconData icon, String tip, VoidCallback? fn) => IconButton(
+      tooltip: tip,
+      constraints: const BoxConstraints(
+        minWidth: _toolbarHeight,
+        minHeight: _toolbarHeight,
+      ),
+      style: cornerButtonStyle,
+      padding: EdgeInsets.zero,
+      iconSize: 18,
+      disabledColor: Kk.colorInkDisabled,
+      icon: Icon(icon),
+      onPressed: fn,
+    );
+    return DecoratedBox(
     decoration: _cornerDecoration,
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -5441,6 +5466,8 @@ class _Corner extends StatelessWidget {
           icon: const Icon(Icons.arrow_back),
           onPressed: onBack,
         ),
+        history(Icons.undo, l10n.undo, canUndo ? onUndo : null),
+        history(Icons.redo, l10n.redo, canRedo ? onRedo : null),
         if (onReset != null)
           IconButton(
             tooltip: resetTooltip,
@@ -5456,7 +5483,8 @@ class _Corner extends StatelessWidget {
           ),
       ],
     ),
-  );
+    );
+  }
 }
 
 ShapeDecoration get _cornerDecoration => ShapeDecoration(

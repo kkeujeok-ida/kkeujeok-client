@@ -9,24 +9,24 @@ const p = Size(100, 200); // portrait
 const l = Size(200, 100); // landscape
 
 void main() {
-  test('vertical stacks centered with gap 24', () {
+  test('vertical stacks centered with gap 12', () {
     final r = layoutPages([p, l], PageViewMode.vertical);
     expect(r.rects[0], const Rect.fromLTWH(50, 0, 100, 200));
-    expect(r.rects[1], const Rect.fromLTWH(0, 224, 200, 100));
-    expect((r.w, r.h), (200.0, 324.0));
+    expect(r.rects[1], const Rect.fromLTWH(0, 212, 200, 100));
+    expect((r.w, r.h), (200.0, 312.0));
   });
 
   test('horizontal: left to right, centered on the tallest', () {
     final r = layoutPages([p, l, p], PageViewMode.horizontal);
     expect(r.rects[0], const Rect.fromLTWH(0, 0, 100, 200));
-    expect(r.rects[1], const Rect.fromLTWH(124, 50, 200, 100));
-    expect(r.rects[2], const Rect.fromLTWH(348, 0, 100, 200));
-    expect((r.w, r.h), (448.0, 200.0));
+    expect(r.rects[1], const Rect.fromLTWH(112, 50, 200, 100));
+    expect(r.rects[2], const Rect.fromLTWH(324, 0, 100, 200));
+    expect((r.w, r.h), (424.0, 200.0));
   });
 
   List<int> pairs(List<Size> s) {
     final r = layoutPages(s, PageViewMode.twoPage).rects;
-    // Page i starts a new pair when the gap to the previous one is 24.
+    // Page i starts a new pair when the gap to the previous one is 12.
     return [
       for (var i = 0; i < r.length; i++)
         if (i == 0 || r[i].left - r[i - 1].right > 10) i,
@@ -37,8 +37,8 @@ void main() {
     expect(pairs([p, p, p, p, p]), [0, 2, 4]);
     final r = layoutPages([p, p, p, p, p], PageViewMode.twoPage);
     expect(r.rects[1].left - r.rects[0].right, 4);
-    expect(r.rects[2].left - r.rects[1].right, 24);
-    expect(r.w, 5 * 100 + 4 + 4 + 24 * 2);
+    expect(r.rects[2].left - r.rects[1].right, 12);
+    expect(r.w, 5 * 100 + 4 + 4 + 12 * 2);
   });
 
   test('twoPage mixed orientation: (1,2)(3)(4,5), landscape alone', () {
@@ -88,6 +88,6 @@ void main() {
   test('vertical + 2 pages stacks pairs', () {
     final r = layoutPages([p, p, p], const PageViewMode(pages: 2));
     expect(r.rects[1], const Rect.fromLTWH(104, 0, 100, 200));
-    expect(r.rects[2], const Rect.fromLTWH(52, 224, 100, 200));
+    expect(r.rects[2], const Rect.fromLTWH(52, 212, 100, 200));
   });
 }

@@ -678,10 +678,7 @@ OpResult _erase(
     final tape = e['tool'] == 'tape';
     // A tape is touched by its whole band (center line + width / 2) and never split.
     final er = tape ? r + (_d(e['width']) / 2) : r;
-    final tp = pts == null ? null : touchedPoints(pts, path, er);
-    final touched =
-        pts != null &&
-        (tp!.any((t) => t) || touchedSegments(pts, path, er).any((t) => t));
+    final touched = pts != null && touchesStroke(pts, path, er);
     if (!touched) {
       out.add(e);
       continue;

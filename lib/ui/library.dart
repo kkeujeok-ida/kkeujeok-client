@@ -874,7 +874,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         entries.isEmpty &&
         remote.isEmpty &&
         subfolders.isEmpty &&
-        !recv.scanning;
+        !recv.scanning &&
+        // Drive is still being set up: what it holds may be about to show.
+        root.status != RootStatus.preparing;
     // The first-note hint is gone for good once a note exists.
     if (async.hasValue &&
         entries.isNotEmpty &&
@@ -939,6 +941,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         )
       else if (emptyFolder)
         cap(_NewNoteCard(onTap: _newNote)),
+      // The local list is still being read: never show it as empty.
+      if (!failed && !async.hasValue) ...[
+        cap(const _ScanPlaceholder()),
+        cap(const _ScanPlaceholder()),
+      ],
       if (_showScan && recv.scanning) ...[
         cap(const _ScanPlaceholder()),
         cap(const _ScanPlaceholder()),

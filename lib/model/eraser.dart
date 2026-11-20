@@ -75,33 +75,62 @@ double segSegDist(Pt a, Pt b, Pt c, Pt d) {
   );
 }
 
-double _pointPathDist(Pt p, List<Pt> path) {
-  if (path.length == 1) return _dist(p, path[0]);
-  var m = double.infinity;
+// Whether [p] is within [lim] of the path. Same answer as taking the minimum
+// distance, but a segment whose box is farther than [lim] is skipped and the
+// first hit ends the search: the eraser path has hundreds of segments.
+bool _pointNearPath(Pt p, List<Pt> path, double lim) {
+  if (path.length == 1) return _dist(p, path[0]) <= lim;
   for (var i = 0; i + 1 < path.length; i++) {
-    m = math.min(m, pointSegDist(p, path[i], path[i + 1]));
+    final a = path[i], b = path[i + 1];
+    if (p.$1 < math.min(a.$1, b.$1) - lim ||
+        p.$1 > math.max(a.$1, b.$1) + lim ||
+        p.$2 < math.min(a.$2, b.$2) - lim ||
+        p.$2 > math.max(a.$2, b.$2) + lim) {
+      continue;
+    }
+    if (pointSegDist(p, a, b) <= lim) return true;
   }
-  return m;
+  return false;
 }
 
-double _segPathDist(Pt a, Pt b, List<Pt> path) {
-  if (path.length == 1) return pointSegDist(path[0], a, b);
-  var m = double.infinity;
+bool _segNearPath(Pt a, Pt b, List<Pt> path, double lim) {
+  if (path.length == 1) return pointSegDist(path[0], a, b) <= lim;
+  final lx = math.min(a.$1, b.$1) - lim, hx = math.max(a.$1, b.$1) + lim;
+  final ly = math.min(a.$2, b.$2) - lim, hy = math.max(a.$2, b.$2) + lim;
   for (var i = 0; i + 1 < path.length; i++) {
-    m = math.min(m, segSegDist(a, b, path[i], path[i + 1]));
+    final c = path[i], d = path[i + 1];
+    if (math.max(c.$1, d.$1) < lx ||
+        math.min(c.$1, d.$1) > hx ||
+        math.max(c.$2, d.$2) < ly ||
+        math.min(c.$2, d.$2) > hy) {
+      continue;
+    }
+    if (segSegDist(a, b, c, d) <= lim) return true;
   }
-  return m;
+  return false;
+}
+
+/// True when the path touches any point or segment of [pts] (stops at the first).
+bool touchesStroke(List<Pt> pts, List<Pt> path, double r) {
+  final lim = r + _eps;
+  for (final p in pts) {
+    if (_pointNearPath(p, path, lim)) return true;
+  }
+  for (var i = 0; i + 1 < pts.length; i++) {
+    if (_segNearPath(pts[i], pts[i + 1], path, lim)) return true;
+  }
+  return false;
 }
 
 /// Which stroke points the eraser path (radius [r]) touches.
 List<bool> touchedPoints(List<Pt> pts, List<Pt> path, double r) => [
-  for (final p in pts) _pointPathDist(p, path) <= r + _eps,
+  for (final p in pts) _pointNearPath(p, path, r + _eps),
 ];
 
 /// Which segments `i -> i+1` the path touches (length `pts.length - 1`).
 List<bool> touchedSegments(List<Pt> pts, List<Pt> path, double r) => [
   for (var i = 0; i + 1 < pts.length; i++)
-    _segPathDist(pts[i], pts[i + 1], path) <= r + _eps,
+    _segNearPath(pts[i], pts[i + 1], path, r + _eps),
 ];
 
 /// Index lists of the pieces left after erasing; pieces of one point are dropped.
@@ -168,8 +197,7 @@ List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
         ? r + ((e['width'] as num?)?.toDouble() ?? 0) / 2
         : r;
     if (pts == null ||
-        !(touchedPoints(pts, path, er).any((t) => t) ||
-            touchedSegments(pts, path, er).any((t) => t))) {
+        !touchesStroke(pts, path, er)) {
       out.add(e);
       continue;
     }
