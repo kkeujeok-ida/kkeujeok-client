@@ -1860,7 +1860,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   final _layerTick = ValueNotifier<int>(0);
   // Paint bucket region source (spec/fill.md, 37.10): the active layer only,
   // or everything visible (the Epic 35 screen-based behaviour).
-  bool _fillAllVisible = false;
+  bool _fillAllVisible = true;
 
   Map<String, dynamic>? _pageById(String? id) =>
       _pages.where((p) => p['id'] == id).firstOrNull;
