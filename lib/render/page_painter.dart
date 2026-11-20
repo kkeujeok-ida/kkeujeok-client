@@ -403,7 +403,9 @@ void fillAlphaPieces(
 }
 
 Path polygonsPath(Object? tool, List<List<List<double>>> polys) =>
-    tool == 'highlighter' ? highlighterPath(polys) : outlinePath(polys.first);
+    tool == 'highlighter'
+    ? highlighterPath(polys)
+    : outlinePath(polys.first, flat: tool == 'tape' || tool == 'marker');
 
 /// The default layer alpha of a one-layer pen-like band: the marker's 0.8
 /// (spec/brush-kinds.md); [brushDraw] alpha is relative to it.

@@ -2100,7 +2100,12 @@ class PenPreviewPainter extends CustomPainter {
     }
     fillStroke(
       canvas,
-      pen.isHighlighter ? highlighterPath(rects) : outlinePath(polygon),
+      pen.isHighlighter
+          ? highlighterPath(rects)
+          : outlinePath(
+              polygon,
+              flat: pen.tool == 'tape' || pen.tool == 'marker',
+            ),
       pen.color,
       highlighter: pen.isHighlighter,
     );

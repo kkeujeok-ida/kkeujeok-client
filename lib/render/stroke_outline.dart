@@ -464,8 +464,46 @@ double _pressure(bool usePressure, List p, PressureCurve? curve) {
 /// The polygon as a path; fill it non-zero. Long outlines go through the edge
 /// midpoints as quadratic curves, so no corner shows; a 4-point tape square
 /// stays square.
-Path outlinePath(List<List<double>> polygon) {
+///
+/// A stroke polygon (left side, end cap, right side reversed, start cap; [flat]:
+/// no caps) self-crosses on the inner side of a sharp turn, and non-zero fill
+/// then leaves holes. So it is drawn as one same-way quad per segment plus a
+/// disc at each end and each sharp joint. A 16-point circle goes the old way.
+Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
   final n = polygon.length;
+  final cap = flat ? 0 : 7, sides = (n - 2 * cap) ~/ 2;
+  if (n >= 8 && sides >= 2 && !(n == 16 && !flat)) {
+    List<double> l(int i) => polygon[i];
+    List<double> r(int i) => polygon[2 * sides + cap - 1 - i];
+    Offset c(int i) =>
+        Offset((l(i)[0] + r(i)[0]) / 2, (l(i)[1] + r(i)[1]) / 2);
+    double rad(int i) =>
+        math.sqrt(math.pow(l(i)[0] - r(i)[0], 2) + math.pow(l(i)[1] - r(i)[1], 2)) /
+        2;
+    final path = Path();
+    for (var i = 0; i + 1 < sides; i++) {
+      final q = [l(i), l(i + 1), r(i + 1), r(i)];
+      var area = 0.0;
+      for (var k = 0; k < 4; k++) {
+        final a = q[k], b = q[(k + 1) % 4];
+        area += a[0] * b[1] - b[0] * a[1];
+      }
+      final pts = [for (final p in q) Offset(p[0], p[1])];
+      path.addPolygon(area < 0 ? pts.reversed.toList() : pts, true);
+    }
+    for (var i = 0; i < sides; i++) {
+      var sharp = i == 0 || i == sides - 1;
+      if (!sharp) {
+        final a = c(i) - c(i - 1), b = c(i + 1) - c(i);
+        final d = a.distance * b.distance;
+        sharp = d > 1e-9 && (a.dx * b.dx + a.dy * b.dy) / d < 0.98;
+      }
+      if (sharp && !flat) {
+        path.addOval(Rect.fromCircle(center: c(i), radius: rad(i)));
+      }
+    }
+    return path..fillType = PathFillType.nonZero;
+  }
   if (n < 8) {
     return Path()
       ..addPolygon([for (final p in polygon) Offset(p[0], p[1])], true);
