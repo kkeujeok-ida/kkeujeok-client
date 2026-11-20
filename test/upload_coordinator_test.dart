@@ -337,4 +337,16 @@ void main() {
     await coordinator.reconnected();
     expect(await env.store.read(noteId), isNull);
   });
+
+  test('deleteNotes hides at once; the uploads run on afterwards', () async {
+    await env.save(makeNote());
+    var hidden = 0;
+    await coordinator.deleteNotes([noteId], onHidden: () => hidden++);
+    expect(hidden, 1);
+    expect(env.info.pendingTrash, isTrue);
+    for (var i = 0; i < 100 && await env.store.read(noteId) != null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(await env.store.read(noteId), isNull);
+  });
 }

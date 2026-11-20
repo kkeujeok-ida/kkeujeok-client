@@ -330,15 +330,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final trash = ref.read(trashServiceProvider);
     final messenger = ScaffoldMessenger.of(context);
     _clearSelect();
-    for (final id in folderIds) {
-      await tree.delete(id);
-    }
-    if (ids.isNotEmpty) {
-      await _trashNotes(
-        ids,
-        mixed ? l.itemsDeleted(total) : l.notesDeleted(ids.length),
-      );
-    }
+    await Future.wait([
+      for (final id in folderIds) tree.delete(id),
+      if (ids.isNotEmpty)
+        _trashNotes(
+          ids,
+          mixed ? l.itemsDeleted(total) : l.notesDeleted(ids.length),
+        ),
+    ]);
     if (folderIds.isEmpty || !mounted) return;
     if (ids.isNotEmpty) return; // the notes' snackbar carries [복구]
     messenger
@@ -698,9 +697,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final tree = ref.read(folderTreeProvider.notifier);
     final receiver = ref.read(noteReceiverProvider);
     final messenger = ScaffoldMessenger.of(context);
-    for (final id in ids) {
-      await coordinator.deleteNote(id, onHidden: notifier.reload);
-    }
+    await coordinator.deleteNotes(ids, onHidden: notifier.reload);
     if (!mounted) return;
     messenger
       ..hideCurrentSnackBar()

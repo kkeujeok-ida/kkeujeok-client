@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -302,6 +303,24 @@ class UploadCoordinator {
     if (!await uploader.markTrash(noteId)) return;
     onHidden?.call();
     await _one(noteId);
+  }
+
+  /// Many notes: all are marked at once, [onHidden] runs once (one redraw),
+  /// then the uploads and Drive moves run on in the background.
+  Future<void> deleteNotes(
+    List<String> noteIds, {
+    void Function()? onHidden,
+  }) async {
+    final marked = <String>[];
+    await Future.wait([
+      for (final id in noteIds)
+        uploader.markTrash(id).then((ok) {
+          if (ok) marked.add(id);
+        }),
+    ]);
+    if (marked.isEmpty) return;
+    onHidden?.call();
+    unawaited(Future.wait(marked.map(_one)));
   }
 
   /// [되돌리기] of a delete: true when the mark was still there (nothing was
