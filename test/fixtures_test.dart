@@ -961,6 +961,10 @@ final Map<String, void Function(Case)> runners = {
   'note.penKinds': (c) => runners['note.formatVersion']!(c),
   'note.brushKinds': (c) => runners['note.formatVersion']!(c),
   'note.fill': (c) => runners['note.formatVersion']!(c),
+  'fill.pick': (c) {
+    final p = ((c['input'] as Map)['rgba'] as List).cast<int>();
+    _same({'color': fillPick(p[0], p[1], p[2], p[3])}, c['expected']);
+  },
   'fill.region': (c) {
     final i = c['input'] as Map<String, dynamic>;
     final w = i['width'] as int, h = i['height'] as int;
@@ -1471,8 +1475,7 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Story 35.8: the eyedropper rule; its runner arrives with 35.11.
-  'fill.pick',
+  // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
 

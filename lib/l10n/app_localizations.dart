@@ -1730,6 +1730,18 @@ abstract class AppLocalizations {
   /// **'Paint bucket'**
   String get fillTool;
 
+  /// No description provided for @eyedropperTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyedropper'**
+  String get eyedropperTool;
+
+  /// No description provided for @eyedropperTransparent.
+  ///
+  /// In en, this message translates to:
+  /// **'That spot is transparent, so the color was not changed.'**
+  String get eyedropperTransparent;
+
   /// No description provided for @fillOptionsTitle.
   ///
   /// In en, this message translates to:

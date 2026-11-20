@@ -887,6 +887,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get fillTool => '페인트통';
 
   @override
+  String get eyedropperTool => '스포이트';
+
+  @override
+  String get eyedropperTransparent => '투명한 곳이라 색을 바꾸지 않았어요.';
+
+  @override
   String get fillOptionsTitle => '페인트통 설정';
 
   @override

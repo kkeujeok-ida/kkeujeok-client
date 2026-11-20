@@ -945,6 +945,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fillTool => 'Paint bucket';
 
   @override
+  String get eyedropperTool => 'Eyedropper';
+
+  @override
+  String get eyedropperTransparent =>
+      'That spot is transparent, so the color was not changed.';
+
+  @override
   String get fillOptionsTitle => 'Paint bucket options';
 
   @override

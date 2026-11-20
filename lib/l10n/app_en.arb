@@ -465,6 +465,8 @@
   "textTool": "Text",
   "eraserTool": "Eraser",
   "fillTool": "Paint bucket",
+  "eyedropperTool": "Eyedropper",
+  "eyedropperTransparent": "That spot is transparent, so the color was not changed.",
   "fillOptionsTitle": "Paint bucket options",
   "fillTolerance": "Tolerance",
   "fillGap": "Close gaps",

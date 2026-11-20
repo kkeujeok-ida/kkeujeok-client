@@ -122,7 +122,7 @@ bool _stylusSeen = false;
 @visibleForTesting
 void resetStylusSeen() => _stylusSeen = false;
 
-enum _Tool { pen, lasso, text, eraser, shape, fill }
+enum _Tool { pen, lasso, text, eraser, shape, fill, pick }
 
 enum _XKind { move, scale, rotate, width, reshape }
 
@@ -280,6 +280,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   final _shapeBtn = GlobalKey();
   final _eraserBtn = GlobalKey();
   final _fillBtn = GlobalKey();
+  final _pickBtn = GlobalKey();
   // Paint bucket options (spec/fill.md): a device choice, not stored in the note.
   int _fillTol = 16, _fillGap = 0;
   List<num>? _holdAnchor;
@@ -1668,9 +1669,79 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     );
   }
 
+  /// Eyedropper button: just picks the tool (it has no options).
+  void _pickBtnTap() {
+    if (_pointer != null || _mode != _Mode.none || _leaving) return;
+    _setTool(_Tool.pick);
+  }
+
+  // The eyedropper press going on (spec/fill.md `fill.pick`): the Light raster
+  // of the page under the finger is read at the finger, a loupe shows it.
+  _Pick? _pick;
+
+  void _pickBegin(PointerDownEvent e, Offset doc, String pageId) {
+    final i = _pages.indexWhere((p) => p['id'] == pageId);
+    if (i < 0) return;
+    final page = _canvasShown(_pages[i]);
+    final w = (page['width'] as num).toDouble();
+    final h = (page['height'] as num).toDouble();
+    final scale = math.min(2.0, math.sqrt(4e6 / (w * h)));
+    final pk = _pick =
+        _Pick(
+            e.pointer,
+            _pageOrigin(pageId),
+            scale,
+            (w * scale).ceil(),
+            (h * scale).ceil(),
+          )
+          ..doc = doc
+          ..screen = _raw[e.pointer] ?? e.localPosition;
+    pk.loaded = () async {
+      try {
+        final bg = page['background'];
+        final pdf = isPdfBackground(bg)
+            ? await _assetStore.pdfPath((bg as Map)['asset'] as String)
+            : null;
+        pk.px = await renderPageRaster(
+          page,
+          pk.w,
+          pk.h,
+          readAsset: (hash) async {
+            final b = await _assetStore.read(hash);
+            return b == null ? null : Uint8List.fromList(b);
+          },
+          pdfPath: pdf == null ? null : (_) => pdf,
+          scale: scale,
+          keepAlpha: true,
+        );
+      } catch (_) {}
+      if (mounted) _tick.value++;
+    }();
+    _tick.value++;
+  }
+
+  /// The press ended: the colour under it becomes the pen colour.
+  Future<void> _pickEnd(_Pick pk) async {
+    await pk.loaded;
+    if (_pick == pk) _pick = null;
+    _tick.value++;
+    if (!mounted) return;
+    final l10n = AppLocalizations.of(context);
+    final px = pk.px, o = pk.pixel();
+    if (px == null) return _snack(l10n.fillFailed);
+    final c = o == null
+        ? null
+        : fillPick(px[o], px[o + 1], px[o + 2], px[o + 3]);
+    if (c == null) return _snack(l10n.eyedropperTransparent);
+    unawaited(_slots.setColor(ref.read(selectedPenSlotProvider), c));
+    ref.read(recentPenColorsProvider.notifier).useColor(c);
+  }
+
   /// A paint bucket tap: rasters the page in Light colors, finds the region
   /// (`fill.region`) and adds one `fill` element (one undo step).
-  Future<void> _fillTapped(({int pointer, String pageId, Offset page}) tt) async {
+  Future<void> _fillTapped(
+    ({int pointer, String pageId, Offset page}) tt,
+  ) async {
     final l10n = AppLocalizations.of(context);
     final pageId = tt.pageId;
     final i = _pages.indexWhere((p) => p['id'] == pageId);
@@ -3405,7 +3476,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         }
         // Pen only: a finger just pans, except for a text-tool tap.
         final penOnly = _penOnly;
-        if ((!penOnly || _tool == _Tool.text || _tool == _Tool.fill) &&
+        if ((!penOnly ||
+                _tool == _Tool.text ||
+                _tool == _Tool.fill ||
+                _tool == _Tool.pick) &&
             at >= 0) {
           _mode = _Mode.touchStroke;
           _begin(e, p, at);
@@ -3429,6 +3503,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       case _Mode.touchStroke:
         if (_touches.length == 2 && e.timeStamp - _firstDown <= _secondFinger) {
           _discardStroke();
+          _pick = null;
           _startGesture(_firstId, e.pointer);
         } // later fingers are ignored; the stroke goes on
       case _Mode.ignored
@@ -3907,7 +3982,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     // stroke; a finger may still pinch.
     final target = _pages[index];
     // Selecting (to copy) works on read-only and locked pages too.
-    final select = _tool == _Tool.lasso;
+    final select = _tool == _Tool.lasso || _tool == _Tool.pick;
     if (!select && _history.isLocked(target['id'] as String?)) {
       _blocked();
       _mode = _mode == _Mode.touchStroke ? _Mode.touchIdle : _Mode.ignored;
@@ -3917,6 +3992,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     // 3.17).
     if (!select && (_receiving || _readOnly)) {
       _mode = _Mode.ignored;
+      return;
+    }
+    if (_tool == _Tool.pick) {
+      _pickBegin(e, doc, target['id'] as String);
       return;
     }
     if (_tool == _Tool.text || _tool == _Tool.fill) {
@@ -4332,6 +4411,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _tapPointer = -1;
       _textTap = null;
     }
+    final pk = _pick;
+    if (pk != null && pk.pointer == e.pointer) {
+      pk.doc = _vp!.toPage(e.localPosition);
+      pk.screen = _raw[e.pointer] ?? e.localPosition;
+      _tick.value++;
+    }
     if (_touches.containsKey(e.pointer)) {
       _touches[e.pointer] = e.localPosition;
       if (_mode == _Mode.gesture && (e.pointer == _gA || e.pointer == _gB)) {
@@ -4422,6 +4507,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         _xf == null) {
       _fingerTapSelect(e.localPosition);
     }
+    final pk = _pick;
+    if (pk != null && pk.pointer == e.pointer) {
+      pk.doc = _vp?.toPage(e.localPosition) ?? pk.doc;
+      if (_leaving || _mode == _Mode.gesture) {
+        _pick = null;
+        _tick.value++;
+      } else {
+        unawaited(_pickEnd(pk));
+      }
+    }
     final tt = _textTap;
     if (tt != null && tt.pointer == e.pointer) {
       _textTap = null;
@@ -4488,6 +4583,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (e.pointer == _tapPointer) _tapPointer = -1;
     if (e.pointer == _tapeTap?.pointer) _tapeTap = null;
     if (_textTap?.pointer == e.pointer) _textTap = null;
+    if (_pick?.pointer == e.pointer) {
+      _pick = null;
+      _tick.value++;
+    }
     if (_spA >= 0 && (e.pointer == _spA || e.pointer == _spB)) {
       _spA = -1; // a cancelled gesture changes nothing
       _spB = -1;
@@ -5144,6 +5243,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                         ),
                 ),
               ),
+              if (page != null)
+                ValueListenableBuilder<int>(
+                  valueListenable: _tick,
+                  builder: (_, _, _) => _pick == null
+                      ? const SizedBox.shrink()
+                      : IgnorePointer(child: _PickLoupe(_pick!)),
+                ),
               if (page != null) ..._retryButtons(l10n),
               if (page != null) _pullIndicator(l10n),
               if (_showLatest)
@@ -5516,6 +5622,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       onFill: readOnly || receiving || locked
                           ? null
                           : _fillBtnTap,
+                      eyedropperSelected: _tool == _Tool.pick,
+                      eyedropperKey: _pickBtn,
+                      onEyedropper: _pickBtnTap,
                       onImage: readOnly || receiving || locked
                           ? null
                           : _chooseImage,
@@ -5574,27 +5683,12 @@ class _Corner extends StatelessWidget {
       onPressed: fn,
     );
     return DecoratedBox(
-    decoration: _cornerDecoration,
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          tooltip: tooltip,
-          constraints: const BoxConstraints(
-            minWidth: _toolbarHeight,
-            minHeight: _toolbarHeight,
-          ),
-          style: cornerButtonStyle,
-          padding: EdgeInsets.zero,
-          iconSize: 18,
-          icon: const Icon(Icons.arrow_back),
-          onPressed: onBack,
-        ),
-        history(Icons.undo, l10n.undo, canUndo ? onUndo : null),
-        history(Icons.redo, l10n.redo, canRedo ? onRedo : null),
-        if (onReset != null)
+      decoration: _cornerDecoration,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           IconButton(
-            tooltip: resetTooltip,
+            tooltip: tooltip,
             constraints: const BoxConstraints(
               minWidth: _toolbarHeight,
               minHeight: _toolbarHeight,
@@ -5602,11 +5696,26 @@ class _Corner extends StatelessWidget {
             style: cornerButtonStyle,
             padding: EdgeInsets.zero,
             iconSize: 18,
-            icon: const Icon(Icons.screen_rotation_alt),
-            onPressed: onReset,
+            icon: const Icon(Icons.arrow_back),
+            onPressed: onBack,
           ),
-      ],
-    ),
+          history(Icons.undo, l10n.undo, canUndo ? onUndo : null),
+          history(Icons.redo, l10n.redo, canRedo ? onRedo : null),
+          if (onReset != null)
+            IconButton(
+              tooltip: resetTooltip,
+              constraints: const BoxConstraints(
+                minWidth: _toolbarHeight,
+                minHeight: _toolbarHeight,
+              ),
+              style: cornerButtonStyle,
+              padding: EdgeInsets.zero,
+              iconSize: 18,
+              icon: const Icon(Icons.screen_rotation_alt),
+              onPressed: onReset,
+            ),
+        ],
+      ),
     );
   }
 }
@@ -5975,3 +6084,149 @@ FillOutline _runFill((Uint8List, int, int, int, int, String, int, int) a) =>
       tolerance: a.$7,
       gap: a.$8,
     );
+
+/// One eyedropper press: the page raster (null until drawn) and the finger.
+class _Pick {
+  _Pick(this.pointer, this.origin, this.scale, this.w, this.h);
+  final int pointer;
+  final Offset origin;
+  final double scale;
+  final int w, h;
+  Uint8List? px;
+  Future<void>? loaded;
+  Offset doc = Offset.zero, screen = Offset.zero;
+
+  /// Pixel under the finger, or null off the page.
+  (int, int)? get xy {
+    final at = doc - origin;
+    final x = (at.dx * scale).floor(), y = (at.dy * scale).floor();
+    return x < 0 || y < 0 || x >= w || y >= h ? null : (x, y);
+  }
+
+  /// Byte offset of that pixel, or null.
+  int? pixel() {
+    final p = xy;
+    return p == null || px == null ? null : (p.$2 * w + p.$1) * 4;
+  }
+}
+
+/// The loupe: the pixels around the finger magnified in a circle, and a chip
+/// with the colour a release would pick.
+class _PickLoupe extends StatelessWidget {
+  const _PickLoupe(this.pk);
+  final _Pick pk;
+
+  static const _r = 44.0, _cells = 9;
+
+  @override
+  Widget build(BuildContext context) {
+    final px = pk.px, o = pk.pixel();
+    final hex = px == null || o == null
+        ? null
+        : fillPick(px[o], px[o + 1], px[o + 2], px[o + 3]);
+    final up = pk.screen.dy > 2 * _r + 90; // above the finger, else below
+    final c = Offset(pk.screen.dx, pk.screen.dy + (up ? -_r - 56 : _r + 56));
+    return Stack(
+      children: [
+        Positioned(
+          left: c.dx - _r,
+          top: c.dy - _r,
+          width: 2 * _r,
+          height: 2 * _r,
+          child: CustomPaint(painter: _LoupePainter(pk)),
+        ),
+        Positioned(
+          left: c.dx - 40,
+          top: c.dy + (up ? _r + 4 : -_r - 28),
+          width: 80,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              border: Border.all(color: Colors.black26),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: hex == null
+                          ? Colors.transparent
+                          : Color(
+                              int.parse('ff${hex.substring(1)}', radix: 16),
+                            ),
+                      border: Border.all(color: Colors.black38),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  hex ?? '--',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.black87,
+                    decoration: TextDecoration.none,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LoupePainter extends CustomPainter {
+  _LoupePainter(this.pk);
+  final _Pick pk;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero), r = size.width / 2;
+    canvas.save();
+    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
+    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
+    final px = pk.px, p = pk.xy;
+    if (px != null && p != null) {
+      const n = _PickLoupe._cells;
+      final cell = size.width / n;
+      for (var j = 0; j < n; j++) {
+        for (var i = 0; i < n; i++) {
+          final x = p.$1 + i - n ~/ 2, y = p.$2 + j - n ~/ 2;
+          if (x < 0 || y < 0 || x >= pk.w || y >= pk.h) continue;
+          final o = (y * pk.w + x) * 4;
+          canvas.drawRect(
+            Rect.fromLTWH(i * cell, j * cell, cell, cell),
+            Paint()
+              ..color = Color.fromARGB(px[o + 3], px[o], px[o + 1], px[o + 2]),
+          );
+        }
+      }
+      canvas.drawRect(
+        Rect.fromCenter(center: c, width: cell, height: cell),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = Colors.black,
+      );
+    }
+    canvas.restore();
+    canvas.drawCircle(
+      c,
+      r - 1,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = Colors.black54,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_LoupePainter old) => true;
+}

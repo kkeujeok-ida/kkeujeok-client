@@ -73,6 +73,9 @@ class PenToolbar extends StatefulWidget {
     this.fillSelected = false,
     this.fillKey,
     this.onFill,
+    this.eyedropperSelected = false,
+    this.eyedropperKey,
+    this.onEyedropper,
     this.onImage,
   });
 
@@ -143,6 +146,11 @@ class PenToolbar extends StatefulWidget {
   final bool fillSelected;
   final GlobalKey? fillKey;
   final VoidCallback? onFill;
+
+  /// [스포이트]: a tap picks the tool; a press on the page reads one colour.
+  final bool eyedropperSelected;
+  final GlobalKey? eyedropperKey;
+  final VoidCallback? onEyedropper;
 
   /// [이미지]: opens the gallery / camera choice. Null disables it.
   final VoidCallback? onImage;
@@ -506,6 +514,23 @@ class _PenToolbarState extends State<PenToolbar> {
               iconSize: _icon,
               icon: const Icon(Icons.format_color_fill),
               onPressed: widget.onFill,
+            ),
+            IconButton(
+              key: widget.eyedropperKey,
+              tooltip: l10n.eyedropperTool,
+              isSelected: widget.eyedropperSelected,
+              constraints: const BoxConstraints(
+                minWidth: _hit,
+                minHeight: _hit,
+              ),
+              style: _compact.copyWith(
+                backgroundColor: WidgetStatePropertyAll(
+                  widget.eyedropperSelected ? Kk.colorAccentSoft : null,
+                ),
+              ),
+              iconSize: _icon,
+              icon: const Icon(Icons.colorize),
+              onPressed: widget.onEyedropper,
             ),
             IconButton(
               tooltip: l10n.imageTool,
@@ -1902,7 +1927,14 @@ class _ColorCell extends StatelessWidget {
 }
 
 // The kind buttons of the pen popover, two rows (spec/brush-kinds.md).
-const _kindRow1 = ['pen', 'highlighter', 'fountain', 'pencil', 'tape', 'marker'];
+const _kindRow1 = [
+  'pen',
+  'highlighter',
+  'fountain',
+  'pencil',
+  'tape',
+  'marker',
+];
 const _kindRow2 = [
   'airbrush',
   'paintbrush',

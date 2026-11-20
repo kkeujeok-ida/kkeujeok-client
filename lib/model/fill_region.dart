@@ -57,16 +57,16 @@ FillOutline fillRegion({
   int total(List<List<List<int>>> ls) => ls.fold(0, (a, l) => a + l.length);
   if (total(loops) <= maxPoints) return FillOutline(loops);
   for (final eps in _epsilons) {
-    final r = [
-      for (final l in loops) _simplifyLoop(l, eps),
-    ].where((l) => l.length >= 3).toList();
+    final r = [for (final l in loops) _simplifyLoop(l, eps)]
+        .where((l) => l.length >= 3)
+        .toList();
     if (r.isNotEmpty && total(r) <= maxPoints) {
       return FillOutline(r, simplified: true);
     }
   }
-  loops = [
-    for (final l in loops) _simplifyLoop(l, _epsilons.last),
-  ].where((l) => l.length >= 3).toList();
+  loops = [for (final l in loops) _simplifyLoop(l, _epsilons.last)]
+      .where((l) => l.length >= 3)
+      .toList();
   while (loops.length > 1 && total(loops) > maxPoints) {
     loops.removeLast();
   }
@@ -163,7 +163,8 @@ List<List<List<int>>> _contours(Uint8List m, int w, int h) {
     ed.add(d);
   }
 
-  bool at(int x, int y) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] == 1;
+  bool at(int x, int y) =>
+      x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] == 1;
   for (var y = 0; y < h; y++) {
     for (var x = 0; x < w; x++) {
       if (!at(x, y)) continue;
@@ -268,3 +269,9 @@ List<List<List<num>>> fillPathToPage(
       for (final p in l) [round2(ox + p[0] / scale), round2(oy + p[1] / scale)],
     ],
 ];
+
+/// spec rule `fill.pick`: the colour of one composite pixel; alpha 0 gives
+/// null (the colour stays), else the raw RGB, lower-case.
+String? fillPick(int r, int g, int b, int a) => a == 0
+    ? null
+    : '#${[r, g, b].map((v) => v.toRadixString(16).padLeft(2, '0')).join()}';
