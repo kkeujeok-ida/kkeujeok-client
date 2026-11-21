@@ -213,6 +213,63 @@ void _penIcon(Case c) {
   }, c['expected']);
 }
 
+/// The engine, tip, texture and stamps of one `brush.advanced.stamps` input.
+Map<String, Object?> _advStampsRun(
+  Map<String, dynamic> m,
+  Map<String, dynamic> i,
+) {
+  final tool = (m['tool'] ?? i['tool']) as String;
+  final a = brushAdvanced(tool, m['brush']);
+  const band = ['highlighter', 'tape', 'marker'];
+  var texture = a.texture.kind;
+  if (texture == 'asset' && !(m['textureReady'] as bool? ?? true)) {
+    texture = tool == 'pencil' ? 'pencil' : 'none';
+  }
+  if (band.contains(tool)) {
+    return {'engine': 'polygon', 'tip': null, 'texture': 'none', 'stamps': []};
+  }
+  final tipOn = a.tip != null && (m['tipReady'] as bool? ?? true);
+  final kind = stampKinds[tool];
+  final isKind = kind != null && tool != 'pencil';
+  Object? tip;
+  if (isKind || tipOn || texture == 'pencil') {
+    tip = tipOn
+        ? {'source': 'asset', 'asset': a.tip!.asset, 'flip': a.tip!.flip}
+        : {'source': kind?.tip ?? 'grain'};
+  } else {
+    return {'engine': 'polygon', 'tip': null, 'texture': texture, 'stamps': []};
+  }
+  final plan = stampPlan(tool, m['brush'], tipReady: tipOn);
+  final st = pencilStampsV2(
+    tool: tool,
+    id: m['id'] as String,
+    width: (m['width'] as num).toDouble(),
+    usePressure: m['usePressure'] as bool,
+    points: m['points'] as List,
+    density: ((m['density'] as num?) ?? 1).toDouble(),
+    opacityFactor: ((m['opacityFactor'] as num?) ?? 1).toDouble(),
+    live: m['live'] as bool? ?? false,
+    row: plan.row,
+    adv: plan.adv,
+  );
+  return {
+    'engine': 'stamps',
+    'tip': tip,
+    'texture': texture,
+    'stamps': [
+      for (final t in st)
+        {
+          'x': t.x,
+          'y': t.y,
+          'size': t.size,
+          'angle': t.angle,
+          'alpha': t.alpha,
+          'variant': t.variant,
+        },
+    ],
+  };
+}
+
 final Map<String, void Function(Case)> runners = {
   'number.round2': (c) {
     final input = c['input'], expected = c['expected'];
@@ -1099,68 +1156,7 @@ final Map<String, void Function(Case)> runners = {
   'brush.advanced.stamps': (c) {
     final i = c['input'] as Map<String, dynamic>;
     final tol = (c['tolerance'] as num).toDouble();
-    Map<String, Object?> run(Map<String, dynamic> m) {
-      final tool = (m['tool'] ?? i['tool']) as String;
-      final a = brushAdvanced(tool, m['brush']);
-      const band = ['highlighter', 'tape', 'marker'];
-      var texture = a.texture.kind;
-      if (texture == 'asset' && !(m['textureReady'] as bool? ?? true)) {
-        texture = tool == 'pencil' ? 'pencil' : 'none';
-      }
-      if (band.contains(tool)) {
-        return {
-          'engine': 'polygon',
-          'tip': null,
-          'texture': 'none',
-          'stamps': [],
-        };
-      }
-      final tipOn = a.tip != null && (m['tipReady'] as bool? ?? true);
-      final kind = stampKinds[tool];
-      final isKind = kind != null && tool != 'pencil';
-      Object? tip;
-      if (isKind || tipOn || texture == 'pencil') {
-        tip = tipOn
-            ? {'source': 'asset', 'asset': a.tip!.asset, 'flip': a.tip!.flip}
-            : {'source': kind?.tip ?? 'grain'};
-      } else {
-        return {
-          'engine': 'polygon',
-          'tip': null,
-          'texture': texture,
-          'stamps': [],
-        };
-      }
-      final plan = stampPlan(tool, m['brush'], tipReady: tipOn);
-      final st = pencilStampsV2(
-        tool: tool,
-        id: m['id'] as String,
-        width: (m['width'] as num).toDouble(),
-        usePressure: m['usePressure'] as bool,
-        points: m['points'] as List,
-        density: ((m['density'] as num?) ?? 1).toDouble(),
-        opacityFactor: ((m['opacityFactor'] as num?) ?? 1).toDouble(),
-        live: m['live'] as bool? ?? false,
-        row: plan.row,
-        adv: plan.adv,
-      );
-      return {
-        'engine': 'stamps',
-        'tip': tip,
-        'texture': texture,
-        'stamps': [
-          for (final t in st)
-            {
-              'x': t.x,
-              'y': t.y,
-              'size': t.size,
-              'angle': t.angle,
-              'alpha': t.alpha,
-              'variant': t.variant,
-            },
-        ],
-      };
-    }
+    Map<String, Object?> run(Map<String, dynamic> m) => _advStampsRun(m, i);
 
     final want = c['expected'] as Map<String, dynamic>;
     if (i['fn'] == 'prefixOf') {
@@ -1179,6 +1175,18 @@ final Map<String, void Function(Case)> runners = {
       return;
     }
     _near(run(i), want, tol);
+  },
+  'brush.jitter': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final got = [
+      for (final t in _advStampsRun(i, i)['stamps'] as List)
+        (t as Map)['angle'],
+    ];
+    _near(
+      {'angles': got},
+      c['expected'] as Map<String, dynamic>,
+      (c['tolerance'] as num).toDouble(),
+    );
   },
   'brush.advanced.stabilize': (c) {
     final i = c['input'] as Map<String, dynamic>;

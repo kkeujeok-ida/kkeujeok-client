@@ -30,6 +30,17 @@ typedef PencilStamp = ({
   double alpha,
 });
 
+/// The murmur3 finalizer: neighbouring stamp seeds give unlike draws.
+int _fmix32(int h) {
+  h &= 0xFFFFFFFF;
+  h ^= h >> 16;
+  h = (h * 0x85ebca6b) & 0xFFFFFFFF;
+  h ^= h >> 13;
+  h = (h * 0xc2b2ae35) & 0xFFFFFFFF;
+  h ^= h >> 16;
+  return h;
+}
+
 double _round2(double v) => (v * 100).roundToDouble() / 100;
 
 /// The stamps of a pencil stroke (`stroke.texture.pencilStamps`). [curve] and
@@ -165,13 +176,146 @@ typedef StampKind = ({
 });
 
 const stampKinds = <String, StampKind>{
-  'pencil': (tip: 'grain', v: 3, minR: 0.6, maxR: 1.3, sizeMul: 1.6, sizeJ: 0.3, off: 0.25, along: 0.3, randomAngle: true, a: 0.45, aJ: 0.6, dBase: 0.35, dSlope: 0.6, sp0: 0.9, sp1: 0.12, count: 1, scatter: 0, speed: 0),
-  'airbrush': (tip: 'soft', v: 1, minR: 0.8, maxR: 1.2, sizeMul: 2, sizeJ: 0, off: 0, along: 0, randomAngle: false, a: 0.10, aJ: 0, dBase: 0.5, dSlope: 0.5, sp0: 0.30, sp1: 0.10, count: 1, scatter: 0, speed: 0),
-  'paintbrush': (tip: 'disc', v: 1, minR: 0.2, maxR: 1.5, sizeMul: 1, sizeJ: 0.1, off: 0, along: 0, randomAngle: false, a: 0.85, aJ: 0.1, dBase: 0.6, dSlope: 0.4, sp0: 0.25, sp1: 0.08, count: 1, scatter: 0, speed: 0.35),
-  'watercolor': (tip: 'soft', v: 1, minR: 0.7, maxR: 1.3, sizeMul: 2.4, sizeJ: 0.4, off: 0.35, along: 0.3, randomAngle: true, a: 0.06, aJ: 0.5, dBase: 0.4, dSlope: 0.6, sp0: 0.35, sp1: 0.12, count: 1, scatter: 0, speed: 0),
-  'crayon': (tip: 'grain', v: 3, minR: 0.8, maxR: 1.15, sizeMul: 1.8, sizeJ: 0.3, off: 0.3, along: 0.3, randomAngle: true, a: 0.55, aJ: 0.5, dBase: 0.5, dSlope: 0.4, sp0: 0.5, sp1: 0.2, count: 1, scatter: 0, speed: 0),
-  'charcoal': (tip: 'grain', v: 3, minR: 0.5, maxR: 1.6, sizeMul: 2.2, sizeJ: 0.6, off: 0.45, along: 0.4, randomAngle: true, a: 0.35, aJ: 0.8, dBase: 0.25, dSlope: 0.75, sp0: 0.8, sp1: 0.15, count: 1, scatter: 0, speed: 0),
-  'spray': (tip: 'disc', v: 1, minR: 0.8, maxR: 1.2, sizeMul: 0.12, sizeJ: 0.5, off: 0, along: 0, randomAngle: true, a: 0.7, aJ: 0.4, dBase: 0.5, dSlope: 0.5, sp0: 0.9, sp1: 0.3, count: 8, scatter: 0.5, speed: 0),
+  'pencil': (
+    tip: 'grain',
+    v: 3,
+    minR: 0.6,
+    maxR: 1.3,
+    sizeMul: 1.6,
+    sizeJ: 0.3,
+    off: 0.25,
+    along: 0.3,
+    randomAngle: true,
+    a: 0.45,
+    aJ: 0.6,
+    dBase: 0.35,
+    dSlope: 0.6,
+    sp0: 0.9,
+    sp1: 0.12,
+    count: 1,
+    scatter: 0,
+    speed: 0,
+  ),
+  'airbrush': (
+    tip: 'soft',
+    v: 1,
+    minR: 0.8,
+    maxR: 1.2,
+    sizeMul: 2,
+    sizeJ: 0,
+    off: 0,
+    along: 0,
+    randomAngle: false,
+    a: 0.10,
+    aJ: 0,
+    dBase: 0.5,
+    dSlope: 0.5,
+    sp0: 0.30,
+    sp1: 0.10,
+    count: 1,
+    scatter: 0,
+    speed: 0,
+  ),
+  'paintbrush': (
+    tip: 'disc',
+    v: 1,
+    minR: 0.2,
+    maxR: 1.5,
+    sizeMul: 1,
+    sizeJ: 0.1,
+    off: 0,
+    along: 0,
+    randomAngle: false,
+    a: 0.85,
+    aJ: 0.1,
+    dBase: 0.6,
+    dSlope: 0.4,
+    sp0: 0.25,
+    sp1: 0.08,
+    count: 1,
+    scatter: 0,
+    speed: 0.35,
+  ),
+  'watercolor': (
+    tip: 'soft',
+    v: 1,
+    minR: 0.7,
+    maxR: 1.3,
+    sizeMul: 2.4,
+    sizeJ: 0.4,
+    off: 0.35,
+    along: 0.3,
+    randomAngle: true,
+    a: 0.06,
+    aJ: 0.5,
+    dBase: 0.4,
+    dSlope: 0.6,
+    sp0: 0.35,
+    sp1: 0.12,
+    count: 1,
+    scatter: 0,
+    speed: 0,
+  ),
+  'crayon': (
+    tip: 'grain',
+    v: 3,
+    minR: 0.8,
+    maxR: 1.15,
+    sizeMul: 1.8,
+    sizeJ: 0.3,
+    off: 0.3,
+    along: 0.3,
+    randomAngle: true,
+    a: 0.55,
+    aJ: 0.5,
+    dBase: 0.5,
+    dSlope: 0.4,
+    sp0: 0.5,
+    sp1: 0.2,
+    count: 1,
+    scatter: 0,
+    speed: 0,
+  ),
+  'charcoal': (
+    tip: 'grain',
+    v: 3,
+    minR: 0.5,
+    maxR: 1.6,
+    sizeMul: 2.2,
+    sizeJ: 0.6,
+    off: 0.45,
+    along: 0.4,
+    randomAngle: true,
+    a: 0.35,
+    aJ: 0.8,
+    dBase: 0.25,
+    dSlope: 0.75,
+    sp0: 0.8,
+    sp1: 0.15,
+    count: 1,
+    scatter: 0,
+    speed: 0,
+  ),
+  'spray': (
+    tip: 'disc',
+    v: 1,
+    minR: 0.8,
+    maxR: 1.2,
+    sizeMul: 0.12,
+    sizeJ: 0.5,
+    off: 0,
+    along: 0,
+    randomAngle: true,
+    a: 0.7,
+    aJ: 0.4,
+    dBase: 0.5,
+    dSlope: 0.5,
+    sp0: 0.9,
+    sp1: 0.3,
+    count: 8,
+    scatter: 0.5,
+    speed: 0,
+  ),
 };
 
 /// True for a tool drawn with the stamp engine (pencil and the six stamp kinds).
@@ -179,7 +323,26 @@ bool isStampTool(Object? tool) => stampKinds.containsKey(tool);
 
 /// The row of a pen, fountain or pencil stroke with a custom tip
 /// (spec/brush-advanced.md "Engine and row").
-const customTipKind = (tip: 'asset', v: 1, minR: 0.6, maxR: 1.3, sizeMul: 1.0, sizeJ: 0.0, off: 0.0, along: 0.0, randomAngle: false, a: 1.0, aJ: 0.0, dBase: 0.5, dSlope: 0.5, sp0: 0.25, sp1: 0.1, count: 1, scatter: 0.0, speed: 0.0);
+const customTipKind = (
+  tip: 'asset',
+  v: 1,
+  minR: 0.6,
+  maxR: 1.3,
+  sizeMul: 1.0,
+  sizeJ: 0.0,
+  off: 0.0,
+  along: 0.0,
+  randomAngle: false,
+  a: 1.0,
+  aJ: 0.0,
+  dBase: 0.5,
+  dSlope: 0.5,
+  sp0: 0.25,
+  sp1: 0.1,
+  count: 1,
+  scatter: 0.0,
+  speed: 0.0,
+);
 
 /// The row and the overrides a stroke of [tool] walks with
 /// (`brush.advanced.stamps`): [row] null is the row of the tool; [tipReady]
@@ -197,11 +360,24 @@ const customTipKind = (tip: 'asset', v: 1, minR: 0.6, maxR: 1.3, sizeMul: 1.0, s
       : k == null || tool == 'pencil'
       ? customTipKind
       : (
-          tip: k.tip, v: 1, minR: k.minR, maxR: k.maxR, sizeMul: k.sizeMul,
-          sizeJ: k.sizeJ, off: k.off, along: k.along,
-          randomAngle: k.randomAngle, a: k.a, aJ: k.aJ, dBase: k.dBase,
-          dSlope: k.dSlope, sp0: k.sp0, sp1: k.sp1, count: k.count,
-          scatter: k.scatter, speed: k.speed,
+          tip: k.tip,
+          v: 1,
+          minR: k.minR,
+          maxR: k.maxR,
+          sizeMul: k.sizeMul,
+          sizeJ: k.sizeJ,
+          off: k.off,
+          along: k.along,
+          randomAngle: k.randomAngle,
+          a: k.a,
+          aJ: k.aJ,
+          dBase: k.dBase,
+          dSlope: k.dSlope,
+          sp0: k.sp0,
+          sp1: k.sp1,
+          count: k.count,
+          scatter: k.scatter,
+          speed: k.speed,
         );
   return (
     row: row,
@@ -359,6 +535,7 @@ List<PencilStampV2> pencilStampsV2({
     for (var m = 0; m < kd.count; m++) {
       var x = (seed ^ (k * kd.count + m)) & 0xFFFFFFFF;
       if (x == 0) x = 1;
+      final x0 = x;
       double draw() {
         x ^= (x << 13) & 0xFFFFFFFF;
         x ^= x >> 17;
@@ -388,7 +565,17 @@ List<PencilStampV2> pencilStampsV2({
         x: _round2(cx),
         y: _round2(cy),
         size: _round2(kd.sizeMul * w * (1 - sizeJ / 2 + sizeJ * u4) * tipScale),
-        angle: _round2((turn + 360 * angleJ * u2) % 360),
+        // An explicit angleJitter spreads both ways, from its own mixed draw
+        // (spec/brush-advanced.md, Epic 53); a row default keeps its old values.
+        angle: _round2(
+          adv?.angleJitter != null
+              ? (turn +
+                        180 *
+                            angleJ *
+                            (2 * _fmix32(x0 ^ 0x9e3779b9) / 4294967296 - 1)) %
+                    360
+              : (turn + 360 * angleJ * u2) % 360,
+        ),
         alpha:
             (math.min(1.0, kd.a * (1 - aJ / 2 + aJ * u5) * lerp(os, g, sp)) *
                     10000)
@@ -468,7 +655,10 @@ class PencilTextures extends ChangeNotifier {
           ..shader = ui.Gradient.radial(
             const ui.Offset(64, 64),
             64,
-            [for (final a in [1, 0.5625, 0.25, 0.0625, 0]) white.withValues(alpha: a.toDouble())],
+            [
+              for (final a in [1, 0.5625, 0.25, 0.0625, 0])
+                white.withValues(alpha: a.toDouble()),
+            ],
             const [0, 0.25, 0.5, 0.75, 1],
           ),
       );
