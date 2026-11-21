@@ -1747,6 +1747,11 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
+  // Epic 48 (Story 48.1): gestures.* runners arrive with Story 48.2.
+  'gestures.resolve',
+  'gestures.assign',
+  'gestures.axis',
+  'gestures.value',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
