@@ -1086,6 +1086,7 @@ class PenEditDialog extends ConsumerStatefulWidget {
 class _PenEditDialogState extends ConsumerState<PenEditDialog> {
   bool _advanced =
       false; // advanced columns + preset labels, right of the bubble
+  bool _library = false; // the preset labels alone (Story 53.5)
   late String _kind = widget.shapeKind ?? 'rect';
 
   @override
@@ -1309,8 +1310,12 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
       child: PenBubble(
         anchor: anchor,
         leftHanded: ref.watch(leftHandedProvider),
-        extra: !isShape && _advanced && pen.tool != 'tape'
+        extra: isShape
+            ? null
+            : _advanced && pen.tool != 'tape'
             ? PenAdvancedSide(index: i)
+            : _library
+            ? PenLibrarySide(index: i)
             : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 320),
@@ -1359,8 +1364,10 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                             button: true,
                             expanded: _advanced,
                             child: TextButton(
-                              onPressed: () =>
-                                  setState(() => _advanced = !_advanced),
+                              onPressed: () => setState(() {
+                                _advanced = !_advanced;
+                                if (_advanced) _library = false;
+                              }),
                               child: Text(
                                 l10n.brushAdvanced,
                                 maxLines: 1,
@@ -1372,6 +1379,22 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                       ),
                   ],
                 ),
+                if (!isShape)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Semantics(
+                      button: true,
+                      expanded: _library,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.collections_bookmark_outlined),
+                        label: Text(l10n.brushLibrary),
+                        onPressed: () => setState(() {
+                          _library = !_library;
+                          if (_library) _advanced = false;
+                        }),
+                      ),
+                    ),
+                  ),
                 sliderRow(
                   name: l10n.brushWidth,
                   valueText: widthText,

@@ -1,6 +1,6 @@
 import 'dart:io' show File;
 
-import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,10 +28,9 @@ class BrushStampSettings extends ConsumerWidget {
     void say(String t) => messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(appSnackBar(content: Text(t)));
-    final f = await FilePicker.pickFile(
-      type: FileType.custom,
-      allowedExtensions: const ['png', 'webp'],
-    );
+    // The device's own gallery opens first, not Google Drive (Story 53.4); the
+    // file is the original, so the alpha of a PNG or WebP stays.
+    final f = await ImagePicker().pickImage(source: ImageSource.gallery);
     final path = f?.path;
     if (path == null) return;
     final r = await importBrushImage(

@@ -1793,6 +1793,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get brushWidth => '두께';
 
   @override
+  String get brushLibrary => '브러시 라이브러리';
+
+  @override
   String get brushAdvanced => '고급 브러시 설정';
 
   @override

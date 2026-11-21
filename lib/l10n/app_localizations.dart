@@ -3308,6 +3308,12 @@ abstract class AppLocalizations {
   /// **'Width'**
   String get brushWidth;
 
+  /// No description provided for @brushLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Brush library'**
+  String get brushLibrary;
+
   /// No description provided for @brushAdvanced.
   ///
   /// In en, this message translates to:

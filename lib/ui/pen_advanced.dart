@@ -326,6 +326,23 @@ class PenAdvancedSide extends StatelessWidget {
   );
 }
 
+/// The brush library alone, beside the pen bubble (Story 53.5): the presets
+/// with their save, import and export.
+class PenLibrarySide extends StatelessWidget {
+  const PenLibrarySide({super.key, required this.index});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 132,
+    child: Material(
+      type: MaterialType.transparency,
+      child: PenPresets(index: index),
+    ),
+  );
+}
+
 /// The "save" label and one label per saved preset, outside the popover
 /// (Story 25.11). Tap applies a preset to the slot; long press (or the
 /// screen-reader actions) renames or deletes it.

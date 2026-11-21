@@ -1883,6 +1883,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brushWidth => 'Width';
 
   @override
+  String get brushLibrary => 'Brush library';
+
+  @override
   String get brushAdvanced => 'Advanced brush settings';
 
   @override

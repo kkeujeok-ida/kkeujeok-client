@@ -1049,6 +1049,7 @@
   "brushCurveOpacityTilt": "불투명도 기울기 커브",
   "brushCurveDensityPressure": "농도 필압 커브",
   "brushWidth": "두께",
+  "brushLibrary": "브러시 라이브러리",
   "brushAdvanced": "고급 브러시 설정",
   "brushOpacity": "불투명도",
   "brushTexture": "질감",

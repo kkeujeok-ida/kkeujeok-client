@@ -1120,6 +1120,7 @@
   "brushCurveOpacityTilt": "Opacity tilt curve",
   "brushCurveDensityPressure": "Density pressure curve",
   "brushWidth": "Width",
+  "brushLibrary": "Brush library",
   "brushAdvanced": "Advanced brush settings",
   "brushOpacity": "Opacity",
   "brushTexture": "Texture",
