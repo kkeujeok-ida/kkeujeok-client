@@ -7,6 +7,7 @@ import 'snack.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
+import '../model/gestures.dart';
 import '../model/settings_layout.dart';
 import '../model/smooth.dart';
 import '../model/pen_only.dart';
@@ -360,6 +361,74 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final signedIn = ref.watch(authProvider).phase == AuthPhase.signedIn;
 
+    String gestureName(String g) => switch (g) {
+      'twoPinch' => l10n.gestureTwoPinch,
+      'twoDrag' => l10n.gestureTwoDrag,
+      'threeHorizontal' => l10n.gestureThreeHorizontal,
+      'threeVertical' => l10n.gestureThreeVertical,
+      'fourHorizontal' => l10n.gestureFourHorizontal,
+      _ => l10n.gestureFourVertical,
+    };
+    String actionName(String a) => switch (a) {
+      'zoom' => l10n.gestureActionZoom,
+      'pan' => l10n.gestureActionPan,
+      'noteMove' => l10n.gestureActionNoteMove,
+      'brushSize' => l10n.gestureActionBrushSize,
+      'opacity' => l10n.gestureActionOpacity,
+      _ => l10n.gestureActionNone,
+    };
+    Widget gestureRow(String g) {
+      final current = ref.watch(gestureBindingsProvider)[g]!;
+      return MergeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KkjTokens.spacing4,
+            vertical: KkjTokens.spacing2,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(gestureName(g)),
+              Align(
+                alignment: Alignment.centerRight,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: DropdownButton<String>(
+                    key: ValueKey('gesture-$g'),
+                    value: current,
+                    isExpanded: true,
+                    onChanged: (a) {
+                      if (a == null) return;
+                      final lost = ref
+                          .read(gestureBindingsProvider.notifier)
+                          .assign(g, a);
+                      if (lost.isEmpty) return;
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          appSnackBar(
+                            content: Text(
+                              l10n.gestureMovedNotice(
+                                actionName(a),
+                                gestureName(lost.first),
+                              ),
+                            ),
+                          ),
+                        );
+                    },
+                    items: [
+                      for (final a in actionsFor(g))
+                        DropdownMenuItem(value: a, child: Text(actionName(a))),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     // The sign-in screen replaces the shell underneath; drop what is above it.
     Widget action(String label, VoidCallback onTap, {Color? color}) =>
         Semantics(
@@ -554,6 +623,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
       'pressureCurve': const PressureCurveSection(),
+      for (final g in gestureIds) g: gestureRow(g),
+      'gesturesReset': action(
+        l10n.gesturesReset,
+        ref.read(gestureBindingsProvider.notifier).reset,
+      ),
       'visibleTools': Builder(
         builder: (_) {
           final n = ref.watch(visibleToolsProvider);
@@ -643,6 +717,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final names = {
       'general': l10n.settingsCategoryGeneral,
       'input': l10n.settingsCategoryInput,
+      'gestures': l10n.settingsCategoryGestures,
       'tools': l10n.settingsCategoryTools,
       'support': l10n.settingsCategorySupport,
       'account': l10n.settingsCategoryAccount,
@@ -657,6 +732,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'straighten': '${l10n.straighten} ${l10n.straightenHint}',
       'smooth': l10n.smooth,
       'pressureCurve': l10n.pressureCurve,
+      for (final g in gestureIds) g: gestureName(g),
+      'gesturesReset': l10n.gesturesReset,
       'visibleTools': l10n.visibleToolsTitle,
       'penPalette': l10n.palettePenTitle,
       'help': l10n.helpTitle,

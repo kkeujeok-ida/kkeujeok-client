@@ -11,7 +11,9 @@ import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/model/toolbar_pos.dart';
 import 'package:kkeujeok/model/text_metrics.dart';
 import 'package:kkeujeok/ops/ops.dart';
+import 'package:kkeujeok/storage/gesture_store.dart';
 import 'package:kkeujeok/storage/note_data.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kkeujeok/storage/note_store.dart';
 import 'package:kkeujeok/ui/note_editor.dart';
 import 'package:kkeujeok/ui/pen_toolbar.dart';
@@ -108,21 +110,22 @@ void main() {
     Offset delta, {
     int gapMs = 0, // the third finger lands this late
     bool wait = true,
+    int n = 3,
   }) async {
-    final ids = [for (var i = 0; i < 3; i++) ++ptr];
+    final ids = [for (var i = 0; i < n; i++) ++ptr];
     clock += 1000;
-    final from = [for (var i = 0; i < 3; i++) Offset(350 + i * 60.0, 400)];
-    for (var i = 0; i < 3; i++) {
+    final from = [for (var i = 0; i < n; i++) Offset(350 + i * 60.0, 400)];
+    for (var i = 0; i < n; i++) {
       t.binding.handlePointerEvent(
         PointerDownEvent(
           pointer: ids[i],
           kind: PointerDeviceKind.touch,
           position: from[i],
-          timeStamp: Duration(milliseconds: clock + (i == 2 ? gapMs : i * 10)),
+          timeStamp: Duration(milliseconds: clock + (i == n - 1 ? gapMs : i * 10)),
         ),
       );
     }
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < n; i++) {
       t.binding.handlePointerEvent(
         PointerMoveEvent(
           pointer: ids[i],
@@ -133,7 +136,7 @@ void main() {
         ),
       );
     }
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < n; i++) {
       t.binding.handlePointerEvent(
         PointerUpEvent(
           pointer: ids[i],
@@ -231,6 +234,29 @@ void main() {
     expect(shown(t), 'Alpha');
     await three(t, const Offset(90, 0)); // no previous note
     expect(shown(t), 'Alpha');
+  });
+
+  testWidgets('bindings: threeHorizontal none, fourHorizontal noteMove', (
+    t,
+  ) async {
+    seedAll();
+    SharedPreferences.setMockInitialValues({
+      'gestures': '{"threeHorizontal":"none","fourHorizontal":"noteMove"}',
+    });
+    final sp = await SharedPreferences.getInstance();
+    await pumpApp(
+      t,
+      noteData: data,
+      noteStore: store,
+      overrides: [gestureStoreProvider.overrideWithValue(GestureStore(sp))],
+    );
+    await settle(t);
+    await t.tap(find.text('Alpha'));
+    await settle(t);
+    await three(t, const Offset(-80, 0));
+    expect(shown(t), 'Alpha');
+    await three(t, const Offset(-80, 0), n: 4);
+    expect(shown(t), 'Beta');
   });
 
   testWidgets('a text box being edited is saved before the hop', (t) async {

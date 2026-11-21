@@ -379,6 +379,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   int _firstId = -1, _gA = -1, _gB = -1;
   Duration _firstDown = Duration.zero;
   double _s0 = 1, _d0 = 1;
+  Offset _f0 = Offset.zero; // screen center of the fingers at start
   Offset _p0 = Offset.zero; // page point under the fingers' center at start
 
   late final _anim = AnimationController(
@@ -2695,6 +2696,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _gA = _gB = -1;
   }
 
+  /// Fingers of the gesture bound to noteMove (3 or 4), or null when none is.
+  int? _noteMoveFingers() {
+    final b = ref.read(gestureBindingsProvider);
+    return b['threeHorizontal'] == 'noteMove'
+        ? 3
+        : b['fourHorizontal'] == 'noteMove'
+        ? 4
+        : null;
+  }
+
   void _swipe(int dir) {
     if (ModalRoute.of(context)?.isCurrent != true) return;
     unawaited(_hop(dir));
@@ -3656,7 +3667,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (e.kind == PointerDeviceKind.touch && _palmTouch(e)) return;
     if (kThreeFingerSwipe) {
       if (e.kind == PointerDeviceKind.touch) {
-        if (_three.down(e.pointer, e.localPosition, e.timeStamp)) {
+        if (_three.down(
+          e.pointer,
+          e.localPosition,
+          e.timeStamp,
+          _noteMoveFingers(),
+        )) {
           _threeArmed();
         }
       } else {
@@ -4575,7 +4591,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final vp = _vp!;
     _s0 = vp.scale;
     _d0 = (pa - pb).distance.clamp(1.0, double.infinity);
-    _p0 = vp.toPage((pa + pb) / 2);
+    _f0 = (pa + pb) / 2;
+    _p0 = vp.toPage(_f0);
   }
 
   bool _pullLock = false;
@@ -4591,16 +4608,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     final pa = _touches[_gA], pb = _touches[_gB];
     if (pa == null || pb == null) return;
-    final focal = (pa + pb) / 2;
+    // twoDrag / twoPinch set to none switch off the pan / zoom part.
+    final b = ref.read(gestureBindingsProvider);
+    final doPan = b['twoDrag'] == 'pan', doZoom = b['twoPinch'] == 'zoom';
+    final focal = doPan ? (pa + pb) / 2 : _f0;
     _turnBegin();
     _turnVel = 0; // a pinch release settles by position
     // The request counts from the unsnapped start scale, so a long pinch
     // leaves the snap (spec zoom.snap, "Releasing").
     // Once a pull has begun the gesture stays a scroll: the spread of the
     // fingers no longer zooms, so a wobble cannot cancel the pull.
-    final ratio = (pa - pb).distance / _d0;
+    final ratio = doZoom ? (pa - pb).distance / _d0 : 1.0;
     if (!_pullLock && (ratio - 1).abs() >= 0.06) _zoomLock = true;
-    final s = _pullLock ? _s0 : zoomSnap(_s0 * ratio, _fitScale);
+    final s = _pullLock || !doZoom ? _s0 : zoomSnap(_s0 * ratio, _fitScale);
     if (s != _vp?.scale) _flashZoom(s);
     final cand = PageViewport(s, focal - _p0 * s);
     final c = _clamp(cand);
@@ -4650,7 +4670,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_leaving || _vp == null) return;
     _noteStylus(e);
     if (kThreeFingerSwipe && e.kind == PointerDeviceKind.touch) {
-      final dir = _three.move(e.pointer, e.localPosition);
+      final dir = _three.move(e.pointer, e.localPosition, _noteMoveFingers());
       if (dir != null) _swipe(dir);
     }
     if (e.pointer == _lpPointer &&
@@ -6308,18 +6328,21 @@ class _ThreeTouch {
   final _now = <int, Offset>{};
   Duration _first = Duration.zero;
   bool _armed = false, _dead = false, _fired = false;
+  bool? _horizontal; // axis locked once per touch (gestures.axis)
 
-  /// True when this finger arms the swipe.
-  bool down(int id, Offset p, Duration t) {
+  /// True when this finger arms the swipe. [fingers] is the count bound to
+  /// noteMove (3 or 4); null keeps the 3-finger rule that turns it off.
+  bool down(int id, Offset p, Duration t, int? fingers) {
     if (_start.isEmpty) {
       _first = t;
       _armed = _dead = _fired = false;
+      _horizontal = null;
     }
     _start[id] = _now[id] = p;
-    if (_start.length > 3) {
+    if (_start.length > (fingers ?? 3)) {
       _dead = true;
       _armed = false;
-    } else if (_start.length == 3 && !_dead) {
+    } else if (_start.length >= 3 && !_dead) {
       if (t - _first <= _secondFinger) return _armed = true;
       _dead = true;
     }
@@ -6332,16 +6355,25 @@ class _ThreeTouch {
   }
 
   /// +1 next, -1 previous, once per touch; null otherwise.
-  int? move(int id, Offset p) {
+  int? move(int id, Offset p, int? fingers) {
     if (!_start.containsKey(id)) return null;
     _now[id] = p;
-    if (!_armed || _fired || _start.length != 3) return null;
+    if (!_armed || _fired || fingers == null || _start.length != fingers) {
+      return null;
+    }
     var d = Offset.zero;
     for (final k in _start.keys) {
       d += _now[k]! - _start[k]!;
     }
-    d /= 3;
-    if (d.dx.abs() < 64 || d.dx.abs() < 1.5 * d.dy.abs()) return null;
+    d /= fingers.toDouble();
+    if (_horizontal == null) {
+      if (d.dx.abs() >= 1.5 * d.dy.abs() && d.dx.abs() >= 16) {
+        _horizontal = true;
+      } else if (d.dy.abs() >= 1.5 * d.dx.abs() && d.dy.abs() >= 16) {
+        _horizontal = false;
+      }
+    }
+    if (_horizontal != true || d.dx.abs() < 64) return null;
     _fired = true;
     return d.dx < 0 ? 1 : -1;
   }

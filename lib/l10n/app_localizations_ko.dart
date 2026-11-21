@@ -1947,6 +1947,53 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsCategoryAccount => '계정';
 
   @override
+  String get settingsCategoryGestures => '제스처 설정';
+
+  @override
+  String get gestureTwoPinch => '두 손가락: 모으기·벌리기';
+
+  @override
+  String get gestureTwoDrag => '두 손가락: 끌기';
+
+  @override
+  String get gestureThreeHorizontal => '세 손가락: 좌우';
+
+  @override
+  String get gestureThreeVertical => '세 손가락: 위/아래';
+
+  @override
+  String get gestureFourHorizontal => '네 손가락: 좌우';
+
+  @override
+  String get gestureFourVertical => '네 손가락: 위/아래';
+
+  @override
+  String get gestureActionZoom => '확대·축소';
+
+  @override
+  String get gestureActionPan => '화면 이동';
+
+  @override
+  String get gestureActionNoteMove => '이전·다음 노트';
+
+  @override
+  String get gestureActionBrushSize => '브러시 크기';
+
+  @override
+  String get gestureActionOpacity => '불투명도';
+
+  @override
+  String get gestureActionNone => '없음';
+
+  @override
+  String gestureMovedNotice(String action, String from) {
+    return '$action을(를) \"$from\"에서 옮겼어요';
+  }
+
+  @override
+  String get gesturesReset => '제스처를 기본값으로 되돌리기';
+
+  @override
   String get settingsCategoriesLabel => '설정 카테고리';
 
   @override

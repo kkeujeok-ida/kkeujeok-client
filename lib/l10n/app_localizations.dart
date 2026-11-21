@@ -3620,6 +3620,96 @@ abstract class AppLocalizations {
   /// **'Account'**
   String get settingsCategoryAccount;
 
+  /// No description provided for @settingsCategoryGestures.
+  ///
+  /// In en, this message translates to:
+  /// **'Gesture settings'**
+  String get settingsCategoryGestures;
+
+  /// No description provided for @gestureTwoPinch.
+  ///
+  /// In en, this message translates to:
+  /// **'Two fingers: pinch'**
+  String get gestureTwoPinch;
+
+  /// No description provided for @gestureTwoDrag.
+  ///
+  /// In en, this message translates to:
+  /// **'Two fingers: drag'**
+  String get gestureTwoDrag;
+
+  /// No description provided for @gestureThreeHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Three fingers: sideways'**
+  String get gestureThreeHorizontal;
+
+  /// No description provided for @gestureThreeVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Three fingers: up or down'**
+  String get gestureThreeVertical;
+
+  /// No description provided for @gestureFourHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Four fingers: sideways'**
+  String get gestureFourHorizontal;
+
+  /// No description provided for @gestureFourVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Four fingers: up or down'**
+  String get gestureFourVertical;
+
+  /// No description provided for @gestureActionZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom'**
+  String get gestureActionZoom;
+
+  /// No description provided for @gestureActionPan.
+  ///
+  /// In en, this message translates to:
+  /// **'Move view'**
+  String get gestureActionPan;
+
+  /// No description provided for @gestureActionNoteMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous / next note'**
+  String get gestureActionNoteMove;
+
+  /// No description provided for @gestureActionBrushSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Brush size'**
+  String get gestureActionBrushSize;
+
+  /// No description provided for @gestureActionOpacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Opacity'**
+  String get gestureActionOpacity;
+
+  /// No description provided for @gestureActionNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get gestureActionNone;
+
+  /// No description provided for @gestureMovedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'{action} moved from \"{from}\"'**
+  String gestureMovedNotice(String action, String from);
+
+  /// No description provided for @gesturesReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset gestures to default'**
+  String get gesturesReset;
+
   /// No description provided for @settingsCategoriesLabel.
   ///
   /// In en, this message translates to:

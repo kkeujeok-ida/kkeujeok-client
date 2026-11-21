@@ -3,6 +3,18 @@
 const _sections = <(String, List<String>)>[
   ('general', ['language', 'theme']),
   ('input', ['leftHanded', 'penOnly', 'straighten', 'smooth', 'pressureCurve']),
+  (
+    'gestures',
+    [
+      'twoPinch',
+      'twoDrag',
+      'threeHorizontal',
+      'threeVertical',
+      'fourHorizontal',
+      'fourVertical',
+      'gesturesReset',
+    ],
+  ),
   ('tools', ['visibleTools', 'penPalette']),
   ('support', ['help', 'privacy', 'exportLog', 'penDiag']),
   ('account', ['logOut', 'disconnect']),

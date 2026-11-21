@@ -17,6 +17,7 @@ import '../library/folder_service.dart';
 import '../library/trash_service.dart';
 import '../library/library_rules.dart' show libraryRenameNote, librarySetCover;
 import '../model/eraser.dart';
+import '../model/gestures.dart';
 import '../model/library_view.dart';
 import '../model/page_view_mode.dart';
 import '../model/ids.dart';
@@ -54,6 +55,7 @@ import '../sync/open_note.dart';
 import '../sync/sync_log.dart';
 import '../sync/unsent.dart';
 import '../storage/hint_store.dart';
+import '../storage/gesture_store.dart';
 import '../storage/left_handed_store.dart';
 import '../model/smooth.dart';
 import '../storage/smooth_store.dart';
@@ -159,6 +161,36 @@ class LeftHandedNotifier extends Notifier<bool> {
 final leftHandedProvider = NotifierProvider<LeftHandedNotifier, bool>(
   LeftHandedNotifier.new,
 );
+
+/// Overridden in main() with the opened preferences.
+final gestureStoreProvider = Provider<GestureStore>(
+  (ref) => GestureStore(null),
+);
+
+/// Gesture -> action table (spec/gestures.md), stored whole on every change.
+class GestureBindingsNotifier extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() => ref.read(gestureStoreProvider).read();
+
+  /// Returns the gestures that lost the action (empty when none or invalid).
+  List<String> assign(String gesture, String action) {
+    final r = assignGesture(state, gesture, action);
+    if (r.error != null) return const [];
+    state = r.bindings;
+    ref.read(gestureStoreProvider).write(state);
+    return r.cleared;
+  }
+
+  void reset() {
+    state = resolveGestures(null);
+    ref.read(gestureStoreProvider).write(state);
+  }
+}
+
+final gestureBindingsProvider =
+    NotifierProvider<GestureBindingsNotifier, Map<String, String>>(
+      GestureBindingsNotifier.new,
+    );
 
 /// Overridden in main() with the opened preferences.
 final straightenStoreProvider = Provider<StraightenStore>(

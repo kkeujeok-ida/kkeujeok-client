@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'storage/language_store.dart';
 import 'storage/hint_store.dart';
+import 'storage/gesture_store.dart';
 import 'storage/left_handed_store.dart';
 import 'storage/smooth_store.dart';
 import 'storage/straighten_store.dart';
@@ -45,6 +46,7 @@ Future<void> main() async {
       themeStoreProvider.overrideWithValue(ThemeStore(prefs)),
       hintStoreProvider.overrideWithValue(HintStore(prefs)),
       leftHandedStoreProvider.overrideWithValue(LeftHandedStore(prefs)),
+      gestureStoreProvider.overrideWithValue(GestureStore(prefs)),
       straightenStoreProvider.overrideWithValue(StraightenStore(prefs)),
       pressureCurveStoreProvider.overrideWithValue(PressureCurveStore(prefs)),
       smoothStoreProvider.overrideWithValue(SmoothStore(prefs)),

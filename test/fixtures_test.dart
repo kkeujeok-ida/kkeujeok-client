@@ -20,6 +20,7 @@ import 'package:kkeujeok/model/custom_rules.dart';
 import 'package:kkeujeok/model/fill_region.dart';
 import 'package:kkeujeok/model/image_rules.dart';
 import 'package:kkeujeok/model/invert.dart';
+import 'package:kkeujeok/model/gestures.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/model/layers.dart';
 import 'package:kkeujeok/model/note.dart';
@@ -1457,6 +1458,21 @@ final Map<String, void Function(Case)> runners = {
     driveFileNameRule((c['input'] as Map).cast<String, Object?>()),
     c['expected'],
   ),
+  'gestures.resolve': (c) =>
+      _same(resolveGestures(c['input']), c['expected']),
+  'gestures.assign': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final r = assignGesture(
+      (i['bindings'] as Map).cast<String, String>(),
+      i['gesture'] as String,
+      i['action'] as String,
+    );
+    _same({
+      'bindings': r.bindings,
+      'cleared': r.cleared,
+      if (r.error != null) 'error': r.error,
+    }, c['expected']);
+  },
   'settings.sections': (c) {
     final i = c['input'] as Map<String, dynamic>;
     final r = settingsSections(
@@ -1747,9 +1763,7 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Epic 48 (Story 48.1): gestures.* runners arrive with Story 48.2.
-  'gestures.resolve',
-  'gestures.assign',
+  // Epic 48: gestures.axis / gestures.value runners arrive with Story 48.3.
   'gestures.axis',
   'gestures.value',
   // Story 49.1: gestures.doubleTap runner arrives with Story 49.2.

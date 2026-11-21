@@ -2040,6 +2040,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCategoryAccount => 'Account';
 
   @override
+  String get settingsCategoryGestures => 'Gesture settings';
+
+  @override
+  String get gestureTwoPinch => 'Two fingers: pinch';
+
+  @override
+  String get gestureTwoDrag => 'Two fingers: drag';
+
+  @override
+  String get gestureThreeHorizontal => 'Three fingers: sideways';
+
+  @override
+  String get gestureThreeVertical => 'Three fingers: up or down';
+
+  @override
+  String get gestureFourHorizontal => 'Four fingers: sideways';
+
+  @override
+  String get gestureFourVertical => 'Four fingers: up or down';
+
+  @override
+  String get gestureActionZoom => 'Zoom';
+
+  @override
+  String get gestureActionPan => 'Move view';
+
+  @override
+  String get gestureActionNoteMove => 'Previous / next note';
+
+  @override
+  String get gestureActionBrushSize => 'Brush size';
+
+  @override
+  String get gestureActionOpacity => 'Opacity';
+
+  @override
+  String get gestureActionNone => 'None';
+
+  @override
+  String gestureMovedNotice(String action, String from) {
+    return '$action moved from \"$from\"';
+  }
+
+  @override
+  String get gesturesReset => 'Reset gestures to default';
+
+  @override
   String get settingsCategoriesLabel => 'Settings categories';
 
   @override
