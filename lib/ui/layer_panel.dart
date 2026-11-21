@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show MaxLengthEnforcement;
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
+import '../model/brush_advanced.dart' show brushBlends;
 import '../model/layers.dart';
 import '../render/page_painter.dart';
 import 'kk.dart';
@@ -23,6 +24,7 @@ class LayerPanelHost {
     required this.onMove,
     required this.onVisible,
     required this.onOpacity,
+    required this.onBlend,
   });
 
   final Listenable changed;
@@ -38,6 +40,7 @@ class LayerPanelHost {
   final void Function(String id, int index) onMove;
   final void Function(String id, bool visible) onVisible;
   final void Function(String id, double opacity) onOpacity;
+  final void Function(String id, String blend) onBlend;
 }
 
 /// "Layer N" for a layer without a name; N counts from the bottom.
@@ -46,25 +49,19 @@ String layerLabel(AppLocalizations l10n, Map layer, int index) {
   return n is String && n.isNotEmpty ? n : l10n.layerName(index + 1);
 }
 
-Future<void> showLayerPanel(BuildContext context, LayerPanelHost host) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Kk.componentsPopoverBackground,
-      builder: (_) => _LayerPanel(host: host),
-    );
-
-class _LayerPanel extends StatefulWidget {
-  const _LayerPanel({required this.host});
+/// The layer panel (Epic 54): a narrow panel at the right edge that does not dim
+/// the page or take the pen; the editor shows it while its layer button is on.
+class LayerPanel extends StatefulWidget {
+  const LayerPanel({super.key, required this.host});
   final LayerPanelHost host;
 
   @override
-  State<_LayerPanel> createState() => _LayerPanelState();
+  State<LayerPanel> createState() => _LayerPanelState();
 }
 
-class _LayerPanelState extends State<_LayerPanel> {
+class _LayerPanelState extends State<LayerPanel> {
   final _cache = StrokePathCache();
+  String? _opOpen; // the layer whose opacity slider and field are open
 
   @override
   void dispose() {
@@ -92,7 +89,10 @@ class _LayerPanelState extends State<_LayerPanel> {
           onSubmitted: (v) => Navigator.pop(c, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: Text(l10n.cancel)),
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text(l10n.cancel),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(c, ctl.text),
             child: Text(l10n.layerRename),
@@ -136,6 +136,9 @@ class _LayerPanelState extends State<_LayerPanel> {
                 if (e is Map && layerOf(lay, e) == id) e,
             ],
           };
+          final op = (l['opacity'] as num).toDouble();
+          final pct = (op * 100).round();
+          final blend = l['blend'] as String? ?? 'normal';
           return Semantics(
             key: ValueKey(id),
             container: true,
@@ -144,33 +147,36 @@ class _LayerPanelState extends State<_LayerPanel> {
             child: InkWell(
               onTap: () => h.onActive(id),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    ExcludeSemantics(
-                      child: SizedBox(
-                        width: 44,
-                        height: 44 * ph / w > 64 ? 64 : 44 * ph / w,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: isActive
-                                  ? Theme.of(context).colorScheme.primary
-                                  : Theme.of(context).dividerColor,
+                    Row(
+                      children: [
+                        ExcludeSemantics(
+                          child: SizedBox(
+                            width: 36,
+                            height: 36 * ph / w > 52 ? 52 : 36 * ph / w,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: isActive
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(context).dividerColor,
+                                ),
+                              ),
+                              child: CustomPaint(
+                                painter: PagePainter(
+                                  page: thumb,
+                                  cache: _cache,
+                                ),
+                              ),
                             ),
                           ),
-                          child: CustomPaint(
-                            painter: PagePainter(page: thumb, cache: _cache),
-                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Semantics(
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Semantics(
                             button: true,
                             label: '${l10n.layerSelect}: $label',
                             excludeSemantics: true,
@@ -187,37 +193,74 @@ class _LayerPanelState extends State<_LayerPanel> {
                               ),
                             ),
                           ),
-                          _OpacitySlider(
-                            key: ValueKey('op-$id'),
-                            value: (l['opacity'] as num).toDouble(),
-                            label: l10n.layerOpacity(
-                              ((l['opacity'] as num) * 100).round(),
-                            ),
-                            onEnd: (v) => h.onOpacity(id, v),
+                        ),
+                        IconButton(
+                          constraints: _hit,
+                          tooltip: visible ? l10n.layerHide : l10n.layerShow,
+                          icon: Icon(
+                            visible ? Icons.visibility : Icons.visibility_off,
                           ),
-                        ],
+                          onPressed: () => h.onVisible(id, !visible),
+                        ),
+                      ],
+                    ),
+                    Row(
+                      children: [
+                        const SizedBox(width: 44),
+                        Expanded(
+                          child: Semantics(
+                            container: true,
+                            label: '${l10n.brushBlend}: $label',
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                isDense: true,
+                                isExpanded: true,
+                                value: brushBlends.containsKey(blend)
+                                    ? blend
+                                    : 'normal',
+                                onChanged: (b) {
+                                  if (b != null) h.onBlend(id, b);
+                                },
+                                items: [
+                                  for (final b in brushBlends.keys)
+                                    DropdownMenuItem(
+                                      value: b,
+                                      child: Text(_blendName(l10n, b)),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        Semantics(
+                          button: true,
+                          label: l10n.layerOpacity(pct),
+                          excludeSemantics: true,
+                          onTap: () => setState(
+                            () => _opOpen = _opOpen == id ? null : id,
+                          ),
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(52, 40),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                            onPressed: () => setState(
+                              () => _opOpen = _opOpen == id ? null : id,
+                            ),
+                            child: Text('$pct%'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_opOpen == id)
+                      _OpacityEdit(
+                        key: ValueKey('op-$id'),
+                        value: op,
+                        label: l10n.layerOpacity(pct),
+                        onChanged: (v) => h.onOpacity(id, v),
                       ),
-                    ),
-                    IconButton(
-                      constraints: _hit,
-                      tooltip: visible ? l10n.layerHide : l10n.layerShow,
-                      icon: Icon(
-                        visible ? Icons.visibility : Icons.visibility_off,
-                      ),
-                      onPressed: () => h.onVisible(id, !visible),
-                    ),
-                    IconButton(
-                      constraints: _hit,
-                      tooltip: l10n.layerMoveUp,
-                      icon: const Icon(Icons.arrow_upward),
-                      onPressed: i == n - 1 ? null : () => h.onMove(id, i + 1),
-                    ),
-                    IconButton(
-                      constraints: _hit,
-                      tooltip: l10n.layerMoveDown,
-                      icon: const Icon(Icons.arrow_downward),
-                      onPressed: i == 0 ? null : () => h.onMove(id, i - 1),
-                    ),
                   ],
                 ),
               ),
@@ -226,11 +269,17 @@ class _LayerPanelState extends State<_LayerPanel> {
         }
 
         final aid = lay[act]['id'] as String;
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        return Material(
+          color: Kk.componentsPopoverBackground,
+          elevation: 6,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+              KkjLight.componentsPopoverRounded,
             ),
+          ),
+          child: SizedBox(
+            width: 288,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -259,7 +308,7 @@ class _LayerPanelState extends State<_LayerPanel> {
                       ),
                       IconButton(
                         tooltip: l10n.layerMergeDown,
-                        icon: const Icon(Icons.merge_type),
+                        icon: const Icon(Icons.vertical_align_bottom),
                         onPressed: act == 0 ? null : () => h.onMerge(aid),
                       ),
                       IconButton(
@@ -301,37 +350,78 @@ class _LayerPanelState extends State<_LayerPanel> {
   }
 }
 
-class _OpacitySlider extends StatefulWidget {
-  const _OpacitySlider({
+/// The opacity of one layer: a slider and a number field (percent), each
+/// applying as it changes (Story 54.2).
+class _OpacityEdit extends StatefulWidget {
+  const _OpacityEdit({
     super.key,
     required this.value,
     required this.label,
-    required this.onEnd,
+    required this.onChanged,
   });
   final double value;
   final String label;
-  final ValueChanged<double> onEnd;
+  final ValueChanged<double> onChanged;
 
   @override
-  State<_OpacitySlider> createState() => _OpacitySliderState();
+  State<_OpacityEdit> createState() => _OpacityEditState();
 }
 
-class _OpacitySliderState extends State<_OpacitySlider> {
-  double? _drag;
+class _OpacityEditState extends State<_OpacityEdit> {
+  late final _ctl = TextEditingController(
+    text: '${(widget.value * 100).round()}',
+  );
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 28,
-    child: Slider(
-      value: (_drag ?? widget.value).clamp(0.0, 1.0),
-      divisions: 100,
-      label: '${((_drag ?? widget.value) * 100).round()}%',
-      semanticFormatterCallback: (_) => widget.label,
-      onChanged: (v) => setState(() => _drag = v),
-      onChangeEnd: (v) {
-        setState(() => _drag = null);
-        widget.onEnd(v);
-      },
-    ),
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _set(double v) {
+    widget.onChanged(v.clamp(0.0, 1.0));
+    _ctl.text = '${(v.clamp(0.0, 1.0) * 100).round()}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Slider(
+          value: widget.value.clamp(0.0, 1.0),
+          divisions: 100,
+          label: '${(widget.value * 100).round()}%',
+          semanticFormatterCallback: (_) => widget.label,
+          onChanged: _set,
+        ),
+      ),
+      SizedBox(
+        width: 56,
+        child: TextField(
+          controller: _ctl,
+          keyboardType: TextInputType.number,
+          textAlign: TextAlign.end,
+          maxLength: 3,
+          decoration: const InputDecoration(
+            counterText: '',
+            isDense: true,
+            suffixText: '%',
+          ),
+          onSubmitted: (t) {
+            final n = int.tryParse(t);
+            if (n != null) _set(n.clamp(0, 100) / 100);
+          },
+        ),
+      ),
+    ],
   );
 }
+
+String _blendName(AppLocalizations l10n, String b) => switch (b) {
+  'multiply' => l10n.brushBlendMultiply,
+  'screen' => l10n.brushBlendScreen,
+  'overlay' => l10n.brushBlendOverlay,
+  'darken' => l10n.brushBlendDarken,
+  'lighten' => l10n.brushBlendLighten,
+  _ => l10n.brushBlendNormal,
+};

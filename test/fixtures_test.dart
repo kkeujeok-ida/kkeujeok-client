@@ -1086,7 +1086,12 @@ final Map<String, void Function(Case)> runners = {
     _same(
       r.error != null
           ? {'error': r.error}
-          : {'page': r.page, 'inverse': r.inverse, 'warning': ?r.warning},
+          : {
+              'page': r.page,
+              'inverse': r.inverse,
+              'warning': ?r.warning,
+              'activeLayerId': ?r.activeLayerId,
+            },
       c['expected'],
     );
   },

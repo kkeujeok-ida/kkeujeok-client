@@ -142,13 +142,18 @@ String? targetLayerId(Map<String, dynamic> page, String? active) {
 }
 
 class LayerResult {
-  const LayerResult.ok(this.page, this.inverse, [this.warning]) : error = null;
+  const LayerResult.ok(this.page, this.inverse, [this.warning, this.activeLayerId])
+    : error = null;
   const LayerResult.error(String this.error)
     : page = null,
       inverse = null,
-      warning = null;
+      warning = null,
+      activeLayerId = null;
   final Map<String, dynamic>? page, inverse;
   final String? warning, error;
+
+  /// `mergeDown` only: the layer the merge left (the new active layer).
+  final String? activeLayerId;
 }
 
 const layerOpNames = {
@@ -183,7 +188,7 @@ LayerResult applyLayerOpToPage(
   var els = (p['elements'] as List).cast<Map<String, dynamic>>();
   int find(Object? id) => layers.indexWhere((l) => l['id'] == id);
   LayerResult fail(String e) => LayerResult.error(e);
-  LayerResult done([String? warning]) {
+  LayerResult done([String? warning, String? active]) {
     p['elements'] = els;
     final seq = (p['seq'] as num?) ?? 0;
     p['rev'] = rev;
@@ -194,7 +199,7 @@ LayerResult applyLayerOpToPage(
       'op': 'restoreLayers',
       'layers': before['layers'],
       'elements': before['elements'],
-    }, warning);
+    }, warning, active);
   }
 
   bool okId(Object? v) => v is String && v != '';
@@ -297,7 +302,7 @@ LayerResult applyLayerOpToPage(
         els[slots[n]] = moved[n];
       }
       layers.removeAt(i);
-      return done(visual ? 'visualChange' : null);
+      return done(visual ? 'visualChange' : null, low['id'] as String);
     case 'moveElements':
       final to = find(op['layerId']);
       if (to < 0) return fail('notFound');

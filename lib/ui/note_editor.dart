@@ -1704,7 +1704,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         tolerance: _fillTol,
         gap: _fillGap,
         allVisible: _fillAllVisible,
-        onSource: (v) => _fillAllVisible = v,
+        // Layers are for a canvas only: a note fills from everything visible.
+        onSource: _isCanvas ? (v) => _fillAllVisible = v : null,
         color: ref.read(fillColorProvider),
         colors: {
           ...ref.read(recentPenColorsProvider),
@@ -1747,7 +1748,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final i = _pages.indexWhere((p) => p['id'] == pageId);
     if (i < 0) return;
     var page = _canvasShown(_pages[i]);
-    if (!_fillAllVisible && page['layers'] is List) {
+    if (_isCanvas && !_fillAllVisible && page['layers'] is List) {
       // [활성 레이어]: only that layer's elements are in the picture the region is found in.
       final lid = _activeOf(page), ls = pageLayers(page);
       page = {
@@ -1964,11 +1965,20 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     return null;
   }
 
+  // The layer panel is open while its button is on (Story 54.2); it is not
+  // modal, so the pen keeps drawing under it.
+  bool _layersOpen = false;
+  LayerPanelHost? _layerHost;
+
   void _openLayers() {
-    if (_pointer != null || _leaving) return;
+    if (_leaving) return;
+    if (_layersOpen) {
+      setState(() => _layersOpen = false);
+      return;
+    }
     final pageId = _pages[_activeIndex()]['id'] as String;
     Map<String, dynamic> page() => _pageById(pageId) ?? _pages.first;
-    final host = LayerPanelHost(
+    _layerHost = LayerPanelHost(
       changed: Listenable.merge([_layerTick, _tick]),
       page: page,
       active: () => _activeOf(page()),
@@ -2032,8 +2042,37 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         'id': id,
         'opacity': v,
       }),
+      onBlend: (id, b) => _layerOp({
+        'op': 'setLayerBlend',
+        'pageId': pageId,
+        'id': id,
+        'blend': b,
+      }),
     );
-    unawaited(showLayerPanel(context, host));
+    setState(() => _layersOpen = true);
+  }
+
+  /// The panel beside the toolbar's free edge: right, or left when the toolbar
+  /// is docked right or the layout is left-handed and the bar is not left.
+  Widget _layerPanelOverlay(Rect bar, Size win, EdgeInsets pad) {
+    final host = _layerHost;
+    if (host == null) return const SizedBox.shrink();
+    final dock = ref.read(toolbarPosProvider).dock;
+    final left = dock == ToolbarDock.right;
+    final top = (dock == ToolbarDock.top ? bar.bottom : pad.top) + 56;
+    final bottom = dock == ToolbarDock.bottom
+        ? win.height - bar.top + 8
+        : pad.bottom + 8;
+    return Positioned(
+      top: top,
+      bottom: bottom,
+      left: left ? pad.left + 8 : null,
+      right: left ? null : pad.right + 8,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: LayerPanel(host: host),
+      ),
+    );
   }
 
   /// Merge down; when the picture changes, asks first (spec/layers.md).
@@ -2072,8 +2111,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       );
       if (ok != true || !mounted) return;
     }
-    if (_layerOp(op) == null)
-      _activeLayer.remove(pageId); // top layer is the safe default
+    if (_layerOp(op) == null) {
+      // The merged layer is the active one (spec/layers.md "After a merge").
+      final keep = dry.activeLayerId;
+      if (keep == null) {
+        _activeLayer.remove(pageId);
+      } else {
+        _activeLayer[pageId] = keep;
+      }
+      _layerTick.value++;
+    }
   }
 
   /// [레이어로 이동]: the selected elements go to a layer picked from a list.
@@ -6035,7 +6082,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                         onWidth: _pickWidth,
                         onCut: _cut,
                         onDelete: _delete,
-                        onMoveLayer: _moveSelToLayer,
+                        onMoveLayer: _isCanvas ? _moveSelToLayer : null,
                       ),
                     );
                   },
@@ -6082,7 +6129,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                           ? null
                           : _openHistory,
                       onExport: _openExport,
-                      onLayers: readOnly || receiving ? null : _openLayers,
+                      onLayers: readOnly || receiving || !isCanvas
+                          ? null
+                          : _openLayers,
                       canvas: isCanvas,
                       onExportPng: _exportPng,
                     );
@@ -6097,6 +6146,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                   },
                 ),
               ),
+              if (_layersOpen && isCanvas) _layerPanelOverlay(shown, win, pad),
               if (keyboard <= 0 &&
                   !dragging &&
                   ref.watch(hintsProvider).contains(Hint.penEdit))
@@ -6412,18 +6462,19 @@ class _MoreMenu extends StatelessWidget {
               icon: const Icon(Icons.grid_view),
               onPressed: onPages,
             ),
-          IconButton(
-            tooltip: l10n.layers,
-            constraints: const BoxConstraints(
-              minWidth: _toolbarHeight,
-              minHeight: _toolbarHeight,
+          if (onLayers != null)
+            IconButton(
+              tooltip: l10n.layers,
+              constraints: const BoxConstraints(
+                minWidth: _toolbarHeight,
+                minHeight: _toolbarHeight,
+              ),
+              style: cornerButtonStyle,
+              padding: EdgeInsets.zero,
+              iconSize: 18,
+              icon: const Icon(Icons.layers_outlined),
+              onPressed: onLayers,
             ),
-            style: cornerButtonStyle,
-            padding: EdgeInsets.zero,
-            iconSize: 18,
-            icon: const Icon(Icons.layers_outlined),
-            onPressed: onLayers,
-          ),
           MenuAnchor(
             controller: menu,
             style: MenuStyle(
