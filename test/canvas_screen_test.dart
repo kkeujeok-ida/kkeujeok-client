@@ -135,6 +135,18 @@ void main() {
     expect(find.byTooltip('페이지'), findsOneWidget);
   });
 
+  // An unpositioned child in the body Stack once shrank it to 0x0: a blank editor.
+  testWidgets('the page area fills the editor', (t) async {
+    await open(t, makeNote());
+    final pointer = find.descendant(
+      of: find.byType(NoteEditor),
+      matching: find.byWidgetPredicate(
+        (w) => w is Listener && w.onPointerDown != null,
+      ),
+    );
+    expect(t.getSize(pointer.first), t.getSize(find.byType(NoteEditor)));
+  });
+
   testWidgets('unknown kind is view only: no edit, no save', (t) async {
     await open(t, _canvas(kind: 'sketch'));
     final g = await t.startGesture(

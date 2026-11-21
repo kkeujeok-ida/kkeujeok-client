@@ -5502,12 +5502,18 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                         ),
                 ),
               ),
+              // Positioned: an unpositioned child makes this Stack as small as
+              // that child, and the whole editor goes blank.
               if (page != null)
-                ValueListenableBuilder<int>(
-                  valueListenable: _tick,
-                  builder: (_, _, _) => _pick == null
-                      ? const SizedBox.shrink()
-                      : IgnorePointer(child: _PickLoupe(_pick!)),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: _tick,
+                      builder: (_, _, _) => _pick == null
+                          ? const SizedBox.shrink()
+                          : _PickLoupe(_pick!),
+                    ),
+                  ),
                 ),
               if (page != null) ..._retryButtons(l10n),
               if (page != null) _pullIndicator(l10n),
