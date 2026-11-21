@@ -159,7 +159,7 @@ OpResult createCanvas({
   required String now,
   required String editedBy,
 }) {
-  final t = normalizeTitle(title, existingTitles);
+  final t = normalizeTitle(title, existingTitles, fallback: canvasDefaultName);
   if (t == null) return const OpResult.error('titleTooLong');
   if (canvasSize(width, height)['ok'] != true) {
     return const OpResult.error('invalidSize');
@@ -296,7 +296,8 @@ OpResult addStroke(Note note, Map<String, dynamic> op, Ctx ctx) {
     return OpResult.error(fill ? 'invalidFill' : 'invalidStroke');
   }
   final els = page['elements'] as List;
-  final stroke = copyJsonValue(op[fill ? 'fill' : 'stroke']) as Map<String, dynamic>;
+  final stroke =
+      copyJsonValue(op[fill ? 'fill' : 'stroke']) as Map<String, dynamic>;
   fill ? roundFill(stroke) : roundStroke(stroke);
   if (els.any((e) => (e as Map)['id'] == stroke['id'])) {
     return const OpResult.error('duplicateId');

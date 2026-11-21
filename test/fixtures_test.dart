@@ -420,6 +420,22 @@ final Map<String, void Function(Case)> runners = {
       c['expected'],
     );
   },
+  'canvas.newName': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    if (i['fn'] == 'presetLabel') {
+      final r = canvasPresetLabel(i['width'] as int, i['height'] as int);
+      _same({'size': r.size, 'name': r.name}, c['expected']);
+    } else {
+      _same(
+        normalizeTitle(
+          i['title'] as String,
+          (i['existingTitles'] as List).cast<String>(),
+          fallback: canvasDefaultName,
+        ),
+        c['expected'],
+      );
+    }
+  },
   'canvas.ops': _runOp,
   'ops.addStroke': _runOp,
   'ops.reshapeStroke': _runOp,
@@ -1483,9 +1499,7 @@ final Map<String, void Function(Case)> runners = {
     final i = c['input'] as Map<String, dynamic>;
     double d(String k) => (i[k] as num).toDouble();
     _near(
-      {
-        'value': gestureValue(d('start'), d('dy'), d('lo'), d('hi'), d('step')),
-      },
+      {'value': gestureValue(d('start'), d('dy'), d('lo'), d('hi'), d('step'))},
       c['expected'],
       (c['tolerance'] as num).toDouble(),
     );

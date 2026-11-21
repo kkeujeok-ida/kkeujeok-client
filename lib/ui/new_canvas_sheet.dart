@@ -66,6 +66,12 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
     };
   }
 
+  // Spec `canvas.newName`: the name an empty title gets.
+  String _placeholder() => normalizeTitle('', [
+    for (final e in ref.read(libraryProvider).value ?? const [])
+      if (e.note != null) e.note!.title,
+  ], fallback: canvasDefaultName)!;
+
   void _setSize(String w, String h) => setState(() {
     _w.text = w;
     _h.text = h;
@@ -120,12 +126,13 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
     required String label,
     required bool selected,
     required VoidCallback? onTap,
+    String? suffix,
     Widget? lead,
   }) => Semantics(
     inMutuallyExclusiveGroup: true,
     selected: selected,
     enabled: onTap != null,
-    label: label,
+    label: suffix == null ? label : '$label ($suffix)',
     excludeSemantics: true,
     onTap: onTap,
     child: InkWell(
@@ -151,6 +158,12 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
               const SizedBox(width: KkjTokens.spacing2),
             ],
             Text(label, style: Theme.of(context).textTheme.bodyMedium),
+            if (suffix != null)
+              Text(
+                ' ($suffix)',
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: Kk.colorInkSecondary),
+              ),
             const SizedBox(width: KkjTokens.spacing2),
           ],
         ),
@@ -194,6 +207,7 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
                   textInputAction: TextInputAction.done,
                   decoration: InputDecoration(
                     labelText: l.noteTitle,
+                    hintText: _placeholder(),
                     border: const OutlineInputBorder(),
                   ),
                 ),
@@ -204,10 +218,14 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
                   children: [
                     for (var i = 0; i < canvasPresets.length; i++)
                       _choice(
-                        label:
-                            '${canvasPresetNames[i]} ${canvasPresets[i].$1}×${canvasPresets[i].$2}',
+                        label: canvasPresetLabel(
+                          canvasPresets[i].$1,
+                          canvasPresets[i].$2,
+                        ).size,
+                        suffix: canvasPresetNames[i],
                         selected:
-                            w == canvasPresets[i].$1 && h == canvasPresets[i].$2,
+                            w == canvasPresets[i].$1 &&
+                            h == canvasPresets[i].$2,
                         onTap: ok
                             ? () => _setSize(
                                 '${canvasPresets[i].$1}',

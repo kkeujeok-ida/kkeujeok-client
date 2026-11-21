@@ -16,7 +16,12 @@ bool _isTrim(int c) =>
 const maxTitleLength = 100;
 
 /// The normalized title, or null when it is longer than 100 code points.
-String? normalizeTitle(String title, Iterable<String> existingTitles) {
+/// An empty title becomes `$fallback n` (a canvas passes [canvasDefaultName]).
+String? normalizeTitle(
+  String title,
+  Iterable<String> existingTitles, {
+  String fallback = '이름 없는 노트',
+}) {
   final r = title.runes.toList();
   var a = 0, b = r.length;
   while (a < b && _isTrim(r[a])) {
@@ -29,11 +34,14 @@ String? normalizeTitle(String title, Iterable<String> existingTitles) {
   if (b > a) return String.fromCharCodes(r.sublist(a, b));
   final taken = existingTitles.toSet();
   var n = 1;
-  while (taken.contains('이름 없는 노트 $n')) {
+  while (taken.contains('$fallback $n')) {
     n++;
   }
-  return '이름 없는 노트 $n';
+  return '$fallback $n';
 }
 
 /// The title trim set as a public test, for rules that trim other names.
 bool isTitleTrim(int codePoint) => _isTrim(codePoint);
+
+/// Spec `canvas.newName`: the default title base of a canvas.
+const canvasDefaultName = '이름 없는 캔버스';
