@@ -170,24 +170,30 @@ class BrushStampSettings extends ConsumerWidget {
           Semantics(
             container: true,
             label: l10n.brushBlend,
-            child: Wrap(
-              spacing: KkjTokens.spacing2,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            // Story 52.2: only the current blend shows; the list opens on a press.
+            child: Row(
               children: [
-                Text(l10n.brushBlend),
-                for (final b in brushBlends.keys)
-                  ChoiceChip(
-                    label: Text(switch (b) {
-                      'multiply' => l10n.brushBlendMultiply,
-                      'screen' => l10n.brushBlendScreen,
-                      'overlay' => l10n.brushBlendOverlay,
-                      'darken' => l10n.brushBlendDarken,
-                      'lighten' => l10n.brushBlendLighten,
-                      _ => l10n.brushBlendNormal,
-                    }),
-                    selected: blend == b,
-                    onSelected: (_) => set({'blend': b == 'normal' ? null : b}),
-                  ),
+                Expanded(child: Text(l10n.brushBlend)),
+                DropdownButton<String>(
+                  value: brushBlends.containsKey(blend) ? blend : 'normal',
+                  onChanged: (b) {
+                    if (b != null) set({'blend': b == 'normal' ? null : b});
+                  },
+                  items: [
+                    for (final b in brushBlends.keys)
+                      DropdownMenuItem(
+                        value: b,
+                        child: Text(switch (b) {
+                          'multiply' => l10n.brushBlendMultiply,
+                          'screen' => l10n.brushBlendScreen,
+                          'overlay' => l10n.brushBlendOverlay,
+                          'darken' => l10n.brushBlendDarken,
+                          'lighten' => l10n.brushBlendLighten,
+                          _ => l10n.brushBlendNormal,
+                        }),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),

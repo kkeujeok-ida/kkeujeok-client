@@ -300,7 +300,12 @@ class PenAdvancedSide extends StatelessWidget {
                 ),
               ),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(
+                // A wider right edge: a place to grab the scroll without
+                // touching a slider or graph (Story 52.2).
+                padding: const EdgeInsets.fromLTRB(
+                  KkjLight.componentsPopoverPadding,
+                  KkjLight.componentsPopoverPadding,
+                  KkjLight.componentsPopoverPadding + 16,
                   KkjLight.componentsPopoverPadding,
                 ),
                 child: PenAdvancedPanel(index: index),
