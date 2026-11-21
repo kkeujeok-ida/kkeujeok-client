@@ -1752,6 +1752,8 @@ const pendingRules = <String>{
   'gestures.assign',
   'gestures.axis',
   'gestures.value',
+  // Story 49.1: gestures.doubleTap runner arrives with Story 49.2.
+  'gestures.doubleTap',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };
