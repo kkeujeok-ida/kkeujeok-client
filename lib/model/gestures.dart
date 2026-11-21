@@ -83,3 +83,26 @@ assignGesture(Map<String, String> bindings, String gesture, String action) {
   out[gesture] = action;
   return (bindings: out, cleared: cleared, error: null);
 }
+
+/// gestures.axis: `none`, `horizontal` or `vertical` from the mean displacement.
+String gestureAxis(double dx, double dy) {
+  final ax = dx.abs(), ay = dy.abs();
+  if (ax < 16 && ay < 16) return 'none';
+  if (ax >= 1.5 * ay) return 'horizontal';
+  if (ay >= 1.5 * ax) return 'vertical';
+  return 'none';
+}
+
+/// gestures.value: up (negative dy) grows the value; 300 px covers the range.
+double gestureValue(
+  double start,
+  double dy,
+  double lo,
+  double hi,
+  double step,
+) {
+  final x = (start - dy * (hi - lo) / 300).clamp(lo, hi);
+  final q = x / step;
+  final r = (q < 0 ? -(-q + 0.5).floorToDouble() : (q + 0.5).floorToDouble());
+  return (r * step).clamp(lo, hi);
+}

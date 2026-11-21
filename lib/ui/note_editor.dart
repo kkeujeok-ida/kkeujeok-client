@@ -27,7 +27,9 @@ import 'snack.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/element_clipboard.dart';
+import '../model/brush.dart' show brushResolve;
 import '../model/eraser.dart';
+import '../model/gestures.dart' show gestureAxis, gestureValue;
 import '../model/fill_region.dart';
 import '../export/page_raster.dart';
 import '../model/ids.dart';
@@ -680,7 +682,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final base = <String, dynamic>{
       'size': el?['size'] is num
           ? (el!['size'] as num).toDouble().clamp(sizeMin, sizeMax)
-          : sizeDefault,
+          : ref.read(textSizeProvider),
       'color': el?['color'] is String ? el!['color'] : colorDefault,
       'bold': el?['bold'] == true,
       'italic': el?['italic'] == true,
@@ -719,6 +721,25 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   /// Confirms the box being edited: one op, one undo step (none for an
   /// unchanged box or a blank new one).
+  /// A new box takes the gesture-set default text size (Story 48.3): the box
+  /// size is fixed by the op, so the size travels as run sizes.
+  List _runsAtDefaultSize(List runs, int len) {
+    final size = ref.read(textSizeProvider);
+    if (size == sizeDefault || len == 0) return runs;
+    final out = <Map<String, dynamic>>[];
+    var at = 0;
+    for (final r
+        in runs.cast<Map>()
+          ..sort((a, b) => (a['start'] as int) - (b['start'] as int))) {
+      final a = r['start'] as int, b = r['end'] as int;
+      if (a > at) out.add({'start': at, 'end': a, 'size': size});
+      out.add({...r.cast<String, dynamic>(), 'size': r['size'] ?? size});
+      at = b;
+    }
+    if (at < len) out.add({'start': at, 'end': len, 'size': size});
+    return out;
+  }
+
   void _commitText() {
     final te = _te;
     if (te == null) return;
@@ -741,7 +762,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         'y': te.y,
         'width': te.width,
         'text': text,
-        'runs': runs,
+        'runs': _runsAtDefaultSize(runs, cpLen(text)),
         'layerId': ?_layerIdFor(te.pageId),
       };
     } else if (text != el['text'] ||
@@ -1938,12 +1959,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           page(),
         )['elements'].where((e) => (e as Map)['layerId'] == id).length;
         final nid = newId();
-        final r = _layerOp({
-          'op': 'duplicateLayer',
-          'pageId': pageId,
-          'id': id,
-          'newId': nid,
-        }, ids: [for (var i = 0; i < n; i++) newId()]);
+        final r = _layerOp(
+          {'op': 'duplicateLayer', 'pageId': pageId, 'id': id, 'newId': nid},
+          ids: [for (var i = 0; i < n; i++) newId()],
+        );
         if (r == null) {
           _activeLayer[pageId] = nid;
           _layerTick.value++;
@@ -2018,7 +2037,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       );
       if (ok != true || !mounted) return;
     }
-    if (_layerOp(op) == null) _activeLayer.remove(pageId); // top layer is the safe default
+    if (_layerOp(op) == null)
+      _activeLayer.remove(pageId); // top layer is the safe default
   }
 
   /// [레이어로 이동]: the selected elements go to a layer picked from a list.
@@ -2696,14 +2716,168 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _gA = _gB = -1;
   }
 
-  /// Fingers of the gesture bound to noteMove (3 or 4), or null when none is.
-  int? _noteMoveFingers() {
+  /// Finger counts (3, 4) that have a gesture bound; empty arms nothing.
+  Set<int> _threeCounts() {
     final b = ref.read(gestureBindingsProvider);
-    return b['threeHorizontal'] == 'noteMove'
-        ? 3
-        : b['fourHorizontal'] == 'noteMove'
-        ? 4
+    return {
+      if (b['threeHorizontal'] != 'none' || b['threeVertical'] != 'none') 3,
+      if (b['fourHorizontal'] != 'none' || b['fourVertical'] != 'none') 4,
+    };
+  }
+
+  // brushSize / opacity gesture (spec/gestures.md gestures.value): the value
+  // is shown live and written when the touch ends.
+  ({String kind, double start, double lo, double hi, double step, bool pct})?
+  _gv;
+  double _gvValue = 0;
+  final _gvLabel = ValueNotifier<String?>(null);
+  Timer? _gvTimer;
+  String _gvAnnounce = '';
+
+  /// The target of [action] on the current tool, or null (nothing happens).
+  ({String kind, double start, double lo, double hi, double step, bool pct})?
+  _gvTarget(String action) {
+    final pen = _tool == _Tool.pen
+        ? _pen
+        : _tool == _Tool.shape
+        ? ref.read(shapePenProvider)
         : null;
+    if (action == 'opacity') {
+      if (pen == null || pen.tool == 'highlighter' || pen.tool == 'tape') {
+        return null;
+      }
+      return (
+        kind: 'opacity',
+        start: brushResolve(pen.tool, pen.brush).opacity,
+        lo: 0.05,
+        hi: 1.0,
+        step: 0.01,
+        pct: true,
+      );
+    }
+    if (pen != null) {
+      final (lo, hi) = penWidthRange(pen.tool);
+      return (
+        kind: 'pen',
+        start: pen.width.clamp(lo, hi),
+        lo: lo,
+        hi: hi,
+        step: 0.1,
+        pct: false,
+      );
+    }
+    return switch (_tool) {
+      _Tool.eraser => (
+        kind: 'eraser',
+        start: ref.read(eraserWidthProvider),
+        lo: 2.0,
+        hi: 40.0,
+        step: 0.1,
+        pct: false,
+      ),
+      _Tool.text => (
+        kind: 'text',
+        start: ref.read(textSizeProvider),
+        lo: sizeMin,
+        hi: sizeMax,
+        step: 1.0,
+        pct: false,
+      ),
+      _ => null,
+    };
+  }
+
+  String _gvText(double v) {
+    final l10n = AppLocalizations.of(context);
+    final g = _gv!;
+    return g.pct
+        ? l10n.gestureValuePercent('${(v * 100).round()}')
+        : l10n.gestureValueSize(
+            g.step >= 1 ? v.round().toString() : v.toStringAsFixed(1),
+          );
+  }
+
+  /// One move of the armed three / four finger touch: lock the axis, then
+  /// note move (horizontal) or value change (vertical).
+  void _threeMove(Offset d) {
+    final t = _three;
+    if (t.axis == 'none') {
+      t.axis = gestureAxis(d.dx, d.dy);
+      if (t.axis == 'none') return;
+      t.lockDy = d.dy;
+      if (t.axis == 'vertical') {
+        final b = ref.read(gestureBindingsProvider);
+        final a = b[t.count == 3 ? 'threeVertical' : 'fourVertical'];
+        final g = a == 'brushSize' || a == 'opacity' ? _gvTarget(a!) : null;
+        if (g != null) {
+          _gvTimer?.cancel();
+          _gv = g;
+          _gvValue = g.start;
+          _gvLabel.value = _gvText(g.start);
+        }
+      }
+    }
+    if (t.axis == 'horizontal') {
+      final b = ref.read(gestureBindingsProvider);
+      final a = b[t.count == 3 ? 'threeHorizontal' : 'fourHorizontal'];
+      if (a == 'noteMove' && !t.fired && d.dx.abs() >= 64) {
+        t.fired = true;
+        _swipe(d.dx < 0 ? 1 : -1);
+      }
+    } else if (_gv != null) {
+      final g = _gv!;
+      _gvValue = gestureValue(g.start, d.dy - t.lockDy, g.lo, g.hi, g.step);
+      _gvLabel.value = _gvText(_gvValue);
+    }
+  }
+
+  /// A finger of the touch lifted: write the value, let the text linger.
+  void _gvEnd() {
+    final g = _gv;
+    if (g == null) return;
+    _gv = null;
+    final v = _gvValue;
+    final shape = _tool == _Tool.shape;
+    final sel = ref.read(selectedPenSlotProvider);
+    switch (g.kind) {
+      case 'pen':
+        shape
+            ? ref.read(shapePenProvider.notifier).setWidth(v)
+            : _slots.setWidth(sel, v);
+      case 'opacity':
+        shape
+            ? ref.read(shapePenProvider.notifier).setBrush({
+                ...?ref.read(shapePenProvider).brush,
+                'opacity': v,
+              })
+            : _slots.setBrush(sel, {...?_pen.brush, 'opacity': v});
+      case 'eraser':
+        ref.read(eraserWidthProvider.notifier).set(v);
+      case 'text':
+        ref.read(textSizeProvider.notifier).set(v);
+    }
+    _gvAnnounce = _gvLabel.value ?? '';
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _gvLabel.value = null;
+    } else {
+      _gvTimer = Timer(const Duration(milliseconds: 600), () {
+        _gvLabel.value = null;
+      });
+    }
+    setState(() {}); // the polite announcement
+  }
+
+  void _threeRelease(int id) {
+    _three.release(id);
+    _gvEnd();
+  }
+
+  /// The touch was taken away (cancel, stylus, a 4th finger): drop the live
+  /// value without writing it.
+  void _gvCancel() {
+    _gv = null;
+    _gvTimer?.cancel();
+    _gvLabel.value = null;
   }
 
   void _swipe(int dir) {
@@ -3222,6 +3396,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _latestTimer?.cancel();
     _saveNow(); // a stroke still waiting for its save goes to disk
     _lpTimer?.cancel();
+    _gvTimer?.cancel();
+    _gvLabel.dispose();
     _chipTimer?.cancel();
     _backTimer?.cancel();
     _exTimer?.cancel();
@@ -3319,7 +3495,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final t = eraseTargets(
       page['elements'] as List,
       [for (final p in _points) (p[0].toDouble(), p[1].toDouble())],
-      eraserDefaultWidth / 2,
+      ref.read(eraserWidthProvider) / 2,
       partial,
       skip: hiddenLayerIds(page),
     );
@@ -3671,11 +3847,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           e.pointer,
           e.localPosition,
           e.timeStamp,
-          _noteMoveFingers(),
+          _threeCounts(),
         )) {
           _threeArmed();
         }
+        if (_three._dead) _gvCancel(); // a 4th finger ends the gesture
       } else {
+        _gvCancel();
         _three.kill(); // a stylus or mouse is not a three-finger swipe
       }
     }
@@ -4670,8 +4848,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_leaving || _vp == null) return;
     _noteStylus(e);
     if (kThreeFingerSwipe && e.kind == PointerDeviceKind.touch) {
-      final dir = _three.move(e.pointer, e.localPosition, _noteMoveFingers());
-      if (dir != null) _swipe(dir);
+      final d = _three.move(e.pointer, e.localPosition, _threeCounts());
+      if (d != null) _threeMove(d);
     }
     if (e.pointer == _lpPointer &&
         (e.localPosition - _lpScreen).distance > _tapSlop) {
@@ -4743,7 +4921,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final vp = _vp;
     _upT = e.timeStamp;
     _noteStylus(e);
-    _three.release(e.pointer);
+    _threeRelease(e.pointer);
     if (e.pointer == _lpPointer) {
       _lpTimer?.cancel();
       _lpTimer = null;
@@ -4850,7 +5028,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   void _cancel(PointerCancelEvent e) {
-    _three.release(e.pointer); // a system gesture took the touches
+    _gvCancel();
+    _threeRelease(e.pointer); // a system gesture took the touches
     if (e.pointer == _lpPointer) {
       _lpTimer?.cancel();
       _lpTimer = null;
@@ -4974,7 +5153,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       'op': partial ? 'erasePartial' : 'eraseStrokes',
       'pageId': pageId,
       'path': path,
-      'width': eraserDefaultWidth,
+      'width': ref.read(eraserWidthProvider),
     }, _ctx(ids: ids));
     setState(() {});
     _tick.value++;
@@ -5824,6 +6003,47 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                   !dragging &&
                   ref.watch(hintsProvider).contains(Hint.penEdit))
                 _penHint(shown, win, pad),
+              Positioned(
+                left: 0,
+                right: 0,
+                top:
+                    (ref.read(toolbarPosProvider).dock == ToolbarDock.top
+                        ? shown.bottom
+                        : pad.top) +
+                    KkjTokens.spacing2,
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<String?>(
+                    valueListenable: _gvLabel,
+                    builder: (context, v, _) => v == null
+                        ? const SizedBox.shrink()
+                        : Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: KkjTokens.spacing3,
+                                vertical: KkjTokens.spacing2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Kk.colorSurfaceSunken,
+                                borderRadius: BorderRadius.circular(
+                                  KkjLight.componentsBadgeRounded,
+                                ),
+                              ),
+                              child: Semantics(
+                                // Announced politely once, when the touch ends.
+                                liveRegion: true,
+                                label: _gvAnnounce,
+                                excludeSemantics: true,
+                                child: Text(
+                                  v,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(color: Kk.colorInkPrimary),
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
               if (dragging)
                 for (final d in snapOrder)
                   Positioned.fromRect(
@@ -6327,22 +6547,26 @@ class _ThreeTouch {
   final _start = <int, Offset>{};
   final _now = <int, Offset>{};
   Duration _first = Duration.zero;
-  bool _armed = false, _dead = false, _fired = false;
-  bool? _horizontal; // axis locked once per touch (gestures.axis)
+  bool _armed = false, _dead = false;
+  bool fired = false; // noteMove fires once per touch
+  String axis = 'none'; // gestures.axis, locked once per touch
+  double lockDy = 0; // mean dy when the axis locked
 
-  /// True when this finger arms the swipe. [fingers] is the count bound to
-  /// noteMove (3 or 4); null keeps the 3-finger rule that turns it off.
-  bool down(int id, Offset p, Duration t, int? fingers) {
+  int get count => _start.length;
+
+  /// True when this finger arms the touch. [counts] are the finger counts
+  /// (3, 4) that have a gesture bound; none bound arms nothing.
+  bool down(int id, Offset p, Duration t, Set<int> counts) {
     if (_start.isEmpty) {
       _first = t;
-      _armed = _dead = _fired = false;
-      _horizontal = null;
+      _armed = _dead = fired = false;
+      axis = 'none';
     }
     _start[id] = _now[id] = p;
-    if (_start.length > (fingers ?? 3)) {
+    if (counts.isEmpty || _start.length > counts.reduce(math.max)) {
       _dead = true;
       _armed = false;
-    } else if (_start.length >= 3 && !_dead) {
+    } else if (_start.length >= 3 && !_dead && counts.contains(_start.length)) {
       if (t - _first <= _secondFinger) return _armed = true;
       _dead = true;
     }
@@ -6354,35 +6578,23 @@ class _ThreeTouch {
     _armed = false;
   }
 
-  /// +1 next, -1 previous, once per touch; null otherwise.
-  int? move(int id, Offset p, int? fingers) {
+  /// Mean displacement since landing while armed with a bound finger count.
+  Offset? move(int id, Offset p, Set<int> counts) {
     if (!_start.containsKey(id)) return null;
     _now[id] = p;
-    if (!_armed || _fired || fingers == null || _start.length != fingers) {
-      return null;
-    }
+    if (!_armed || !counts.contains(_start.length)) return null;
     var d = Offset.zero;
     for (final k in _start.keys) {
       d += _now[k]! - _start[k]!;
     }
-    d /= fingers.toDouble();
-    if (_horizontal == null) {
-      if (d.dx.abs() >= 1.5 * d.dy.abs() && d.dx.abs() >= 16) {
-        _horizontal = true;
-      } else if (d.dy.abs() >= 1.5 * d.dx.abs() && d.dy.abs() >= 16) {
-        _horizontal = false;
-      }
-    }
-    if (_horizontal != true || d.dx.abs() < 64) return null;
-    _fired = true;
-    return d.dx < 0 ? 1 : -1;
+    return d / _start.length.toDouble();
   }
 
   void release(int id) {
     if (_start.remove(id) == null) return;
     _now.remove(id);
     _armed = false;
-    if (_start.isEmpty) _dead = _fired = false;
+    if (_start.isEmpty) _dead = fired = false;
   }
 }
 

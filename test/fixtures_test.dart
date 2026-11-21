@@ -967,10 +967,14 @@ final Map<String, void Function(Case)> runners = {
   'note.fill': (c) => runners['note.formatVersion']!(c),
   'note.layers': (c) => runners['note.formatVersion']!(c),
   'layers.normalize': (c) => _same({
-    'page': normalizeLayers(_json((c['input'] as Map)['page']) as Map<String, dynamic>),
+    'page': normalizeLayers(
+      _json((c['input'] as Map)['page']) as Map<String, dynamic>,
+    ),
   }, c['expected']),
   'layers.composite': (c) {
-    final page = normalizeLayers(_json((c['input'] as Map)['page']) as Map<String, dynamic>);
+    final page = normalizeLayers(
+      _json((c['input'] as Map)['page']) as Map<String, dynamic>,
+    );
     _same({
       'groups': [
         for (final g in compositeGroups(page))
@@ -998,11 +1002,7 @@ final Map<String, void Function(Case)> runners = {
     _same(
       r.error != null
           ? {'error': r.error}
-          : {
-              'page': r.page,
-              'inverse': r.inverse,
-              'warning': ?r.warning,
-            },
+          : {'page': r.page, 'inverse': r.inverse, 'warning': ?r.warning},
       c['expected'],
     );
   },
@@ -1458,8 +1458,7 @@ final Map<String, void Function(Case)> runners = {
     driveFileNameRule((c['input'] as Map).cast<String, Object?>()),
     c['expected'],
   ),
-  'gestures.resolve': (c) =>
-      _same(resolveGestures(c['input']), c['expected']),
+  'gestures.resolve': (c) => _same(resolveGestures(c['input']), c['expected']),
   'gestures.assign': (c) {
     final i = c['input'] as Map<String, dynamic>;
     final r = assignGesture(
@@ -1472,6 +1471,24 @@ final Map<String, void Function(Case)> runners = {
       'cleared': r.cleared,
       if (r.error != null) 'error': r.error,
     }, c['expected']);
+  },
+  'gestures.axis': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      gestureAxis((i['dx'] as num).toDouble(), (i['dy'] as num).toDouble()),
+      c['expected'],
+    );
+  },
+  'gestures.value': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    double d(String k) => (i[k] as num).toDouble();
+    _near(
+      {
+        'value': gestureValue(d('start'), d('dy'), d('lo'), d('hi'), d('step')),
+      },
+      c['expected'],
+      (c['tolerance'] as num).toDouble(),
+    );
   },
   'settings.sections': (c) {
     final i = c['input'] as Map<String, dynamic>;
@@ -1763,9 +1780,6 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Epic 48: gestures.axis / gestures.value runners arrive with Story 48.3.
-  'gestures.axis',
-  'gestures.value',
   // Story 49.1: gestures.doubleTap runner arrives with Story 49.2.
   'gestures.doubleTap',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.

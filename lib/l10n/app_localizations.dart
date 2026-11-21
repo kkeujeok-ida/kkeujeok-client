@@ -3098,6 +3098,18 @@ abstract class AppLocalizations {
   /// **'Tap + to make your first note'**
   String get hintFirstNote;
 
+  /// No description provided for @gestureValueSize.
+  ///
+  /// In en, this message translates to:
+  /// **'{v} pt'**
+  String gestureValueSize(String v);
+
+  /// No description provided for @gestureValuePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'{v}%'**
+  String gestureValuePercent(String v);
+
   /// No description provided for @hintPenEdit.
   ///
   /// In en, this message translates to:

@@ -56,6 +56,7 @@ import '../sync/sync_log.dart';
 import '../sync/unsent.dart';
 import '../storage/hint_store.dart';
 import '../storage/gesture_store.dart';
+import '../storage/tool_size_store.dart';
 import '../storage/left_handed_store.dart';
 import '../model/smooth.dart';
 import '../storage/smooth_store.dart';
@@ -160,6 +161,41 @@ class LeftHandedNotifier extends Notifier<bool> {
 
 final leftHandedProvider = NotifierProvider<LeftHandedNotifier, bool>(
   LeftHandedNotifier.new,
+);
+
+/// Overridden in main() with the opened preferences.
+final toolSizeStoreProvider = Provider<ToolSizeStore>(
+  (ref) => ToolSizeStore(null),
+);
+
+/// Eraser diameter in pt (device-local, spec/erase.md).
+class EraserWidthNotifier extends Notifier<double> {
+  @override
+  double build() => ref.read(toolSizeStoreProvider).readEraser();
+
+  void set(double v) {
+    state = v;
+    ref.read(toolSizeStoreProvider).writeEraser(v);
+  }
+}
+
+final eraserWidthProvider = NotifierProvider<EraserWidthNotifier, double>(
+  EraserWidthNotifier.new,
+);
+
+/// Default size of NEW text boxes (device-local, spec/text.md).
+class TextSizeNotifier extends Notifier<double> {
+  @override
+  double build() => ref.read(toolSizeStoreProvider).readText();
+
+  void set(double v) {
+    state = v;
+    ref.read(toolSizeStoreProvider).writeText(v);
+  }
+}
+
+final textSizeProvider = NotifierProvider<TextSizeNotifier, double>(
+  TextSizeNotifier.new,
 );
 
 /// Overridden in main() with the opened preferences.

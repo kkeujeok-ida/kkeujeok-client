@@ -1664,6 +1664,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get hintFirstNote => '+로 첫 노트를 만들어 보세요';
 
   @override
+  String gestureValueSize(String v) {
+    return '$v pt';
+  }
+
+  @override
+  String gestureValuePercent(String v) {
+    return '$v%';
+  }
+
+  @override
   String get hintPenEdit => '선택한 펜을 한 번 더 누르면 색과 두께를 바꿀 수 있어요';
 
   @override

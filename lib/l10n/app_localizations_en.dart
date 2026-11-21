@@ -1751,6 +1751,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hintFirstNote => 'Tap + to make your first note';
 
   @override
+  String gestureValueSize(String v) {
+    return '$v pt';
+  }
+
+  @override
+  String gestureValuePercent(String v) {
+    return '$v%';
+  }
+
+  @override
   String get hintPenEdit =>
       'Tap the selected pen again to change its color and width.';
 
