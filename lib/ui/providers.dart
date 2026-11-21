@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -830,6 +831,21 @@ final noteFilesSharerProvider = Provider<Future<void> Function(List<File>)>(
         ),
       ),
 );
+
+/// Saves an exported file on the device (Story 55.2): the system save dialog,
+/// in Downloads first. True when saved, false when the person cancelled; throws
+/// when the save fails.
+final deviceSaverProvider =
+    Provider<Future<bool> Function(File file, String mime)>(
+      (ref) => (file, mime) async {
+        final uri = await FilePicker.saveFile(
+          fileName: file.uri.pathSegments.last,
+          bytes: await file.readAsBytes(),
+          mimeType: mime,
+        );
+        return uri != null;
+      },
+    );
 
 /// Hands an exported PDF to the system share sheet (Story 8.2).
 final pdfSharerProvider = Provider<Future<void> Function(File)>(

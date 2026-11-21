@@ -1566,6 +1566,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Too large to export. Make the canvas smaller.';
 
   @override
+  String exportSaved(String name) {
+    return 'Saved: $name';
+  }
+
+  @override
+  String get exportShare => 'Share';
+
+  @override
+  String get exportSaveFailed => 'Could not save.';
+
+  @override
   String get exportPngFailed => 'PNG export failed.';
 
   @override

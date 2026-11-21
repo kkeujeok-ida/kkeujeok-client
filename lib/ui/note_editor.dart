@@ -75,6 +75,7 @@ import 'note_order.dart';
 import 'page_layout.dart';
 import 'pen_toolbar.dart';
 import '../storage/hint_store.dart';
+import 'export_save.dart';
 import 'providers.dart';
 import 'selection_menu.dart';
 import 'view_options.dart';
@@ -3039,6 +3040,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final store = ref.read(assetStoreProvider);
     final dirOf = ref.read(exportDirProvider);
     final share = ref.read(pngSharerProvider);
+    final save = ref.read(deviceSaverProvider);
+    final messenger = ScaffoldMessenger.maybeOf(context);
     var withBg = true; // default: background included
     final ok = await showDialog<bool>(
       context: context,
@@ -3088,7 +3091,14 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           return b == null ? null : Uint8List.fromList(b);
         },
       );
-      await share(file);
+      await saveThenOfferShare(
+        messenger: messenger,
+        l10n: l10n,
+        file: file,
+        mime: 'image/png',
+        save: save,
+        share: share,
+      );
     } on CanvasExportTooLarge {
       if (mounted) _snack(l10n.exportPngTooLarge);
     } catch (_) {

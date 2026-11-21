@@ -2786,6 +2786,24 @@ abstract class AppLocalizations {
   /// **'Too large to export. Make the canvas smaller.'**
   String get exportPngTooLarge;
 
+  /// No description provided for @exportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved: {name}'**
+  String exportSaved(String name);
+
+  /// No description provided for @exportShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get exportShare;
+
+  /// No description provided for @exportSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save.'**
+  String get exportSaveFailed;
+
   /// No description provided for @exportPngFailed.
   ///
   /// In en, this message translates to:

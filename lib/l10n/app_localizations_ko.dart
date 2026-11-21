@@ -1492,6 +1492,17 @@ class AppLocalizationsKo extends AppLocalizations {
   String get exportPngTooLarge => '내보내기에는 너무 커요. 캔버스 크기를 줄여 주세요.';
 
   @override
+  String exportSaved(String name) {
+    return '저장했어요: $name';
+  }
+
+  @override
+  String get exportShare => '공유';
+
+  @override
+  String get exportSaveFailed => '저장하지 못했어요.';
+
+  @override
   String get exportPngFailed => 'PNG를 내보내지 못했어요.';
 
   @override

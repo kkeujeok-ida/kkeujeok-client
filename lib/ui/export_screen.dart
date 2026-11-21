@@ -9,6 +9,7 @@ import '../export/pdf_export.dart';
 import '../export/pdf_writer.dart' show ExportCancelled;
 import '../l10n/app_localizations.dart';
 import '../model/note.dart';
+import 'export_save.dart';
 import 'providers.dart';
 
 /// Story 8.2: pick the pages, make the PDF (progress, cancel), then hand it
@@ -79,6 +80,9 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
     final store = ref.read(assetStoreProvider);
     final dirOf = ref.read(exportDirProvider);
     final share = ref.read(pdfSharerProvider);
+    final save = ref.read(deviceSaverProvider);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _phase = _Phase.running;
       _cancel = false;
@@ -103,8 +107,15 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
         cancelled: () => _cancel,
       );
       if (_cancel) return;
-      await share(file);
       if (mounted) Navigator.of(context).pop();
+      await saveThenOfferShare(
+        messenger: messenger,
+        l10n: l10n,
+        file: file,
+        mime: 'application/pdf',
+        save: save,
+        share: share,
+      );
     } on ExportCancelled {
       if (mounted) setState(() => _phase = _Phase.choose);
     } on ExportFailure catch (e) {
