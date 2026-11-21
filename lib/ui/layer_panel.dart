@@ -378,8 +378,16 @@ class _OpacityEditState extends State<_OpacityEdit> {
     super.dispose();
   }
 
-  void _set(double v) {
+  double?
+  _drag; // the slider's own value while dragging: one undo step at its end
+
+  void _commit(double v) {
     widget.onChanged(v.clamp(0.0, 1.0));
+    setState(() => _drag = null);
+  }
+
+  void _show(double v) {
+    setState(() => _drag = v);
     _ctl.text = '${(v.clamp(0.0, 1.0) * 100).round()}';
   }
 
@@ -388,11 +396,12 @@ class _OpacityEditState extends State<_OpacityEdit> {
     children: [
       Expanded(
         child: Slider(
-          value: widget.value.clamp(0.0, 1.0),
+          value: (_drag ?? widget.value).clamp(0.0, 1.0),
           divisions: 100,
-          label: '${(widget.value * 100).round()}%',
+          label: '${((_drag ?? widget.value) * 100).round()}%',
           semanticFormatterCallback: (_) => widget.label,
-          onChanged: _set,
+          onChanged: _show,
+          onChangeEnd: _commit,
         ),
       ),
       SizedBox(
@@ -409,7 +418,10 @@ class _OpacityEditState extends State<_OpacityEdit> {
           ),
           onSubmitted: (t) {
             final n = int.tryParse(t);
-            if (n != null) _set(n.clamp(0, 100) / 100);
+            if (n != null) {
+              _show(n.clamp(0, 100) / 100);
+              _commit(n.clamp(0, 100) / 100);
+            }
           },
         ),
       ),

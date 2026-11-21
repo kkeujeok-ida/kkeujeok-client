@@ -3785,6 +3785,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       );
       final rf = _rotFrom;
       if (rf != null) _viewRot = rf * (1 - t);
+      // A finished unrotate is over: a later stop must not zero a new twist.
+      if (_anim.value >= 1) _rotFrom = null;
     });
   }
 
@@ -4063,7 +4065,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       case _Mode.touchStroke:
         if (_touches.length == 2 && e.timeStamp - _firstDown <= _secondFinger) {
           _discardStroke();
-          _pick = null;
+          if (_pick != null) {
+            _pick = null;
+            _pickBack();
+          }
           _startGesture(_firstId, e.pointer);
         } // later fingers are ignored; the stroke goes on
       case _Mode.ignored
@@ -5086,6 +5091,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       pk.doc = _vp?.toPage(e.localPosition) ?? pk.doc;
       if (_leaving || _mode == _Mode.gesture) {
         _pick = null;
+        _pickBack(); // the press is over: the earlier tool comes back
         _tick.value++;
       } else {
         unawaited(_pickEnd(pk));
@@ -5195,6 +5201,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_textTap?.pointer == e.pointer) _textTap = null;
     if (_pick?.pointer == e.pointer) {
       _pick = null;
+      _pickBack();
       _tick.value++;
     }
     if (_spA >= 0 && (e.pointer == _spA || e.pointer == _spB)) {
