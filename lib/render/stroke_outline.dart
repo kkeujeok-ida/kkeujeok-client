@@ -502,7 +502,13 @@ Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
         path.addOval(Rect.fromCircle(center: c(i), radius: rad(i)));
       }
     }
-    return path..fillType = PathFillType.nonZero;
+    // One outline, not dozens of overlapping quads and discs: their stacked
+    // anti-aliased edges (Impeller MSAA) read as a jagged ring on curves.
+    return Path.combine(
+      PathOperation.union,
+      path..fillType = PathFillType.nonZero,
+      Path(),
+    );
   }
   if (n < 8) {
     return Path()
