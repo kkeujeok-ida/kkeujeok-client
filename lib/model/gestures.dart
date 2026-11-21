@@ -1,4 +1,5 @@
 // gestures.resolve / gestures.assign (spec/gestures.md).
+import 'dart:ui' show Offset;
 
 /// Gesture ids in table order (the tie-break order of resolve).
 const gestureIds = [
@@ -105,4 +106,28 @@ double gestureValue(
   final q = x / step;
   final r = (q < 0 ? -(-q + 0.5).floorToDouble() : (q + 0.5).floorToDouble());
   return (r * step).clamp(lo, hi);
+}
+
+/// gestures.doubleTap: true when two taps make a one-finger double tap.
+bool gestureDoubleTap({
+  required Offset firstAt,
+  required int firstUp,
+  required Offset secondAt,
+  required int secondDown,
+  required String kind,
+  required int fingers,
+  required bool fingerWrites,
+  required String tool,
+  required bool onTarget,
+}) {
+  final gap = secondDown - firstUp;
+  return kind == 'touch' &&
+      fingers == 1 &&
+      !fingerWrites &&
+      tool != 'text' &&
+      tool != 'lasso' &&
+      !onTarget &&
+      gap >= 0 &&
+      gap <= 300 &&
+      (secondAt - firstAt).distance <= 24;
 }

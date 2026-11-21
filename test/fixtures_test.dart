@@ -1490,6 +1490,26 @@ final Map<String, void Function(Case)> runners = {
       (c['tolerance'] as num).toDouble(),
     );
   },
+  'gestures.doubleTap': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final f = i['first'] as Map<String, dynamic>;
+    final s = i['second'] as Map<String, dynamic>;
+    Offset at(Map<String, dynamic> m) =>
+        Offset((m['x'] as num).toDouble(), (m['y'] as num).toDouble());
+    _same({
+      'fire': gestureDoubleTap(
+        firstAt: at(f),
+        firstUp: (f['up'] as num).toInt(),
+        secondAt: at(s),
+        secondDown: (s['down'] as num).toInt(),
+        kind: i['kind'] as String,
+        fingers: (i['fingers'] as num).toInt(),
+        fingerWrites: i['fingerWrites'] as bool,
+        tool: i['tool'] as String,
+        onTarget: i['onTarget'] as bool,
+      ),
+    }, c['expected']);
+  },
   'settings.sections': (c) {
     final i = c['input'] as Map<String, dynamic>;
     final r = settingsSections(
@@ -1780,8 +1800,6 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Story 49.1: gestures.doubleTap runner arrives with Story 49.2.
-  'gestures.doubleTap',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
 };

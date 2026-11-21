@@ -11,6 +11,7 @@ import 'package:kkeujeok/drive/auth_gateway.dart';
 import 'package:kkeujeok/drive/root_folder.dart' show RootStatus;
 import 'package:kkeujeok/l10n/app_localizations.dart';
 import 'package:kkeujeok/model/note.dart';
+import 'package:kkeujeok/model/pen_only.dart';
 import 'package:kkeujeok/ui/pen_toolbar.dart';
 import 'package:kkeujeok/storage/note_data.dart';
 import 'package:kkeujeok/storage/note_store.dart';
@@ -78,6 +79,11 @@ class _Root extends RootFolderNotifier {
 }
 
 
+class _PenOnly extends PenOnlyNotifier {
+  @override
+  PenOnlyMode build() => PenOnlyMode.on;
+}
+
 Note _canvas({String kind = 'canvas', Object bg = 'transparent'}) {
   final j = makeNote().copyJson();
   (j['meta'] as Map)['kind'] = kind;
@@ -92,7 +98,7 @@ void main() {
   late _Store store;
   setUp(() => store = _Store());
 
-  Future<void> open(WidgetTester t, Note n) async {
+  Future<void> open(WidgetTester t, Note n, {bool penOnly = false}) async {
     t.view.physicalSize = const Size(900, 700);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -107,6 +113,7 @@ void main() {
           networkProbeProvider.overrideWithValue(() async => true),
           noteReceiverProvider.overrideWithValue(RecReceiver()),
           rootFolderProvider.overrideWith(_Root.new),
+          if (penOnly) penOnlyProvider.overrideWith(_PenOnly.new),
         ],
         child: MaterialApp(
           locale: const Locale('ko'),
@@ -180,6 +187,47 @@ void main() {
     await t.tap(find.byTooltip('회전 초기화'));
     await tick(t);
     expect(find.byTooltip('회전 초기화'), findsNothing);
+  });
+
+  // Story 49.2: a twisted canvas, then a double tap with a finger.
+  Future<void> twist(WidgetTester t) async {
+    final c = t.getCenter(find.byType(NoteEditor));
+    final a = await t.startGesture(c + const Offset(-60, 0));
+    final b = await t.startGesture(c + const Offset(60, 0));
+    for (var k = 1; k <= 10; k++) {
+      final ang = k * 0.15;
+      await a.moveTo(c + Offset(-60 * math.cos(ang), -60 * math.sin(ang)));
+      await b.moveTo(c + Offset(60 * math.cos(ang), 60 * math.sin(ang)));
+      await t.pump();
+    }
+    await a.up();
+    await b.up();
+    await tick(t);
+  }
+
+  Future<void> doubleTap(WidgetTester t) async {
+    final p = t.getCenter(find.byType(NoteEditor)) + const Offset(0, 200);
+    await t.tapAt(p);
+    await t.pump(const Duration(milliseconds: 100));
+    await t.tapAt(p + const Offset(3, 2));
+    await tick(t);
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets('double tap turns a canvas upright (finger not writing)', (t) async {
+    await open(t, _canvas(), penOnly: true);
+    await twist(t);
+    expect(find.byTooltip('회전 초기화'), findsOneWidget);
+    await doubleTap(t);
+    expect(find.byTooltip('회전 초기화'), findsNothing);
+    expect(store.writes, 0);
+  });
+
+  testWidgets('double tap does nothing while a finger writes', (t) async {
+    await open(t, _canvas(), penOnly: false);
+    await twist(t);
+    await doubleTap(t);
+    expect(find.byTooltip('회전 초기화'), findsOneWidget);
   });
 
   testWidgets('a note does not turn', (t) async {

@@ -29,7 +29,8 @@ import '../l10n/app_localizations.dart';
 import '../model/element_clipboard.dart';
 import '../model/brush.dart' show brushResolve;
 import '../model/eraser.dart';
-import '../model/gestures.dart' show gestureAxis, gestureValue;
+import '../model/gestures.dart'
+    show gestureAxis, gestureDoubleTap, gestureValue;
 import '../model/fill_region.dart';
 import '../export/page_raster.dart';
 import '../model/ids.dart';
@@ -389,6 +390,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     duration: const Duration(milliseconds: 180),
   )..addListener(_animate);
   PageViewport? _from, _to;
+  double? _rotFrom; // a running animation also turns the rotation to 0
+
+  // Double tap (Story 49.2): the last one-finger tap, and the most fingers
+  // down since the tap before it began.
+  ({Offset at, int up})? _dtFirst;
+  int _dtFingers = 0;
 
   // Page turn (spec pageview.snap): the unit shown when a move began, whether
   // a finger moved the view, the pan speed along the axis (px/s) and when.
@@ -2254,7 +2261,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// The view after the page list changed, with page [i] kept in view.
   void _relayoutAt(int i) {
     if (_vp == null || _pages.isEmpty) return;
-    _anim.stop();
+    _stopAnim();
     final a = i.clamp(0, _pages.length - 1);
     _vp = _fit != _Fit.free ? _laidOut(_fit, a) : _clamp(_vp!);
   }
@@ -3357,7 +3364,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// The document changed (pages made or taken away): the view follows.
   void _relayout() {
     if (_vp == null || _pages.isEmpty) return;
-    _anim.stop();
+    _stopAnim();
     _vp = _fit != _Fit.free ? _laidOut(_fit, _keepPage) : _clamp(_vp!);
   }
 
@@ -3686,25 +3693,30 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final from = _from, to = _to;
     if (from == null || to == null) return;
     final t = Curves.easeOut.transform(_anim.value);
-    setState(
-      () => _vp = PageViewport(
+    setState(() {
+      _vp = PageViewport(
         lerpDouble(from.scale, to.scale, t)!,
         Offset.lerp(from.offset, to.offset, t)!,
-      ),
-    );
+      );
+      final rf = _rotFrom;
+      if (rf != null) _viewRot = rf * (1 - t);
+    });
   }
 
   /// Moves the view to [to]; at once when the system asks for no animation.
-  void _goTo(PageViewport to, _Fit fit, {int ms = 180}) {
+  void _goTo(PageViewport to, _Fit fit, {int ms = 180, bool unrotate = false}) {
     // Not under a stroke or a pinch.
     if (_pointer != null || _mode == _Mode.gesture) return;
     final from = _vp;
     if (from != null && from.scale != to.scale) _flashZoom(to.scale);
-    _anim.stop();
+    _stopAnim();
+    _rotFrom = null;
     if (from == null || MediaQuery.disableAnimationsOf(context)) {
+      if (unrotate) _viewRot = 0;
       _setView(to, fit);
       return;
     }
+    if (unrotate && _viewRot != 0) _rotFrom = _viewRot;
     _fit = fit;
     _from = from;
     _to = to;
@@ -3819,10 +3831,22 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   );
 
   /// Ends a running zoom animation at its target.
+  /// Stop a running view move; an unrotate that was cut short finishes at 0.
+  void _stopAnim() {
+    _anim.stop();
+    if (_rotFrom != null) {
+      _viewRot = 0;
+      _rotFrom = null;
+    }
+  }
+
   void _snap() {
     if (!_anim.isAnimating) return;
     _anim.stop();
-    setState(() => _vp = _to ?? _vp);
+    setState(() {
+      _vp = _to ?? _vp;
+      if (_rotFrom != null) _viewRot = 0;
+    });
   }
 
   void _zoomBy(double factor) {
@@ -3896,6 +3920,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       return true;
     }
     _tapPointer = _touches.isEmpty && _pointer == null ? e.pointer : -1;
+    if (_touches.isEmpty && _pointer == null) {
+      _dtFingers = _dtFirst == null ? 0 : _dtFingers;
+    }
     _tapAt = e.localPosition;
     _tapTime = e.timeStamp;
     return false;
@@ -3903,6 +3930,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   void _touchDown(PointerDownEvent e) {
     _touches[e.pointer] = e.localPosition;
+    _dtFingers = math.max(_dtFingers, _touches.length);
     switch (_mode) {
       case _Mode.none:
         // A new finger while others are still down is never input.
@@ -4952,6 +4980,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (e.pointer == _tapPointer) {
       _tapPointer = -1;
     }
+    if (tapped) {
+      _doubleTap(e);
+    } else {
+      _dtFirst = null;
+    }
     // With a stylus around a finger only moves the view, but a finger tap
     // still lets go of the selection and the paste menu.
     if (tapped &&
@@ -5014,6 +5047,41 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       if (back && _erasedNote) _setTool(_Tool.pen);
     }
     _release(e.pointer);
+  }
+
+  /// One-finger double tap (spec gestures.doubleTap): fit width, canvas upright.
+  /// Called on every tap's end; [e] ends the second tap when one is pending.
+  void _doubleTap(PointerUpEvent e) {
+    final first = _dtFirst;
+    _dtFirst = null;
+    if (e.kind != PointerDeviceKind.touch || _vp == null || _leaving) return;
+    final up = e.timeStamp.inMilliseconds;
+    if (first != null &&
+        gestureDoubleTap(
+          firstAt: first.at,
+          firstUp: first.up,
+          secondAt: _tapAt,
+          secondDown: _tapTime.inMilliseconds,
+          kind: 'touch',
+          fingers: _dtFingers,
+          fingerWrites: !_penOnly,
+          tool: _tool.name,
+          onTarget:
+              _xf != null ||
+              _tapeUnder(_tapAt) != null ||
+              _textTap?.pointer == e.pointer ||
+              _textAtDoc(_vp!.toPage(_tapAt)) != null,
+        )) {
+      final to = _laidOut(_Fit.width, _keepPage);
+      final v = _vp!;
+      if (v.scale != to.scale || v.offset != to.offset || _viewRot != 0) {
+        _goTo(to, _Fit.width, unrotate: _isCanvas);
+      }
+      _dtFingers = 0;
+      return;
+    }
+    _dtFirst = (at: e.localPosition, up: up);
+    _dtFingers = 1;
   }
 
   /// A text-tool tap: edits the text box under it, else starts a new box there.
@@ -5326,7 +5394,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _size = size;
     _padding = padding;
     _extra = extra;
-    _anim.stop();
+    _stopAnim();
     if (modeChanged) _fit = _Fit.width;
     if (anchor != null && _fit == _Fit.free) {
       final r = _geometry().rects[anchor];
