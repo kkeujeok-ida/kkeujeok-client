@@ -2539,12 +2539,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _pdf.addListener(_onAssets);
     BrushAssets.instance.attach(_assetStore, _assetSync);
     _syncAssets();
-    _loadLastSeen();
     // A receive may have replaced the note before the mark was set.
     unawaited(_rereadDisk());
-    // Asks Drive whether the note is current (not awaited: never blocks
-    // opening).
-    unawaited(ref.read(noteReceiverProvider).noteOpened(widget.note.noteId));
+    // Not needed for the first frame: wait for the route transition to end so
+    // disk and network work does not compete with it.
+    _afterTransition(() {
+      _loadLastSeen();
+      // Asks Drive whether the note is current (not awaited: never blocks
+      // opening).
+      unawaited(ref.read(noteReceiverProvider).noteOpened(widget.note.noteId));
+    });
     if (_receiving) _watchReceiving(true);
     if (widget.openResolveSheet) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openSheet());
@@ -2553,6 +2557,23 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (a != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _arrive(a));
     }
+  }
+
+  void _afterTransition(void Function() run) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final a = ModalRoute.of(context)?.animation;
+      if (a == null || a.isCompleted) return run();
+      void l(AnimationStatus s) {
+        if (s != AnimationStatus.completed && s != AnimationStatus.dismissed) {
+          return;
+        }
+        a.removeStatusListener(l);
+        if (mounted) run();
+      }
+
+      a.addStatusListener(l);
+    });
   }
 
   /// Story 5.13: the chip, the way back and the announcement, once.

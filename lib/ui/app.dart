@@ -51,6 +51,13 @@ ThemeData appTheme() {
       );
   return ThemeData(
     useMaterial3: true,
+    // The M3 default on Android (zoom) composites the whole route offscreen;
+    // the editor's first frame is heavy, so use the cheap slide+fade.
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+      },
+    ),
     colorScheme: scheme,
     scaffoldBackgroundColor: Kk.colorSurfaceBase,
     disabledColor: Kk.colorInkDisabled,
