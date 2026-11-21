@@ -214,6 +214,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get canvasRotateReset => '회전 초기화';
 
   @override
+  String get canvasAddSize => '현재 크기를 내 크기로 추가';
+
+  @override
+  String get canvasRecentSizes => '최근 사용';
+
+  @override
+  String get canvasCustomSizes => '내 크기';
+
+  @override
   String get canvasSwap => '가로·세로 바꾸기';
 
   @override
@@ -2195,7 +2204,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get layerDuplicate => '레이어 복제';
 
   @override
-  String get layerMergeDown => '아래로 병합';
+  String get layerMergeDown => '밑 레이어로 병합';
 
   @override
   String get layerRename => '이름 바꾸기';

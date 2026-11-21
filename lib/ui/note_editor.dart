@@ -39,7 +39,6 @@ import '../model/note.dart';
 import '../model/number.dart';
 import '../model/page_view_mode.dart';
 import '../model/pen.dart';
-import '../model/pen_palette.dart';
 import '../model/pen_only.dart';
 import '../model/layers.dart';
 import '../model/select.dart';
@@ -419,6 +418,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   bool _lassoing = false;
   // The stroke in progress erases (eraser tool, stylus button, eraser end).
   bool _erasing = false;
+  // Eraser cursor: screen point (hover or stroke), null when not shown.
+  final _eraserAt = ValueNotifier<Offset?>(null);
   bool _erasedNote = false; // the last erase changed the note
   final _lassoPts = <Offset>[];
   Offset _lassoDown = Offset.zero;
@@ -1708,10 +1709,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         // Layers are for a canvas only: a note fills from everything visible.
         onSource: _isCanvas ? (v) => _fillAllVisible = v : null,
         color: ref.read(fillColorProvider),
-        colors: {
-          ...ref.read(recentPenColorsProvider),
-          ...?ref.read(penPaletteProvider)[paletteFamily('pen')],
-        }.toList(),
         onColor: (hex) {
           ref.read(fillColorProvider.notifier).set(hex);
           ref.read(recentPenColorsProvider.notifier).useColor(hex);
@@ -1969,6 +1966,17 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   // The layer panel is open while its button is on (Story 54.2); it is not
   // modal, so the pen keeps drawing under it.
   bool _layersOpen = false;
+  Timer? _layerTimer;
+
+  // The panel redraws once the editor has been quiet (stroke end, zoom end),
+  // not on every pointer point: thumbnails are cached and cost nothing then.
+  void _layerSettle() {
+    if (!_layersOpen) return;
+    _layerTimer?.cancel();
+    _layerTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted && _layersOpen) _layerTick.value++;
+    });
+  }
   LayerPanelHost? _layerHost;
 
   void _openLayers() {
@@ -1980,7 +1988,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final pageId = _pages[_activeIndex()]['id'] as String;
     Map<String, dynamic> page() => _pageById(pageId) ?? _pages.first;
     _layerHost = LayerPanelHost(
-      changed: Listenable.merge([_layerTick, _tick]),
+      changed: _layerTick,
       page: page,
       active: () => _activeOf(page()),
       onActive: (id) {
@@ -2632,6 +2640,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void initState() {
     super.initState();
     _tick.addListener(_forwardTick);
+    _tick.addListener(_layerSettle);
     WidgetsBinding.instance.addObserver(this);
     // No upload of this note while it is open; a background upload asks the
     // queue to reach the disk first.
@@ -3507,7 +3516,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _openNote.clear(widget.note.noteId);
     _anim.dispose();
     _tick.dispose();
+    _eraserAt.dispose();
     _baseTick.dispose();
+    _layerTimer?.cancel();
     _layerTick.dispose();
     _slotFocus.dispose();
     _canvasFocus.dispose();
@@ -4082,7 +4093,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
   }
 
-  void _hover(PointerHoverEvent e) => _noteStylus(e);
+  void _hover(PointerHoverEvent e) {
+    _noteStylus(e);
+    _eraserAt.value = _tool == _Tool.eraser && _pointer == null
+        ? (_isCanvas ? _mapEv(e) : e).localPosition
+        : null;
+  }
 
   // ---- pen only, palm, gesture exclusion (Story 5.8) ---------------------
 
@@ -4585,6 +4601,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _erasing =
         _tool == _Tool.eraser ||
         ((_tool == _Tool.pen || _tool == _Tool.fill) && stylusErase);
+    _eraserAt.value = _erasing ? e.localPosition : null;
     if (_tool == _Tool.lasso) {
       _lassoing = true;
       _lassoMoved = false;
@@ -4717,6 +4734,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _points.clear();
     _holdReset();
     _erasing = false;
+    _eraserAt.value = null;
     _lassoing = false;
     _lassoPts.clear();
     final dragged = _xf != null;
@@ -4967,6 +4985,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void _move(PointerMoveEvent e) {
     if (_leaving || _vp == null) return;
     _noteStylus(e);
+    if (_erasing && e.pointer == _pointer) _eraserAt.value = e.localPosition;
     if (kThreeFingerSwipe && e.kind == PointerDeviceKind.touch) {
       final d = _three.move(e.pointer, e.localPosition, _threeCounts());
       if (d != null) _threeMove(d);
@@ -5039,6 +5058,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   void _up(PointerUpEvent e) {
     final vp = _vp;
+    _eraserAt.value = null;
     _upT = e.timeStamp;
     _noteStylus(e);
     _threeRelease(e.pointer);
@@ -5189,6 +5209,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   void _cancel(PointerCancelEvent e) {
+    _eraserAt.value = null;
     _gvCancel();
     _threeRelease(e.pointer); // a system gesture took the touches
     if (e.pointer == _lpPointer) {
@@ -5854,6 +5875,18 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                                             : [t.l, t.r];
                                       },
                                       repaint: _tick,
+                                    ),
+                                  ),
+                                  IgnorePointer(
+                                    child: CustomPaint(
+                                      size: Size.infinite,
+                                      painter: _EraserCursorPainter(
+                                        _eraserAt,
+                                        () =>
+                                            ref.read(eraserWidthProvider) *
+                                            (_vp?.scale ?? 1) /
+                                            2,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -6871,6 +6904,39 @@ class _PickLoupe extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Ring showing the area the eraser covers (page width * zoom) at [at].
+class _EraserCursorPainter extends CustomPainter {
+  _EraserCursorPainter(this.at, this.radius) : super(repaint: at);
+  final ValueNotifier<Offset?> at;
+  final double Function() radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = at.value;
+    if (c == null) return;
+    final r = radius();
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = Colors.white,
+    );
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = Colors.black87,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_EraserCursorPainter old) => true;
 }
 
 class _LoupePainter extends CustomPainter {

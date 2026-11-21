@@ -385,14 +385,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             horizontal: KkjTokens.spacing4,
             vertical: KkjTokens.spacing2,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(gestureName(g)),
-              Align(
-                alignment: Alignment.centerRight,
+              Expanded(child: Text(gestureName(g))),
+              Flexible(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minHeight: 48,
+                    maxWidth: 180,
+                  ),
                   child: DropdownButton<String>(
                     key: ValueKey('gesture-$g'),
                     value: current,

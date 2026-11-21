@@ -41,6 +41,9 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
   final _h = TextEditingController(text: '1080');
   bool _saving = false;
   bool _failed = false;
+  late List<(int, int)> _custom = ref
+      .read(newNoteDefaultsStoreProvider)
+      .customSizes();
 
   @override
   void dispose() {
@@ -77,6 +80,31 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
     _h.text = h;
   });
 
+  Future<void> _addCustom() async {
+    final w = _val(_w), h = _val(_h);
+    if (w is! int || h is! int || canvasSize(w, h)['ok'] != true) return;
+    if (canvasPresets.contains((w, h))) return;
+    final store = ref.read(newNoteDefaultsStoreProvider);
+    await store.addCustomSize(w, h);
+    if (mounted) setState(() => _custom = store.customSizes());
+  }
+
+  Widget _sizeChoice(int cw, int ch, {bool removable = false}) {
+    final w = _val(_w), h = _val(_h);
+    return _choice(
+      label: '$cw×$ch',
+      selected: w == cw && h == ch,
+      onTap: _saving ? null : () => _setSize('$cw', '$ch'),
+      onLongPress: removable && !_saving
+          ? () async {
+              final store = ref.read(newNoteDefaultsStoreProvider);
+              await store.removeCustomSize(cw, ch);
+              if (mounted) setState(() => _custom = store.customSizes());
+            }
+          : null,
+    );
+  }
+
   Future<void> _create() async {
     if (_saving) return;
     if (canvasSize(_val(_w), _val(_h))['ok'] != true) return;
@@ -93,6 +121,12 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
             height: _val(_h) as int,
             background: const {'type': 'color', 'value': '#ffffff'},
           );
+      final size = (_val(_w) as int, _val(_h) as int);
+      if (!canvasPresets.contains(size)) {
+        await ref
+            .read(newNoteDefaultsStoreProvider)
+            .pushRecentSize(size.$1, size.$2);
+      }
       if (mounted) Navigator.of(context).pop(note);
     } catch (_) {
       if (mounted) {
@@ -126,6 +160,7 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
     required String label,
     required bool selected,
     required VoidCallback? onTap,
+    VoidCallback? onLongPress,
     String? suffix,
     Widget? lead,
   }) => Semantics(
@@ -137,6 +172,7 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
     onTap: onTap,
     child: InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       borderRadius: BorderRadius.circular(KkjLight.componentsInputRounded),
       child: ConstrainedBox(
         constraints: const BoxConstraints(
@@ -177,6 +213,11 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
     final theme = Theme.of(context);
     final ok = !_saving;
     final w = _val(_w), h = _val(_h);
+    final recent = ref
+        .read(newNoteDefaultsStoreProvider)
+        .recentSizes()
+        .where((s) => !_custom.contains(s))
+        .toList();
 
     return PopScope(
       canPop: !_saving,
@@ -235,6 +276,25 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
                       ),
                   ],
                 ),
+                if (_custom.isNotEmpty) ...[
+                  Text(l.canvasCustomSizes, style: theme.textTheme.bodySmall),
+                  Wrap(
+                    spacing: KkjTokens.spacing3,
+                    children: [
+                      for (final (cw, ch) in _custom)
+                        _sizeChoice(cw, ch, removable: true),
+                    ],
+                  ),
+                ],
+                if (recent.isNotEmpty) ...[
+                  Text(l.canvasRecentSizes, style: theme.textTheme.bodySmall),
+                  Wrap(
+                    spacing: KkjTokens.spacing3,
+                    children: [
+                      for (final (rw, rh) in recent) _sizeChoice(rw, rh),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: KkjTokens.spacing2),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,6 +310,15 @@ class _NewCanvasSheetState extends ConsumerState<_NewCanvasSheet> {
                       ),
                     ),
                     _sizeField(l.canvasHeight, _h, _error(l, false)),
+                    IconButton(
+                      tooltip: l.canvasAddSize,
+                      icon: const Icon(Icons.add),
+                      onPressed: ok ? _addCustom : null,
+                      constraints: const BoxConstraints(
+                        minWidth: KkjTokens.spacingHitMinAndroid,
+                        minHeight: KkjTokens.spacingHitMinAndroid,
+                      ),
+                    ),
                   ],
                 ),
                 if (_failed) ...[

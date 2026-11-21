@@ -56,4 +56,50 @@ class NewNoteDefaultsStore {
       // Save failed: the values still apply for this session.
     }
   }
+
+  static const _customKey = 'canvasCustomSizes';
+  static const _recentKey = 'canvasRecentSizes';
+  final Map<String, List<String>> _sizes = {};
+
+  List<(int, int)> _readSizes(String key) {
+    var raw = _sizes[key];
+    try {
+      raw ??= _prefs?.getStringList(key);
+    } catch (_) {}
+    return [
+      for (final t in raw ?? const <String>[])
+        if (t.split('x') case [final w, final h])
+          if (int.tryParse(w) case final w? when int.tryParse(h) != null)
+            (w, int.parse(h)),
+    ];
+  }
+
+  Future<void> _writeSizes(String key, List<(int, int)> v) async {
+    final raw = [for (final (w, h) in v) '${w}x$h'];
+    _sizes[key] = raw;
+    try {
+      await _prefs?.setStringList(key, raw);
+    } catch (_) {}
+  }
+
+  /// User-added canvas sizes, in the order added.
+  List<(int, int)> customSizes() => _readSizes(_customKey);
+
+  Future<void> addCustomSize(int w, int h) async {
+    final v = customSizes();
+    if (!v.contains((w, h))) await _writeSizes(_customKey, [...v, (w, h)]);
+  }
+
+  Future<void> removeCustomSize(int w, int h) async =>
+      _writeSizes(_customKey, [...customSizes()]..remove((w, h)));
+
+  /// The last (up to 3) sizes a canvas was created with, most recent first.
+  List<(int, int)> recentSizes() => _readSizes(_recentKey);
+
+  Future<void> pushRecentSize(int w, int h) async =>
+      _writeSizes(_recentKey, pushRecent(recentSizes(), (w, h)));
 }
+
+/// [s] first, no duplicates, at most [max] entries.
+List<T> pushRecent<T>(List<T> list, T s, {int max = 3}) =>
+    [s, ...list.where((e) => e != s)].take(max).toList();

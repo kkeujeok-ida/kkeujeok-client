@@ -3,9 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
-import 'kk.dart';
-import 'pen_color_picker.dart';
-import 'pen_toolbar.dart' show PenBubble, PenBubbleAnchor;
+import 'pen_toolbar.dart' show PenBubble, PenBubbleAnchor, PenPaletteGrid;
 
 /// Largest gap (px) the paint bucket closes; spec/fill.md leaves N to the client.
 const fillGapMax = 8;
@@ -23,15 +21,13 @@ class FillDialog extends StatefulWidget {
     this.leftHanded = false,
     this.anchor,
     this.color,
-    this.colors = const [],
     this.onColor,
   });
 
   final int tolerance, gap;
 
-  /// The bucket's own color (spec/fill.md), the colors offered and the pick.
+  /// The bucket's own color (spec/fill.md), the colors offered and the pick (palette: the pen's).
   final String? color;
-  final List<String> colors;
   final ValueChanged<String>? onColor;
 
   /// Region source (Story 37.10): all visible layers, or the active layer.
@@ -51,37 +47,10 @@ class _FillDialogState extends State<FillDialog> {
   late String? _color = widget.color;
 
   void _pickColor(String hex) {
+    hex = hex.toLowerCase();
     setState(() => _color = hex);
     widget.onColor?.call(hex);
   }
-
-  Widget _swatch(String hex) => Semantics(
-    button: true,
-    selected: _color == hex,
-    label: hex.toUpperCase(),
-    excludeSemantics: true,
-    child: InkWell(
-      customBorder: const CircleBorder(),
-      onTap: () => _pickColor(hex),
-      child: Container(
-        width: KkjTokens.spacingHitMinAndroid,
-        height: KkjTokens.spacingHitMinAndroid,
-        alignment: Alignment.center,
-        child: Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Color(int.parse('ff${hex.substring(1)}', radix: 16)),
-            border: Border.all(
-              color: _color == hex ? Kk.colorAccent : Kk.colorBorderControl,
-              width: _color == hex ? 3 : 1,
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 
   Widget _row(String label, int value, int max, void Function(int) set) => Row(
     children: [
@@ -136,33 +105,11 @@ class _FillDialogState extends State<FillDialog> {
                     l10n.fillColor,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                  Wrap(
-                    children: [
-                      for (final hex in widget.colors) _swatch(hex),
-                      Semantics(
-                        button: true,
-                        label: l10n.colorCustom,
-                        excludeSemantics: true,
-                        child: IconButton(
-                          tooltip: l10n.colorCustom,
-                          icon: const Icon(Icons.palette_outlined),
-                          constraints: const BoxConstraints(
-                            minWidth: KkjTokens.spacingHitMinAndroid,
-                            minHeight: KkjTokens.spacingHitMinAndroid,
-                          ),
-                          onPressed: () async {
-                            final hex = await showPenColorPicker(
-                              context,
-                              _color ?? '#000000',
-                            );
-                            if (hex != null && mounted) {
-                              _pickColor(hex.toLowerCase());
-                            }
-                          },
-                        ),
-                      ),
-                    ],
+                  PenPaletteGrid(
+                    color: _color ?? '#000000',
+                    onPick: _pickColor,
                   ),
+                  const SizedBox(height: KkjTokens.spacing2),
                 ],
                 _row(l10n.fillTolerance, _tol, 255, (v) => _tol = v),
                 _row(l10n.fillGap, _gap, fillGapMax, (v) => _gap = v),

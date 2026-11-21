@@ -18,7 +18,7 @@ Map<String, dynamic> _page() => {
 
 void main() {
   testWidgets(
-    'the panel: no up/down buttons, opacity is a number that opens a slider, merge points down, the pen is not blocked',
+    'the panel: thumbnails and add only, a tap opens the settings bubble, the pen is not blocked',
     (t) async {
       final merged = <String>[];
       final opacity = <double>[];
@@ -64,24 +64,26 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.byTooltip('Move layer up'), findsNothing);
-      expect(find.byTooltip('Move layer down'), findsNothing);
+      // Default view: thumbnails and one add button only.
+      expect(find.byTooltip('Merge down'), findsNothing);
       expect(find.byType(Slider), findsNothing);
-      expect(find.text('80%'), findsOneWidget);
-      expect(find.text('Multiply'), findsOneWidget); // the current blend only
+      expect(find.text('80'), findsOneWidget); // opacity number only
+      expect(find.byTooltip('Add layer'), findsOneWidget);
 
-      await t.tap(find.text('80%'));
+      await t.tap(find.text('80')); // thumbnail: the settings bubble opens
       await t.pumpAndSettle();
       expect(find.byType(Slider), findsOneWidget);
-      await t.enterText(find.byType(TextField), '40');
+      expect(find.text('Multiply'), findsOneWidget);
+      await t.enterText(find.byType(TextField).last, '40');
       await t.testTextInput.receiveAction(TextInputAction.done);
       expect(opacity, [0.4]);
 
       await t.tap(find.byTooltip('Merge down'));
       expect(merged, ['b']);
+      await t.pumpAndSettle();
 
-      await t.tapAt(const Offset(10, 500)); // outside the panel
-      expect(taps, 1);
+      await t.tapAt(const Offset(10, 500)); // outside the panel (bubble closed)
+      expect(taps, 0); // the open bubble took the press
     },
   );
 }

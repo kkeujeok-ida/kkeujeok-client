@@ -1863,6 +1863,62 @@ class _TailPainter extends CustomPainter {
   bool shouldRepaint(_TailPainter old) => true;
 }
 
+/// The pen settings' palette (family `pen`), its custom-colour chip and the
+/// recent colours, for other popovers (the paint bucket) to reuse as is.
+class PenPaletteGrid extends ConsumerWidget {
+  const PenPaletteGrid({super.key, required this.color, required this.onPick});
+  final String color;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final palette = ref.watch(penPaletteProvider)[paletteFamily('pen')]!;
+    final recent = ref.watch(recentPenColorsProvider);
+    String label(String hex) {
+      final key = colorNameKeyFor(hex);
+      return key == 'custom'
+          ? l10n.customColorSlotLabel(hex.toUpperCase())
+          : penColorName(l10n, key);
+    }
+
+    _ColorCell cell(String hex) => _ColorCell(
+      hex: hex,
+      label: label(hex),
+      selected: color.toLowerCase() == hex,
+      onTap: () => onPick(hex),
+      corners: _corners(0, 0),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ColorGrid([
+          for (final hex in palette) cell(hex),
+          _ColorCell(
+            label: l10n.colorCustom,
+            selected: false,
+            onTap: () async {
+              final hex = await showPenColorPicker(context, color);
+              if (hex != null) onPick(hex);
+            },
+            corners: _corners(0, 0),
+          ),
+        ]),
+        if (recent.isNotEmpty) ...[
+          const SizedBox(height: KkjTokens.spacing3),
+          Text(
+            l10n.recentColors,
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          const SizedBox(height: KkjTokens.spacing1),
+          _ColorGrid([for (final hex in recent) cell(hex)]),
+        ],
+      ],
+    );
+  }
+}
+
 /// Corners of one swatch: they are separate chips, so all four are rounded.
 /// Colour cells in rows that fill the width: the spare width is shared out
 /// evenly, so the left and right margins match and the gaps stay as small as

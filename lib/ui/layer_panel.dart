@@ -7,6 +7,7 @@ import '../model/brush_advanced.dart' show brushBlends;
 import '../model/layers.dart';
 import '../render/page_painter.dart';
 import 'kk.dart';
+import 'pen_toolbar.dart' show PenBubble, PenBubbleAnchor;
 
 /// What the layer panel (Story 37.4) asks of the editor. The editor applies
 /// the ops (undo, save) and calls [changed] listeners so the panel redraws.
@@ -49,8 +50,9 @@ String layerLabel(AppLocalizations l10n, Map layer, int index) {
   return n is String && n.isNotEmpty ? n : l10n.layerName(index + 1);
 }
 
-/// The layer panel (Epic 54): a narrow panel at the right edge that does not dim
-/// the page or take the pen; the editor shows it while its layer button is on.
+/// The layer panel (Epic 54): a narrow column of layer thumbnails and an add
+/// button at the right edge; it does not dim the page or take the pen. A tap on
+/// a thumbnail makes it active and opens its settings beside the panel.
 class LayerPanel extends StatefulWidget {
   const LayerPanel({super.key, required this.host});
   final LayerPanelHost host;
@@ -61,7 +63,11 @@ class LayerPanel extends StatefulWidget {
 
 class _LayerPanelState extends State<LayerPanel> {
   final _cache = StrokePathCache();
-  String? _opOpen; // the layer whose opacity slider and field are open
+  final _panelKey = GlobalKey();
+  final _tileKeys = <String, GlobalKey>{};
+  // Per layer: the inputs the thumbnail page was built from. Same inputs (by
+  // identity) give the same map, so PagePainter does not repaint.
+  final _thumbs = <String, ({List<Object?> sig, Map<String, dynamic> page})>{};
 
   @override
   void dispose() {
@@ -69,39 +75,64 @@ class _LayerPanelState extends State<LayerPanel> {
     super.dispose();
   }
 
-  static const _hit = BoxConstraints.tightFor(
-    width: KkjTokens.spacingHitMinAndroid,
-    height: KkjTokens.spacingHitMinAndroid,
-  );
+  Map<String, dynamic> _thumbOf(
+    Map<String, dynamic> page,
+    List<Map<String, dynamic>> lay,
+    String id,
+  ) {
+    final els = page['elements'] as List;
+    final mine = [
+      for (final e in els)
+        if (e is Map && layerOf(lay, e) == id) e,
+    ];
+    final sig = <Object?>[
+      page['width'],
+      page['height'],
+      page['background'],
+      page['paper'],
+      ...mine,
+    ];
+    final prev = _thumbs[id];
+    if (prev != null && prev.sig.length == sig.length) {
+      var same = true;
+      for (var i = 0; same && i < sig.length; i++) {
+        same = identical(prev.sig[i], sig[i]);
+      }
+      if (same) return prev.page;
+    }
+    final t = {
+      for (final e in page.entries)
+        if (e.key != 'layers') e.key: e.value,
+      'elements': mine,
+    };
+    _thumbs[id] = (sig: sig, page: t);
+    return t;
+  }
 
-  Future<void> _rename(String id, String current) async {
-    final l10n = AppLocalizations.of(context);
-    final ctl = TextEditingController(text: current);
-    final name = await showDialog<String>(
+  void _open(String id) {
+    final h = widget.host;
+    h.onActive(id);
+    Rect rect(GlobalKey k) {
+      final box = k.currentContext?.findRenderObject() as RenderBox?;
+      return box != null && box.attached
+          ? box.localToGlobal(Offset.zero) & box.size
+          : Rect.zero;
+    }
+
+    showDialog<void>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(l10n.layerRename),
-        content: TextField(
-          controller: ctl,
-          autofocus: true,
-          maxLength: layerNameMax,
-          maxLengthEnforcement: MaxLengthEnforcement.enforced,
-          onSubmitted: (v) => Navigator.pop(c, v),
+      useSafeArea: false, // the bubble is placed in window coordinates
+      barrierColor: Colors.transparent,
+      builder: (_) => _LayerSettings(
+        host: h,
+        id: id,
+        anchor: () => PenBubbleAnchor(
+          rect(_tileKeys[id] ?? _panelKey),
+          rect(_panelKey),
+          vertical: true,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, ctl.text),
-            child: Text(l10n.layerRename),
-          ),
-        ],
       ),
     );
-    ctl.dispose();
-    if (name != null) widget.host.onRename(id, name);
   }
 
   @override
@@ -112,15 +143,15 @@ class _LayerPanelState extends State<LayerPanel> {
       listenable: h.changed,
       builder: (context, _) {
         final page = h.page();
-        final layers = pageLayers(page);
-        final n = layers.length;
-        final activeId = h.active();
-        final ai = layers.indexWhere((l) => l['id'] == activeId);
+        final lay = pageLayers(page);
+        final n = lay.length;
+        final ai = lay.indexWhere((l) => l['id'] == h.active());
         final act = ai < 0 ? n - 1 : ai;
         final w = (page['width'] as num).toDouble();
         final ph = (page['height'] as num).toDouble();
-        final els = page['elements'] as List;
-        final lay = layers; // bottom first; shown top first
+        final theme = Theme.of(context);
+        _thumbs.removeWhere((k, _) => !lay.any((l) => l['id'] == k));
+
         Widget rowOf(int d) {
           final i = n - 1 - d;
           final l = lay[i];
@@ -128,148 +159,103 @@ class _LayerPanelState extends State<LayerPanel> {
           final label = layerLabel(l10n, l, i);
           final visible = l['visible'] == true;
           final isActive = i == act;
-          final thumb = {
-            for (final e in page.entries)
-              if (e.key != 'layers') e.key: e.value,
-            'elements': [
-              for (final e in els)
-                if (e is Map && layerOf(lay, e) == id) e,
-            ],
-          };
-          final op = (l['opacity'] as num).toDouble();
-          final pct = (op * 100).round();
-          final blend = l['blend'] as String? ?? 'normal';
+          final pct = ((l['opacity'] as num).toDouble() * 100).round();
+          const tw = 56.0;
+          final th = (tw * ph / w).clamp(24.0, 72.0);
           return Semantics(
             key: ValueKey(id),
             container: true,
             selected: isActive,
             label: isActive ? '$label, ${l10n.layerActive}' : label,
-            child: InkWell(
-              onTap: () => h.onActive(id),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        ExcludeSemantics(
-                          child: SizedBox(
-                            width: 36,
-                            height: 36 * ph / w > 52 ? 52 : 36 * ph / w,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: InkWell(
+                key: _tileKeys.putIfAbsent(id, GlobalKey.new),
+                onTap: () => _open(id),
+                child: SizedBox(
+                  width: tw,
+                  height: th,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: ExcludeSemantics(
+                          child: RepaintBoundary(
                             child: DecoratedBox(
+                              position: DecorationPosition.foreground,
                               decoration: BoxDecoration(
                                 border: Border.all(
                                   color: isActive
-                                      ? Theme.of(context).colorScheme.primary
-                                      : Theme.of(context).dividerColor,
+                                      ? theme.colorScheme.primary
+                                      : theme.dividerColor,
+                                  width: isActive ? 2 : 1,
                                 ),
                               ),
                               child: CustomPaint(
                                 painter: PagePainter(
-                                  page: thumb,
+                                  page: _thumbOf(page, lay, id),
                                   cache: _cache,
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Semantics(
-                            button: true,
-                            label: '${l10n.layerSelect}: $label',
-                            excludeSemantics: true,
-                            onTap: () => h.onActive(id),
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                decoration: isActive
-                                    ? TextDecoration.underline
-                                    : null,
-                                fontWeight: isActive ? FontWeight.w600 : null,
-                              ),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          constraints: _hit,
-                          tooltip: visible ? l10n.layerHide : l10n.layerShow,
-                          icon: Icon(
-                            visible ? Icons.visibility : Icons.visibility_off,
-                          ),
-                          onPressed: () => h.onVisible(id, !visible),
-                        ),
-                      ],
-                    ),
-                    Row(
-                      children: [
-                        const SizedBox(width: 44),
-                        Expanded(
-                          child: Semantics(
-                            container: true,
-                            label: '${l10n.brushBlend}: $label',
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<String>(
-                                isDense: true,
-                                isExpanded: true,
-                                value: brushBlends.containsKey(blend)
-                                    ? blend
-                                    : 'normal',
-                                onChanged: (b) {
-                                  if (b != null) h.onBlend(id, b);
-                                },
-                                items: [
-                                  for (final b in brushBlends.keys)
-                                    DropdownMenuItem(
-                                      value: b,
-                                      child: Text(_blendName(l10n, b)),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Semantics(
-                          button: true,
-                          label: l10n.layerOpacity(pct),
-                          excludeSemantics: true,
-                          onTap: () => setState(
-                            () => _opOpen = _opOpen == id ? null : id,
-                          ),
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(52, 40),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                            ),
-                            onPressed: () => setState(
-                              () => _opOpen = _opOpen == id ? null : id,
-                            ),
-                            child: Text('$pct%'),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_opOpen == id)
-                      _OpacityEdit(
-                        key: ValueKey('op-$id'),
-                        value: op,
-                        label: l10n.layerOpacity(pct),
-                        onChanged: (v) => h.onOpacity(id, v),
                       ),
-                  ],
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Kk.componentsPopoverBackground.withValues(
+                              alpha: 0.75,
+                            ),
+                            borderRadius: const BorderRadius.only(
+                              bottomLeft: Radius.circular(6),
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Semantics(
+                                button: true,
+                                label: visible
+                                    ? l10n.layerHide
+                                    : l10n.layerShow,
+                                excludeSemantics: true,
+                                onTap: () => h.onVisible(id, !visible),
+                                child: InkResponse(
+                                  onTap: () => h.onVisible(id, !visible),
+                                  radius: 20,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(3),
+                                    child: Icon(
+                                      visible
+                                          ? Icons.visibility
+                                          : Icons.visibility_off,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              ExcludeSemantics(
+                                child: Text(
+                                  '$pct',
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           );
         }
 
-        final aid = lay[act]['id'] as String;
         return Material(
+          key: _panelKey,
           color: Kk.componentsPopoverBackground,
           elevation: 6,
           clipBehavior: Clip.antiAlias,
@@ -279,52 +265,10 @@ class _LayerPanelState extends State<LayerPanel> {
             ),
           ),
           child: SizedBox(
-            width: 288,
+            width: 72,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 0),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            l10n.layers,
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: l10n.layerAdd,
-                        icon: const Icon(Icons.add),
-                        onPressed: h.onAdd,
-                      ),
-                      IconButton(
-                        tooltip: l10n.layerDuplicate,
-                        icon: const Icon(Icons.copy_all_outlined),
-                        onPressed: () => h.onDuplicate(aid),
-                      ),
-                      IconButton(
-                        tooltip: l10n.layerMergeDown,
-                        icon: const Icon(Icons.vertical_align_bottom),
-                        onPressed: act == 0 ? null : () => h.onMerge(aid),
-                      ),
-                      IconButton(
-                        tooltip: l10n.layerRename,
-                        icon: const Icon(Icons.edit_outlined),
-                        onPressed: () =>
-                            _rename(aid, '${lay[act]['name'] ?? ''}'),
-                      ),
-                      IconButton(
-                        tooltip: l10n.layerDelete,
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () => h.onDelete(aid),
-                      ),
-                    ],
-                  ),
-                ),
                 Flexible(
                   child: ReorderableListView.builder(
                     shrinkWrap: true,
@@ -341,11 +285,176 @@ class _LayerPanelState extends State<LayerPanel> {
                     ),
                   ),
                 ),
+                IconButton(
+                  tooltip: l10n.layerAdd,
+                  icon: const Icon(Icons.add),
+                  onPressed: h.onAdd,
+                ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// One layer's settings in a speech bubble beside the panel: name (edited in
+/// place), blend, opacity, duplicate, merge down, delete. It follows the host's
+/// changes, so an undo shows here too.
+class _LayerSettings extends StatefulWidget {
+  const _LayerSettings({
+    required this.host,
+    required this.id,
+    required this.anchor,
+  });
+  final LayerPanelHost host;
+  final String id;
+  final PenBubbleAnchor Function() anchor;
+
+  @override
+  State<_LayerSettings> createState() => _LayerSettingsState();
+}
+
+class _LayerSettingsState extends State<_LayerSettings> {
+  final _name = TextEditingController();
+  final _focus = FocusNode();
+  bool _init = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _commitName();
+    });
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  String _current() {
+    for (final l in pageLayers(widget.host.page())) {
+      if (l['id'] == widget.id) return '${l['name'] ?? ''}';
+    }
+    return '';
+  }
+
+  void _commitName() {
+    if (_name.text != _current()) widget.host.onRename(widget.id, _name.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final h = widget.host;
+    final id = widget.id;
+    return PenBubble(
+      anchor: widget.anchor,
+      leftHanded: false,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: ListenableBuilder(
+          listenable: h.changed,
+          builder: (context, _) {
+            final lay = pageLayers(h.page());
+            final i = lay.indexWhere((l) => l['id'] == id);
+            if (i < 0) {
+              // The layer is gone (delete, merge, undo): close.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (context.mounted) Navigator.of(context).maybePop();
+              });
+              return const SizedBox.shrink();
+            }
+            final l = lay[i];
+            if (!_init) {
+              _init = true;
+              _name.text = '${l['name'] ?? ''}';
+            }
+            final op = (l['opacity'] as num).toDouble();
+            final pct = (op * 100).round();
+            final blend = l['blend'] as String? ?? 'normal';
+            Widget action(IconData icon, String tip, VoidCallback? f) =>
+                IconButton(tooltip: tip, icon: Icon(icon), onPressed: f);
+            return Padding(
+              padding: const EdgeInsets.all(KkjLight.componentsPopoverPadding),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: _name,
+                    focusNode: _focus,
+                    maxLength: layerNameMax,
+                    maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      counterText: '',
+                      hintText: layerLabel(l10n, l, i),
+                      labelText: l10n.layerRename,
+                    ),
+                    onSubmitted: (_) => _commitName(),
+                    onTapOutside: (_) => _focus.unfocus(),
+                  ),
+                  const SizedBox(height: 8),
+                  Semantics(
+                    container: true,
+                    label: l10n.brushBlend,
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        isDense: true,
+                        isExpanded: true,
+                        value: brushBlends.containsKey(blend)
+                            ? blend
+                            : 'normal',
+                        onChanged: (b) {
+                          if (b != null) h.onBlend(id, b);
+                        },
+                        items: [
+                          for (final b in brushBlends.keys)
+                            DropdownMenuItem(
+                              value: b,
+                              child: Text(_blendName(l10n, b)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  _OpacityEdit(
+                    key: ValueKey('op-$id'),
+                    value: op,
+                    label: l10n.layerOpacity(pct),
+                    onChanged: (v) => h.onOpacity(id, v),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      action(
+                        Icons.copy_all_outlined,
+                        l10n.layerDuplicate,
+                        () => h.onDuplicate(id),
+                      ),
+                      action(
+                        Icons.vertical_align_bottom,
+                        l10n.layerMergeDown,
+                        i == 0 ? null : () => h.onMerge(id),
+                      ),
+                      action(
+                        Icons.delete_outline,
+                        l10n.layerDelete,
+                        () => h.onDelete(id),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

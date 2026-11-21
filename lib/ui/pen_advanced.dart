@@ -15,6 +15,7 @@ import '../model/pressure_curve.dart';
 import '../model/pen.dart';
 import '../storage/brush_file.dart';
 import 'brush_stamp_settings.dart';
+import 'export_save.dart';
 import 'snack.dart';
 import 'curve_editor.dart';
 import 'kk.dart';
@@ -273,17 +274,34 @@ class PenAdvancedPanel extends ConsumerWidget {
 
 /// What opens beside the pen bubble: the advanced curves in a card that
 /// scrolls up and down, two curves a row, and the presets in one column.
-class PenAdvancedSide extends StatelessWidget {
+class PenAdvancedSide extends StatefulWidget {
   const PenAdvancedSide({super.key, required this.index});
 
   final int index;
+
+  @override
+  State<PenAdvancedSide> createState() => _PenAdvancedSideState();
+}
+
+class _PenAdvancedSideState extends State<PenAdvancedSide> {
+  final _scroll = ScrollController();
+  int get index => widget.index;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, c) {
       const presets = 132.0, gap = 8.0;
       final room = c.maxWidth.isFinite ? c.maxWidth : 520.0;
-      final card = (room - presets - gap).clamp(0.0, 376.0); // 360 + the right gutter
+      final card = (room - presets - gap).clamp(
+        0.0,
+        376.0,
+      ); // 360 + the right gutter
       return Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -299,16 +317,21 @@ class PenAdvancedSide extends StatelessWidget {
                   KkjLight.componentsPopoverRounded,
                 ),
               ),
-              child: SingleChildScrollView(
-                // A wider right edge: a place to grab the scroll without
-                // touching a slider or graph (Story 52.2).
-                padding: const EdgeInsets.fromLTRB(
-                  KkjLight.componentsPopoverPadding,
-                  KkjLight.componentsPopoverPadding,
-                  KkjLight.componentsPopoverPadding + 16,
-                  KkjLight.componentsPopoverPadding,
+              child: Scrollbar(
+                thumbVisibility: true,
+                controller: _scroll,
+                child: SingleChildScrollView(
+                  controller: _scroll,
+                  // A wider right edge: a place to grab the scroll without
+                  // touching a slider or graph (Story 52.2).
+                  padding: const EdgeInsets.fromLTRB(
+                    KkjLight.componentsPopoverPadding,
+                    KkjLight.componentsPopoverPadding,
+                    KkjLight.componentsPopoverPadding + 16,
+                    KkjLight.componentsPopoverPadding,
+                  ),
+                  child: PenAdvancedPanel(index: index),
                 ),
-                child: PenAdvancedPanel(index: index),
               ),
             ),
           ),
@@ -406,7 +429,7 @@ class _PenPresetsState extends ConsumerState<PenPresets> {
     ?..hideCurrentSnackBar()
     ..showSnackBar(appSnackBar(content: Text(t)));
 
-  /// The brush of the selected slot as a `.kkjbrush` file, handed to the share sheet.
+  /// The brush of the selected slot as a `.kkjbrush` file, saved on the device, then offered to share.
   Future<void> _export() async {
     final l10n = AppLocalizations.of(context);
     final slots = ref.read(penSlotsProvider);
@@ -422,7 +445,15 @@ class _PenPresetsState extends ConsumerState<PenPresets> {
       final dir = await ref.read(exportDirProvider)();
       final f = File('${dir.path}/${pen.tool}.kkjbrush');
       await f.writeAsBytes(bytes, flush: true);
-      await ref.read(noteFilesSharerProvider)([f]);
+      // Saved on the device first; sharing is the notice's own button.
+      await saveThenOfferShare(
+        messenger: ScaffoldMessenger.maybeOf(context),
+        l10n: l10n,
+        file: f,
+        mime: 'application/octet-stream',
+        save: ref.read(deviceSaverProvider),
+        share: (f) => ref.read(noteFilesSharerProvider)([f]),
+      );
     } catch (_) {
       if (mounted) _say(l10n.brushFileExportFailed);
     }
@@ -530,7 +561,7 @@ class _PenPresetsState extends ConsumerState<PenPresets> {
       child: SizedBox(
         width: 132,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ActionChip(
               shape: const StadiumBorder(),
@@ -541,20 +572,34 @@ class _PenPresetsState extends ConsumerState<PenPresets> {
               onPressed: _presets.length >= maxPresets ? null : _save,
             ),
             const SizedBox(height: KkjTokens.spacing1),
-            ActionChip(
-              shape: const StadiumBorder(),
-              side: BorderSide.none,
-              avatar: const Icon(Icons.ios_share),
-              label: Text(l10n.brushFileExport),
-              onPressed: _export,
-            ),
-            const SizedBox(height: KkjTokens.spacing1),
-            ActionChip(
-              shape: const StadiumBorder(),
-              side: BorderSide.none,
-              avatar: const Icon(Icons.file_open),
-              label: Text(l10n.brushFileImport),
-              onPressed: _import,
+            Row(
+              children: [
+                Flexible(
+                  child: ActionChip(
+                    shape: const StadiumBorder(),
+                    side: BorderSide.none,
+                    padding: EdgeInsets.zero,
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(l10n.brushFileExport),
+                    ),
+                    onPressed: _export,
+                  ),
+                ),
+                const SizedBox(width: KkjTokens.spacing1),
+                Flexible(
+                  child: ActionChip(
+                    shape: const StadiumBorder(),
+                    side: BorderSide.none,
+                    padding: EdgeInsets.zero,
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(l10n.brushFileImport),
+                    ),
+                    onPressed: _import,
+                  ),
+                ),
+              ],
             ),
             for (final p in _presets) ...[
               const SizedBox(height: KkjTokens.spacing1),

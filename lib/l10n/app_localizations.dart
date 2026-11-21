@@ -500,6 +500,24 @@ abstract class AppLocalizations {
   /// **'Reset rotation'**
   String get canvasRotateReset;
 
+  /// No description provided for @canvasAddSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Add current size to my sizes'**
+  String get canvasAddSize;
+
+  /// No description provided for @canvasRecentSizes.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get canvasRecentSizes;
+
+  /// No description provided for @canvasCustomSizes.
+  ///
+  /// In en, this message translates to:
+  /// **'My sizes'**
+  String get canvasCustomSizes;
+
   /// No description provided for @canvasSwap.
   ///
   /// In en, this message translates to:

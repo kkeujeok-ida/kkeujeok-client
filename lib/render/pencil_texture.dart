@@ -557,9 +557,13 @@ List<PencilStampV2> pencilStampsV2({
       var cx = lerp(xs, g, sp) + off * -ty;
       var cy = lerp(ys, g, sp) + off * tx;
       if (scatter > 0) {
-        final r = scatter * w * math.sqrt(u1);
-        cx += r * math.cos(2 * math.pi * u2);
-        cy += r * math.sin(2 * math.pi * u2);
+        // Own mixed draws: u1/u2 are shared with the offset and angle, which
+        // biased the scatter direction.
+        final sr = _fmix32(x0 ^ 0x85ebca6b) / 4294967296;
+        final st = _fmix32(x0 ^ 0xc2b2ae35) / 4294967296;
+        final r = scatter * w * math.sqrt(sr);
+        cx += r * math.cos(2 * math.pi * st);
+        cy += r * math.sin(2 * math.pi * st);
       }
       out.add((
         x: _round2(cx),
