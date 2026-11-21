@@ -283,7 +283,7 @@ class PenAdvancedSide extends StatelessWidget {
     builder: (context, c) {
       const presets = 132.0, gap = 8.0;
       final room = c.maxWidth.isFinite ? c.maxWidth : 520.0;
-      final card = (room - presets - gap).clamp(0.0, 360.0);
+      final card = (room - presets - gap).clamp(0.0, 376.0); // 360 + the right gutter
       return Row(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

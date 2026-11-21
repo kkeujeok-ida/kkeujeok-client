@@ -97,6 +97,8 @@ void main() {
       shared = f;
       text = f.readAsStringSync();
     });
+    await t.ensureVisible(find.text(label)); // the gesture category pushed the row below the fold (Epic 48)
+    await t.pump();
     await t.tap(find.text(label));
     await settle(t);
     expect(shared, isNotNull);
@@ -118,13 +120,19 @@ void main() {
       calls++;
       return gate.future;
     });
+    await t.ensureVisible(find.text(label)); // the gesture category pushed the row below the fold (Epic 48)
+    await t.pump();
     await t.tap(find.text(label));
     await settle(t);
+    await t.ensureVisible(find.text(label)); // the gesture category pushed the row below the fold (Epic 48)
+    await t.pump();
     await t.tap(find.text(label));
     await settle(t);
     expect(calls, 1);
     gate.complete();
     await settle(t);
+    await t.ensureVisible(find.text(label)); // the gesture category pushed the row below the fold (Epic 48)
+    await t.pump();
     await t.tap(find.text(label)); // free again
     await settle(t);
     expect(calls, 2);
@@ -133,6 +141,8 @@ void main() {
   testWidgets('the exported temp copy is deleted after sharing', (t) async {
     File? shared;
     await pump(t, (f) async => shared = f);
+    await t.ensureVisible(find.text(label)); // the gesture category pushed the row below the fold (Epic 48)
+    await t.pump();
     await t.tap(find.text(label));
     await settle(t);
     expect(shared, isNotNull);
@@ -142,6 +152,8 @@ void main() {
   testWidgets('the row is disabled while an export runs', (t) async {
     final gate = Completer<void>();
     await pump(t, (_) => gate.future);
+    await t.ensureVisible(find.text(label)); // the gesture category pushed the row below the fold (Epic 48)
+    await t.pump();
     await t.tap(find.text(label));
     await settle(t);
     final disabled = Theme.of(t.element(find.text(label))).disabledColor;
@@ -157,9 +169,13 @@ void main() {
       calls++;
       throw StateError('no share target');
     });
+    await t.ensureVisible(find.text(label)); // the gesture category pushed the row below the fold (Epic 48)
+    await t.pump();
     await t.tap(find.text(label));
     await settle(t);
     expect(find.text("Couldn't export the log"), findsOneWidget);
+    await t.ensureVisible(find.text(label)); // the gesture category pushed the row below the fold (Epic 48)
+    await t.pump();
     await t.tap(find.text(label));
     await settle(t);
     expect(calls, 2);
