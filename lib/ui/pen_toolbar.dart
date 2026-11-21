@@ -732,6 +732,7 @@ class _PenSlot extends StatelessWidget {
   static const _w = KkjLight.componentsPenSlotHitSize;
   static const _nibW = 16.0;
   static const _nibH = 28.8;
+  static const _rulerW = 6.4; // 8 units of the 20 x 36 glyph box at 0.8
 
   @override
   Widget build(BuildContext context) {
@@ -754,6 +755,34 @@ class _PenSlot extends StatelessWidget {
         icon.grain,
       ),
     );
+    // Straight-line drawing is on: a ruler drawn in the nib's own frame, glued
+    // to its right edge, same line width, no top line, so the two read as one
+    // icon and turn together (spec/shape.md "Shape tool bar").
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final nibWithRuler = pen.lineMode
+        ? Semantics(
+            label: AppLocalizations.of(context).lineDrawOn,
+            child: SizedBox(
+              width: _nibW + _rulerW,
+              height: _nibH,
+              child: Stack(
+                children: [
+                  nib,
+                  CustomPaint(
+                    size: const Size(_nibW + _rulerW, _nibH),
+                    painter: _ToolGlyphPainter(
+                      onSurface,
+                      const [_rulerD],
+                      20 + _rulerW / 0.8,
+                      36,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : nib;
+    final nibBox = pen.lineMode ? _nibW + _rulerW : _nibW;
     // Width number at the nib's lower right (spec/tool-icons.md).
     final number = Text(
       pen.width.toStringAsFixed(1),
@@ -766,19 +795,6 @@ class _PenSlot extends StatelessWidget {
         color: Theme.of(context).colorScheme.onSurface,
       ),
     );
-    // Straight-line drawing is on: a vertical ruler hugging the nib (~90% of
-    // its height), a meaning element with its own label.
-    final ruler = pen.lineMode
-        ? RotatedBox(
-            quarterTurns: 1,
-            child: Icon(
-              Icons.straighten,
-              size: _nibH * 0.9,
-              semanticLabel: AppLocalizations.of(context).lineDrawOn,
-              color: Theme.of(context).colorScheme.onSurface,
-            ),
-          )
-        : null;
     final lift = selected ? KkjLight.componentsPenSlotSelectedOffset : 0.0;
     final indicator = DecoratedBox(
       decoration: BoxDecoration(
@@ -810,8 +826,11 @@ class _PenSlot extends StatelessWidget {
               PositionedDirectional(
                 start: fromRight ? null : edge + lift,
                 end: fromRight ? edge + lift : null,
-                top: (_hit - _nibW) / 2 - 3,
-                child: RotatedBox(quarterTurns: fromRight ? 1 : 3, child: nib),
+                top: (_hit - nibBox) / 2 - 3,
+                child: RotatedBox(
+                  quarterTurns: fromRight ? 1 : 3,
+                  child: nibWithRuler,
+                ),
               ),
               Positioned(
                 left: fromRight ? null : gap + lift,
@@ -819,13 +838,6 @@ class _PenSlot extends StatelessWidget {
                 bottom: 4,
                 child: number,
               ),
-              if (ruler != null)
-                Positioned(
-                  left: fromRight ? null : gap + lift,
-                  right: fromRight ? gap + lift : null,
-                  top: (_hit - _nibH * 0.9) / 2,
-                  child: ruler,
-                ),
               if (selected)
                 Positioned(
                   left: fromRight ? 0 : null,
@@ -839,7 +851,7 @@ class _PenSlot extends StatelessWidget {
       );
     }
     const along = PenToolbar.slotAlong;
-    const pairW = _nibW + 1 + 14; // nib, gap, a "1.5"-sized number
+    final pairW = nibBox + 1 + 14; // nib, gap, a "1.5"-sized number
     final left = (along - pairW) / 2;
     return SizedBox(
       width: along,
@@ -849,10 +861,8 @@ class _PenSlot extends StatelessWidget {
           children: [
             // The nib hangs from the toolbar's top edge: its top is cut off,
             // and the selected pen sits `selected-offset` lower.
-            Positioned(left: left, top: -8 + lift, child: nib),
-            Positioned(left: left + _nibW + 1, bottom: 3, child: number),
-            if (ruler != null)
-              Positioned(left: left + _nibW, top: 0, child: ruler),
+            Positioned(left: left, top: -8 + lift, child: nibWithRuler),
+            Positioned(left: left + nibBox + 1, bottom: 3, child: number),
             if (selected)
               Positioned(
                 left: (along - KkjLight.componentsPenSlotSelectedWidth) / 2,
@@ -871,6 +881,8 @@ const _penD = 'M3 0V22.3L10 36L17 22.3V0M3 22.3H17';
 const _highlighterD = 'M3 0V36L17 28V0M3 22.3H17';
 const _fountainD = 'M3 0V18L10 36L17 18V0M3 18H17M10 18V26';
 const _pencilD = 'M3 0V28L10 36L17 28V0ZM3 6H17M3 28H17';
+// The ruler of straight-line drawing: no top line, left edge shared with the nib.
+const _rulerD = 'M17 0V30H25V0M17 6H21M17 12H21M17 18H21M17 24H21';
 const _tapeD = 'M3 8H17V28H3ZM7 14H13M7 22H13';
 // spec/tool-icons.md#brush-nibs
 const _nibD = {
@@ -2068,8 +2080,7 @@ class PenPreviewPainter extends CustomPainter {
       );
       canvas.saveLayer(
         const Rect.fromLTWH(0, 0, _previewW, _previewH),
-        Paint()
-          ..blendMode = BlendMode.values.byName(brushBlends[blend]!.$1),
+        Paint()..blendMode = BlendMode.values.byName(brushBlends[blend]!.$1),
       );
     }
     _paintStroke(canvas);

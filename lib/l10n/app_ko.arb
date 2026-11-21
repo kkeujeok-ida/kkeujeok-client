@@ -420,6 +420,7 @@
   "fillTool": "페인트통",
   "eyedropperTool": "스포이트",
   "eyedropperTransparent": "투명한 곳이라 색을 바꾸지 않았어요.",
+  "fillColor": "색",
   "fillOptionsTitle": "페인트통 설정",
   "fillTolerance": "허용 오차",
   "fillGap": "틈 메움",

@@ -1028,6 +1028,22 @@ final shapePenProvider = NotifierProvider<ShapePenNotifier, Pen>(
   ShapePenNotifier.new,
 );
 
+/// The paint bucket's own color, independent of every pen. A device setting,
+/// stored at once.
+class FillColorNotifier extends Notifier<String> {
+  @override
+  String build() => ref.read(penSlotsStoreProvider).readFillColor();
+
+  void set(String hex) {
+    state = hex.toLowerCase();
+    ref.read(penSlotsStoreProvider).writeFillColor(state);
+  }
+}
+
+final fillColorProvider = NotifierProvider<FillColorNotifier, String>(
+  FillColorNotifier.new,
+);
+
 /// Recent pen colors, newest first, at most 6, shared by both tools.
 class RecentPenColorsNotifier extends Notifier<List<String>> {
   @override

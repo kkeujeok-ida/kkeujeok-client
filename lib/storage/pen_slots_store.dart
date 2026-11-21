@@ -117,6 +117,29 @@ class PenSlotsStore {
     });
   }
 
+  static const _fillColorKey = 'fillColor';
+  String? _fillColorSession;
+
+  /// The paint bucket's own color (spec/fill.md): `#rrggbb`, black when nothing
+  /// valid is stored.
+  String readFillColor() {
+    final session = _fillColorSession;
+    if (session != null) return session;
+    final raw = _prefs?.getString(_fillColorKey);
+    return raw != null && _hex.hasMatch(raw) ? raw.toLowerCase() : '#000000';
+  }
+
+  Future<void> writeFillColor(String hex) {
+    _fillColorSession = hex;
+    return _pending = _pending.then((_) async {
+      try {
+        await _prefs?.setString(_fillColorKey, hex);
+      } catch (_) {
+        // Save failed: the color still applies for this session.
+      }
+    });
+  }
+
   static const _presetsKey = 'brushPresets';
   List<BrushPreset>? _presetsSession;
 

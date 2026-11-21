@@ -39,6 +39,7 @@ import '../model/note.dart';
 import '../model/number.dart';
 import '../model/page_view_mode.dart';
 import '../model/pen.dart';
+import '../model/pen_palette.dart';
 import '../model/pen_only.dart';
 import '../model/layers.dart';
 import '../model/select.dart';
@@ -1704,6 +1705,15 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         gap: _fillGap,
         allVisible: _fillAllVisible,
         onSource: (v) => _fillAllVisible = v,
+        color: ref.read(fillColorProvider),
+        colors: {
+          ...ref.read(recentPenColorsProvider),
+          ...?ref.read(penPaletteProvider)[paletteFamily('pen')],
+        }.toList(),
+        onColor: (hex) {
+          ref.read(fillColorProvider.notifier).set(hex);
+          ref.read(recentPenColorsProvider.notifier).useColor(hex);
+        },
         leftHanded: ref.read(leftHandedProvider),
         anchor: () => _toolAnchor(_fillBtn),
         onChanged: (t, g) {
@@ -1717,7 +1727,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// Eyedropper button: just picks the tool (it has no options).
   void _pickBtnTap() {
     if (_pointer != null || _mode != _Mode.none || _leaving) return;
+    if (_tool != _Tool.pick) _pickFrom = _tool;
     _setTool(_Tool.pick);
+  }
+
+  // The tool the eyedropper came from; it is selected again when a press ends
+  // (spec/fill.md `tools.fillEyedropper`).
+  _Tool _pickFrom = _Tool.pen;
+  void _pickBack() {
+    if (_tool == _Tool.pick) _setTool(_pickFrom);
+    _pickFrom = _Tool.pen;
   }
 
   // The eyedropper press going on (spec/fill.md `fill.pick`): the Light raster
@@ -1785,12 +1804,21 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
     final px = pk.px, o = pk.pixel();
-    if (px == null) return _snack(l10n.fillFailed);
+    if (px == null) {
+      _pickBack();
+      return _snack(l10n.fillFailed);
+    }
     final c = o == null
         ? null
         : fillPick(px[o], px[o + 1], px[o + 2], px[o + 3]);
+    final toFill = _pickFrom == _Tool.fill;
+    _pickBack();
     if (c == null) return _snack(l10n.eyedropperTransparent);
-    unawaited(_slots.setColor(ref.read(selectedPenSlotProvider), c));
+    if (toFill) {
+      ref.read(fillColorProvider.notifier).set(c);
+    } else {
+      unawaited(_slots.setColor(ref.read(selectedPenSlotProvider), c));
+    }
     ref.read(recentPenColorsProvider.notifier).useColor(c);
   }
 
@@ -1809,7 +1837,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final at = tt.page - _pageOrigin(pageId);
     final scale = math.min(2.0, math.sqrt(4e6 / (w * h)));
     final wPx = (w * scale).ceil(), hPx = (h * scale).ceil();
-    final color = _pen.color.substring(0, 7);
+    final color = ref.read(fillColorProvider).substring(0, 7);
     final tol = _fillTol, gap = _fillGap;
     _fillBusy = true;
     try {
@@ -3904,7 +3932,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       case PointerDeviceKind.stylus || PointerDeviceKind.mouse:
         _penDown(e);
       case PointerDeviceKind.invertedStylus
-          when _tool == _Tool.pen || _tool == _Tool.eraser:
+          when _tool == _Tool.pen ||
+              _tool == _Tool.eraser ||
+              _tool == _Tool.fill:
         _penDown(e);
       default:
         break; // trackpad, unknown, eraser end with lasso or text: no input
@@ -4471,7 +4501,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _pickBegin(e, doc, target['id'] as String);
       return;
     }
-    if (_tool == _Tool.text || _tool == _Tool.fill) {
+    // The pen button (or the eraser end) erases with the bucket too (spec/fill.md).
+    final stylusErase =
+        e.kind == PointerDeviceKind.invertedStylus ||
+        (e.kind == PointerDeviceKind.stylus &&
+            e.buttons & (kPrimaryStylusButton | kSecondaryStylusButton) != 0);
+    if (_tool == _Tool.text || (_tool == _Tool.fill && !stylusErase)) {
       // A tap on a blank spot makes a box (or fills) when the press ends.
       _textTap = (
         pointer: e.pointer,
@@ -4487,12 +4522,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     // The way is fixed at the press: a later button change does not switch it.
     _erasing =
         _tool == _Tool.eraser ||
-        (_tool == _Tool.pen &&
-            (e.kind == PointerDeviceKind.invertedStylus ||
-                (e.kind == PointerDeviceKind.stylus &&
-                    e.buttons &
-                            (kPrimaryStylusButton | kSecondaryStylusButton) !=
-                        0)));
+        ((_tool == _Tool.pen || _tool == _Tool.fill) && stylusErase);
     if (_tool == _Tool.lasso) {
       _lassoing = true;
       _lassoMoved = false;

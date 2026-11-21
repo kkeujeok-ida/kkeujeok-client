@@ -25,6 +25,7 @@ import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/model/layers.dart';
 import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/model/note_title.dart';
+import 'package:kkeujeok/model/tool_rules.dart';
 import 'package:kkeujeok/model/number.dart';
 import 'package:kkeujeok/l10n/app_localizations_en.dart';
 import 'package:kkeujeok/l10n/app_localizations_ko.dart';
@@ -435,6 +436,16 @@ final Map<String, void Function(Case)> runners = {
         c['expected'],
       );
     }
+  },
+  'tools.fillEyedropper': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      toolStep(
+        (i['state'] as Map).cast<String, Object?>(),
+        (i['event'] as Map).cast<String, Object?>(),
+      ),
+      c['expected'],
+    );
   },
   'canvas.ops': _runOp,
   'ops.addStroke': _runOp,

@@ -1742,6 +1742,12 @@ abstract class AppLocalizations {
   /// **'That spot is transparent, so the color was not changed.'**
   String get eyedropperTransparent;
 
+  /// No description provided for @fillColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get fillColor;
+
   /// No description provided for @fillOptionsTitle.
   ///
   /// In en, this message translates to:

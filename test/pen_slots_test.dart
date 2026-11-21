@@ -72,19 +72,29 @@ Future<ProviderContainer> _pump(
 Finder _slot(String label) => find.bySemanticsLabel(label);
 
 void main() {
-  testWidgets('line drawing on: a ruler beside the nib, gone when off', (
+  // Story 51.4: the ruler is drawn in the nib's own frame, so it is a child
+  // of the same box as the nib and turns with it.
+  testWidgets('line drawing on: a ruler glued to the nib, gone when off', (
     t,
   ) async {
     final h = t.ensureSemantics();
     final c = await _pump(t);
+    final ruler = find.byWidgetPredicate(
+      (w) =>
+          w is CustomPaint &&
+          w.size.width > 16 &&
+          w.size.height == 28.8,
+    );
     expect(find.byIcon(Icons.straighten), findsNothing);
+    expect(ruler, findsNothing);
     await c.read(penSlotsProvider.notifier).setLineMode(1, true);
     await t.pumpAndSettle();
-    expect(find.byIcon(Icons.straighten), findsOneWidget);
+    expect(find.byIcon(Icons.straighten), findsNothing);
+    expect(ruler, findsOneWidget);
     expect(_slot('Pen, Blue, width 2.0, Straight lines on'), findsOneWidget);
     await c.read(penSlotsProvider.notifier).setLineMode(1, false);
     await t.pumpAndSettle();
-    expect(find.byIcon(Icons.straighten), findsNothing);
+    expect(ruler, findsNothing);
     h.dispose();
   });
 

@@ -467,6 +467,7 @@
   "fillTool": "Paint bucket",
   "eyedropperTool": "Eyedropper",
   "eyedropperTransparent": "That spot is transparent, so the color was not changed.",
+  "fillColor": "Color",
   "fillOptionsTitle": "Paint bucket options",
   "fillTolerance": "Tolerance",
   "fillGap": "Close gaps",

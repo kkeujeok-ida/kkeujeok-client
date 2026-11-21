@@ -952,6 +952,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'That spot is transparent, so the color was not changed.';
 
   @override
+  String get fillColor => 'Color';
+
+  @override
   String get fillOptionsTitle => 'Paint bucket options';
 
   @override
