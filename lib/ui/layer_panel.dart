@@ -394,7 +394,6 @@ class _LayerSettingsState extends State<_LayerSettings> {
                       isDense: true,
                       counterText: '',
                       hintText: layerLabel(l10n, l, i),
-                      labelText: l10n.layerRename,
                     ),
                     onSubmitted: (_) => _commitName(),
                     onTapOutside: (_) => _focus.unfocus(),
