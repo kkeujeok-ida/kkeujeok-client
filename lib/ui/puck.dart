@@ -148,7 +148,12 @@ class DrawingPuckState extends ConsumerState<DrawingPuck>
   void didUpdateWidget(DrawingPuck oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Resize or rotation: cancel (the value goes back), the menu closes.
-    if (oldWidget.viewport != widget.viewport) cancel();
+    // After the frame: onValue writes providers and the parent's state.
+    if (oldWidget.viewport != widget.viewport && _menu) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) cancel();
+      });
+    }
   }
 
   /// Back (Android): closes the menu, restoring a value in an edit state.
