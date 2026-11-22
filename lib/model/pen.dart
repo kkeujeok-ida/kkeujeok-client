@@ -59,7 +59,7 @@ Pen _kindPen(String tool, double width, bool up) =>
     Pen(tool: tool, color: '#000000', width: width, usePressure: up);
 
 /// Toolbar slot icon facts (spec `pen-icon.md`, rule `pen.icon`).
-({String silhouette, String bodyColor, int bandStep, bool grain}) penIcon(
+({String silhouette, String bodyColor, bool grain}) penIcon(
   String tool,
   String color,
   double width, [
@@ -67,16 +67,12 @@ Pen _kindPen(String tool, double width, bool up) =>
 ]) {
   final known = penTools.contains(tool);
   final t = known ? tool : 'pen';
-  final (lo, hi) = penWidthRange(t);
-  final w = width.clamp(lo, hi);
-  final step = 1 + ((w - lo) * 5 / (hi - lo)).floor().clamp(0, 4);
   final resolved = texture == 'none' || texture == 'pencil'
       ? texture
       : (t == 'pencil' ? 'pencil' : 'none');
   return (
     silhouette: t,
     bodyColor: color,
-    bandStep: step,
     grain:
         resolved == 'pencil' &&
         (t == 'pen' || t == 'fountain' || t == 'pencil'),

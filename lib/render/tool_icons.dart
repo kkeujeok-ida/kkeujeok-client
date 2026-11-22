@@ -145,7 +145,7 @@ Path svgPathData(String d, double scale) {
 }
 
 /// Draws icon [id] scaled to fit the box, from its viewBox. `body`: the slot color of the `body`
-/// shape; `face`: the fill of `face` shapes; `band`: width step 1..5 (0 = no band); `grain`: the
+/// shape; `face`: the fill of `face` shapes; `grain`: the
 /// texture dots. Repaints when the icon files finish loading.
 class ToolIconPainter extends CustomPainter {
   ToolIconPainter(
@@ -153,14 +153,12 @@ class ToolIconPainter extends CustomPainter {
     this.ink, {
     this.body,
     this.face,
-    this.band = 0,
     this.grain = false,
   }) : super(repaint: ToolIcons.version);
 
   final String id;
   final Color ink;
   final Color? body, face;
-  final int band;
   final bool grain;
 
   @override
@@ -177,13 +175,6 @@ class ToolIconPainter extends CustomPainter {
     final fill = Paint()..color = ink;
     for (final sh in icon.shapes) {
       switch (sh.role) {
-        case ToolIconRole.band:
-          if (band > 0 && sh is ToolIconRect) {
-            canvas.drawRect(
-              Rect.fromLTWH(sh.x * k, sh.y * k, sh.width * k, band * 1.5 * k),
-              fill,
-            );
-          }
         case ToolIconRole.grain:
           if (grain && sh is ToolIconCircle) {
             canvas.drawCircle(Offset(sh.cx * k, sh.cy * k), sh.r * k, fill);
@@ -224,6 +215,5 @@ class ToolIconPainter extends CustomPainter {
       old.ink != ink ||
       old.body != body ||
       old.face != face ||
-      old.band != band ||
       old.grain != grain;
 }

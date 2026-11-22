@@ -749,7 +749,6 @@ class _PenSlot extends StatelessWidget {
         icon.silhouette,
         Theme.of(context).colorScheme.onSurface,
         body: parseColor(icon.bodyColor),
-        band: icon.bandStep,
         grain: icon.grain,
       ),
     );

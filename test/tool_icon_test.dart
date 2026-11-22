@@ -19,12 +19,11 @@ void main() {
     });
   }
 
-  test('pen: a body region, an outline and a band, no grain', () {
+  test('pen: a body region and an outline, no band, no grain', () {
     final pen = parseToolIcon(File('${dir.path}/pen.svg').readAsStringSync())!;
     expect(pen.shapes[0].role, ToolIconRole.body);
-    expect(pen.shapes.take(3).map((s) => s.role.name), ['body', 'outline', 'band']);
+    expect(pen.shapes.map((s) => s.role.name), ['body', 'outline']);
     expect(pen.shapes.any((s) => s.role == ToolIconRole.grain), isFalse);
-    expect([pen.widthMin, pen.widthMax], [0.5, 10]);
   });
 
   test('svgPathData reads relative commands and curves', () {
@@ -43,7 +42,7 @@ void main() {
         textDirection: TextDirection.ltr,
         child: CustomPaint(
           size: const Size(20, 36),
-          painter: ToolIconPainter('pen', Colors.black, body: Colors.red, band: 3, grain: true),
+          painter: ToolIconPainter('pen', Colors.black, body: Colors.red, grain: true),
         ),
       ),
     );

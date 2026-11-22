@@ -212,8 +212,6 @@ void _toolIconParse(Case c) {
 Map<String, Object?> _iconJson(ToolIcon i) => {
   'viewBox': i.viewBox,
   'name': i.name,
-  'widthMin': i.widthMin,
-  'widthMax': i.widthMax,
   'shapes': [
     for (final s in i.shapes)
       switch (s) {
@@ -248,7 +246,6 @@ void _penIcon(Case c) {
   _same({
     'silhouette': r.silhouette,
     'bodyColor': r.bodyColor,
-    'bandStep': r.bandStep,
     'grain': r.grain,
   }, c['expected']);
 }

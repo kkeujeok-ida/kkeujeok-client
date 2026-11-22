@@ -5,7 +5,7 @@ import 'dart:convert';
 
 import 'package:xml/xml.dart';
 
-enum ToolIconRole { outline, body, face, ink, band, grain }
+enum ToolIconRole { outline, body, face, ink, grain }
 
 sealed class ToolIconShape {
   const ToolIconShape(this.role);
@@ -31,14 +31,11 @@ class ToolIcon {
   const ToolIcon({
     required this.viewBox,
     required this.name,
-    required this.widthMin,
-    required this.widthMax,
     required this.shapes,
   });
 
   final List<double> viewBox; // [0, 0, w, h]
   final String? name;
-  final double? widthMin, widthMax;
   final List<ToolIconShape> shapes;
 
   double get width => viewBox[2];
@@ -56,9 +53,9 @@ const _maxElements = 100;
 const _maxDepth = 6;
 const _maxPathNumbers = 2000;
 const _viewBoxes = ['0 0 24 36', '0 0 32 36', '0 0 24 24'];
-const _roles = {'body', 'face', 'ink', 'band', 'grain'};
+const _roles = {'body', 'face', 'ink', 'grain'};
 const _attrs = <String, Set<String>>{
-  'svg': {'xmlns', 'viewBox', 'data-kk-name', 'data-kk-width-min', 'data-kk-width-max'},
+  'svg': {'xmlns', 'viewBox', 'data-kk-name'},
   'g': {'id'},
   'path': {'id', 'd'},
   'rect': {'id', 'x', 'y', 'width', 'height'},
@@ -130,18 +127,6 @@ int _checkPath(String d) {
 bool _isControl(String s) =>
     s.runes.any((c) => c < 0x20 || c == 0x7f);
 
-(double, double)? _widthPair(XmlElement root) {
-  final a = root.getAttribute('data-kk-width-min');
-  final b = root.getAttribute('data-kk-width-max');
-  if (a == null && b == null) return null;
-  if (a == null || b == null || !_number.hasMatch(a) || !_number.hasMatch(b)) {
-    throw const _Fail('badMeta');
-  }
-  final lo = double.parse(a), hi = double.parse(b);
-  if (!(lo > 0 && lo < hi && hi <= 200)) throw const _Fail('badMeta');
-  return (lo, hi);
-}
-
 ToolIcon _read(String svg) {
   if (utf8.encode(svg).length > _maxBytes) throw const _Fail('tooBig');
   if (_doctype.hasMatch(svg)) throw const _Fail('forbiddenDoctype');
@@ -208,9 +193,6 @@ ToolIcon _read(String svg) {
         own = ToolIconRole.values.byName(id);
       }
     }
-    if (own == ToolIconRole.band && name != 'rect') {
-      throw const _Fail('badRole');
-    }
     if (own == ToolIconRole.grain && name != 'g' && name != 'circle') {
       throw const _Fail('badRole');
     }
@@ -256,15 +238,11 @@ ToolIcon _read(String svg) {
   if (name != null && (name.length > 40 || _isControl(name))) {
     throw const _Fail('badMeta');
   }
-  final pair = _widthPair(root);
-  if (vb == '0 0 24 36' && pair == null) throw const _Fail('badMeta');
   if (titleLong) throw const _Fail('badMeta');
   if (drawn == 0) throw const _Fail('empty');
   return ToolIcon(
     viewBox: vb.split(' ').map(double.parse).toList(),
     name: name,
-    widthMin: pair?.$1,
-    widthMax: pair?.$2,
     shapes: shapes,
   );
 }
@@ -287,3 +265,6 @@ ToolIcon? parseToolIcon(String svg) {
     return null;
   }
 }
+
+/// A pen nib icon: the 24 x 36 frame, tip down (spec `tool-icon-svg.md`).
+bool isNibIcon(ToolIcon i) => i.width == 24 && i.height == 36;
