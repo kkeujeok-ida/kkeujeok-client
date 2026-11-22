@@ -480,16 +480,49 @@ Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
     double rad(int i) =>
         math.sqrt(math.pow(l(i)[0] - r(i)[0], 2) + math.pow(l(i)[1] - r(i)[1], 2)) /
         2;
+    // Side points: one light 1-2-1 pass takes the touch jitter out of the normals
+    // (radius would amplify it into a saw edge).
+    List<Offset> side(List<double> Function(int) at) {
+      final o = [for (var i = 0; i < sides; i++) Offset(at(i)[0], at(i)[1])];
+      return [
+        for (var i = 0; i < sides; i++)
+          i == 0 || i == sides - 1 ? o[i] : (o[i - 1] + o[i] * 2 + o[i + 1]) / 4,
+      ];
+    }
+
+    final ls = side(l), rs = side(r);
+    Offset lm(int i) => (ls[i] + ls[i + 1]) / 2; // midpoint of left i, i+1
+    Offset rm(int i) => (rs[i] + rs[i + 1]) / 2;
     final path = Path();
-    for (var i = 0; i + 1 < sides; i++) {
-      final q = [l(i), l(i + 1), r(i + 1), r(i)];
+    // One piece per sample: the edges are quadratic curves through the edge
+    // midpoints (smooth, no corner), the cross cuts are straight and shared with
+    // the next piece. Every piece winds the same way, so non-zero fills the union.
+    for (var i = 0; i < sides; i++) {
+      final a0 = i == 0 ? ls[0] : lm(i - 1), a1 = i == sides - 1 ? ls[i] : lm(i);
+      final b0 = i == 0 ? rs[0] : rm(i - 1), b1 = i == sides - 1 ? rs[i] : rm(i);
+      final pts = [a0, ls[i], a1, b1, rs[i], b0];
       var area = 0.0;
-      for (var k = 0; k < 4; k++) {
-        final a = q[k], b = q[(k + 1) % 4];
-        area += a[0] * b[1] - b[0] * a[1];
+      for (var k = 0; k < pts.length; k++) {
+        final p = pts[k], q = pts[(k + 1) % pts.length];
+        area += p.dx * q.dy - q.dx * p.dy;
       }
-      final pts = [for (final p in q) Offset(p[0], p[1])];
-      path.addPolygon(area < 0 ? pts.reversed.toList() : pts, true);
+      if (area == 0) continue;
+      if (area >= 0) {
+        path
+          ..moveTo(a0.dx, a0.dy)
+          ..quadraticBezierTo(ls[i].dx, ls[i].dy, a1.dx, a1.dy)
+          ..lineTo(b1.dx, b1.dy)
+          ..quadraticBezierTo(rs[i].dx, rs[i].dy, b0.dx, b0.dy)
+          ..close();
+      } else {
+        path
+          ..moveTo(a0.dx, a0.dy)
+          ..lineTo(b0.dx, b0.dy)
+          ..quadraticBezierTo(rs[i].dx, rs[i].dy, b1.dx, b1.dy)
+          ..lineTo(a1.dx, a1.dy)
+          ..quadraticBezierTo(ls[i].dx, ls[i].dy, a0.dx, a0.dy)
+          ..close();
+      }
     }
     for (var i = 0; i < sides; i++) {
       var sharp = i == 0 || i == sides - 1;
