@@ -618,7 +618,7 @@ Path outlinePath(
       ], true);
     }
 
-    final quads = <int>{}, discs = <int>{
+    final quads = <int>{}, mids = <int>{}, discs = <int>{
       if (!flat && startCap) 0,
       if (!flat && endCap) sides - 1,
     };
@@ -627,9 +627,22 @@ Path outlinePath(
       final folded =
           (lo(i + 1) - lo(i)).dx * d.dx + (lo(i + 1) - lo(i)).dy * d.dy <= 0 ||
           (ro(i + 1) - ro(i)).dx * d.dx + (ro(i + 1) - ro(i)).dy * d.dy <= 0;
-      if (flat || folded) {
+      if (flat) {
         quads.add(i);
-        if (!flat) {
+      } else if (folded) {
+        // Discs, not the quad: a quad between two samples of different radius
+        // draws a straight-edged block that sticks out of the stroke.
+        mids.add(i);
+        discs
+          ..add(i)
+          ..add(i + 1);
+      } else {
+        // A cusp (the pen reverses): the outer side is a few far-apart points and
+        // the curve through them cuts the tip flat. A disc is inside the true
+        // stroke, so it only rounds the tip. Gentle curves (< 25 degrees a sample) get none.
+        final u = lo(i) - ro(i), v = lo(i + 1) - ro(i + 1);
+        final lu = u.distance, lv = v.distance;
+        if (lu > 1e-9 && lv > 1e-9 && (u.dx * v.dx + u.dy * v.dy) / (lu * lv) < 0.9) {
           discs
             ..add(i)
             ..add(i + 1);
@@ -641,6 +654,13 @@ Path outlinePath(
     }
     for (final i in discs) {
       disc(i);
+    }
+    for (final i in mids) {
+      final ctr = (c(i) + c(i + 1)) / 2, rd = math.min(rad(i), rad(i + 1));
+      path.addPolygon([
+        for (var k = 0; k < 24; k++)
+          ctr + Offset(rd * math.cos(-2 * math.pi * k / 24), rd * math.sin(-2 * math.pi * k / 24)),
+      ], true);
     }
     return path..fillType = PathFillType.nonZero;
   }
