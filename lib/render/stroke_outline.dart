@@ -512,13 +512,9 @@ Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
         ], true);
       }
     }
-    // One outline, not dozens of overlapping quads and discs: their stacked
-    // anti-aliased edges (Impeller MSAA) read as a jagged ring on curves.
-    return Path.combine(
-      PathOperation.union,
-      path..fillType = PathFillType.nonZero,
-      Path(),
-    );
+    // No Path.combine(union) here: on device its result left holes at the
+    // sharp joints (not reproducible in the test engine).
+    return path..fillType = PathFillType.nonZero;
   }
   if (n < 8) {
     return Path()
