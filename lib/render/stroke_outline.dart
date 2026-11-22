@@ -465,88 +465,85 @@ double _pressure(bool usePressure, List p, PressureCurve? curve) {
 /// midpoints as quadratic curves, so no corner shows; a 4-point tape square
 /// stays square.
 ///
-/// A stroke polygon (left side, end cap, right side reversed, start cap; [flat]:
-/// no caps) self-crosses on the inner side of a sharp turn, and non-zero fill
-/// then leaves holes. So it is drawn as one same-way quad per segment plus a
-/// disc at each end and each sharp joint. A 16-point circle goes the old way.
+/// The body is one closed curve through the polygon's edge midpoints (smooth,
+/// caps included, few path verbs). On the inner side of a sharp turn the offset
+/// sides fold over themselves and non-zero then leaves holes, so only there
+/// (and at sharp joints) the straight same-way quads and discs are added.
+/// [flat] (tape, marker) and a 16-point circle keep the old drawing.
 Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
   final n = polygon.length;
   final cap = flat ? 0 : 7, sides = (n - 2 * cap) ~/ 2;
   if (n >= 8 && sides >= 2 && !(n == 16 && !flat)) {
     List<double> l(int i) => polygon[i];
     List<double> r(int i) => polygon[2 * sides + cap - 1 - i];
-    Offset c(int i) =>
-        Offset((l(i)[0] + r(i)[0]) / 2, (l(i)[1] + r(i)[1]) / 2);
-    double rad(int i) =>
-        math.sqrt(math.pow(l(i)[0] - r(i)[0], 2) + math.pow(l(i)[1] - r(i)[1], 2)) /
-        2;
-    // Side points: one light 1-2-1 pass takes the touch jitter out of the normals
-    // (radius would amplify it into a saw edge).
-    List<Offset> side(List<double> Function(int) at) {
-      final o = [for (var i = 0; i < sides; i++) Offset(at(i)[0], at(i)[1])];
-      return [
-        for (var i = 0; i < sides; i++)
-          i == 0 || i == sides - 1 ? o[i] : (o[i - 1] + o[i] * 2 + o[i + 1]) / 4,
-      ];
+    Offset lo(int i) => Offset(l(i)[0], l(i)[1]);
+    Offset ro(int i) => Offset(r(i)[0], r(i)[1]);
+    Offset c(int i) => (lo(i) + ro(i)) / 2;
+    double rad(int i) => (lo(i) - ro(i)).distance / 2;
+    final path = Path();
+    if (!flat) {
+      Offset mid(int i, int j) => Offset(
+        (polygon[i][0] + polygon[j][0]) / 2,
+        (polygon[i][1] + polygon[j][1]) / 2,
+      );
+      final s0 = mid(n - 1, 0);
+      path.moveTo(s0.dx, s0.dy);
+      for (var i = 0; i < n; i++) {
+        final m = mid(i, (i + 1) % n);
+        path.quadraticBezierTo(polygon[i][0], polygon[i][1], m.dx, m.dy);
+      }
+      path.close();
+    }
+    // The body winds one way by construction (left forward, right back); the
+    // fix-ups wind the same way: area <= 0 in y-down coordinates.
+    void quad(int j) {
+      final q = [lo(j), lo(j + 1), ro(j + 1), ro(j)];
+      var area = 0.0;
+      for (var k = 0; k < 4; k++) {
+        area += q[k].dx * q[(k + 1) % 4].dy - q[(k + 1) % 4].dx * q[k].dy;
+      }
+      path.addPolygon(area > 0 ? q.reversed.toList() : q, true);
     }
 
-    final ls = side(l), rs = side(r);
-    Offset lm(int i) => (ls[i] + ls[i + 1]) / 2; // midpoint of left i, i+1
-    Offset rm(int i) => (rs[i] + rs[i + 1]) / 2;
-    final path = Path();
-    // One piece per sample: the edges are quadratic curves through the edge
-    // midpoints (smooth, no corner), the cross cuts are straight and shared with
-    // the next piece. Every piece winds the same way, so non-zero fills the union.
-    for (var i = 0; i < sides; i++) {
-      final a0 = i == 0 ? ls[0] : lm(i - 1), a1 = i == sides - 1 ? ls[i] : lm(i);
-      final b0 = i == 0 ? rs[0] : rm(i - 1), b1 = i == sides - 1 ? rs[i] : rm(i);
-      final pts = [a0, ls[i], a1, b1, rs[i], b0];
-      var area = 0.0;
-      for (var k = 0; k < pts.length; k++) {
-        final p = pts[k], q = pts[(k + 1) % pts.length];
-        area += p.dx * q.dy - q.dx * p.dy;
+    void disc(int i) {
+      // Never wider than a neighbour: a pressure spike must not show as a dot.
+      var rd = rad(i);
+      if (i > 0) rd = math.min(rd, rad(i - 1) * 1.1);
+      if (i < sides - 1) rd = math.min(rd, rad(i + 1) * 1.1);
+      final ctr = c(i);
+      path.addPolygon([
+        for (var k = 0; k < 24; k++)
+          ctr + Offset(rd * math.cos(-2 * math.pi * k / 24), rd * math.sin(-2 * math.pi * k / 24)),
+      ], true);
+    }
+
+    final quads = <int>{}, discs = <int>{};
+    for (var i = 0; i + 1 < sides; i++) {
+      final d = c(i + 1) - c(i);
+      final folded =
+          (lo(i + 1) - lo(i)).dx * d.dx + (lo(i + 1) - lo(i)).dy * d.dy <= 0 ||
+          (ro(i + 1) - ro(i)).dx * d.dx + (ro(i + 1) - ro(i)).dy * d.dy <= 0;
+      if (flat || folded) {
+        quads.add(i);
+        if (!flat) {
+          discs
+            ..add(i)
+            ..add(i + 1);
+        }
       }
-      if (area == 0) continue;
-      if (area >= 0) {
-        path
-          ..moveTo(a0.dx, a0.dy)
-          ..quadraticBezierTo(ls[i].dx, ls[i].dy, a1.dx, a1.dy)
-          ..lineTo(b1.dx, b1.dy)
-          ..quadraticBezierTo(rs[i].dx, rs[i].dy, b0.dx, b0.dy)
-          ..close();
-      } else {
-        path
-          ..moveTo(a0.dx, a0.dy)
-          ..lineTo(b0.dx, b0.dy)
-          ..quadraticBezierTo(rs[i].dx, rs[i].dy, b1.dx, b1.dy)
-          ..lineTo(a1.dx, a1.dy)
-          ..quadraticBezierTo(ls[i].dx, ls[i].dy, a0.dx, a0.dy)
-          ..close();
+      if (i > 0) {
+        final a = c(i) - c(i - 1), dd = a.distance * d.distance;
+        if (dd > 1e-9 && (a.dx * d.dx + a.dy * d.dy) / dd < 0.98 && !flat) {
+          discs.add(i);
+        }
       }
     }
-    for (var i = 0; i < sides; i++) {
-      var sharp = i == 0 || i == sides - 1;
-      if (!sharp) {
-        final a = c(i) - c(i - 1), b = c(i + 1) - c(i);
-        final d = a.distance * b.distance;
-        sharp = d > 1e-9 && (a.dx * b.dx + a.dy * b.dy) / d < 0.98;
-      }
-      if (sharp && !flat) {
-        // A polygon, not addOval: the quads above wind positive-area, and an
-        // oval of the opposite winding cancels them to a hole under non-zero.
-        final ctr = c(i), rd = rad(i);
-        path.addPolygon([
-          for (var k = 0; k < 24; k++)
-            ctr +
-                Offset(
-                  rd * math.cos(2 * math.pi * k / 24),
-                  rd * math.sin(2 * math.pi * k / 24),
-                ),
-        ], true);
-      }
+    for (final j in quads) {
+      quad(j);
     }
-    // No Path.combine(union) here: on device its result left holes at the
-    // sharp joints (not reproducible in the test engine).
+    for (final i in discs) {
+      disc(i);
+    }
     return path..fillType = PathFillType.nonZero;
   }
   if (n < 8) {
