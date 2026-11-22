@@ -28,8 +28,14 @@ Map<String, dynamic> _stroke(String tool, int n, {Object? brush}) => {
 
 void main() {
   // The app draws with 1.0 (main.dart); the shapes must agree there too.
-  setUpAll(() => strokeSpacing = 1.0);
-  tearDownAll(() => strokeSpacing = 2.0);
+  setUpAll(() {
+    strokeSpacing = 1.0;
+    curveResample = true;
+  });
+  tearDownAll(() {
+    strokeSpacing = 2.0;
+    curveResample = false;
+  });
 
   test('stamps: the list for n points is the front of the list for n + m', () {
     final a = stampsOf(_stroke('pencil', 20), live: true);

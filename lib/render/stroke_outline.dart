@@ -16,6 +16,25 @@ const _spacing = 2.0;
 /// differs from the spec outline by well under 0.1 pt.
 double strokeSpacing = _spacing;
 
+/// App only (the spec and its fixtures interpolate straight): resample along a
+/// Catmull-Rom curve through the smoothed points. A small circle has only 8-10
+/// input points; joined by straight lines it is an octagon, whatever the spacing.
+bool curveResample = false;
+
+/// Point on segment [k]-1..[k] at [t], straight or on the curve.
+List<double> _lerp(List<double> xs, List<double> ys, int k, double t) {
+  final x1 = xs[k - 1], y1 = ys[k - 1], x2 = xs[k], y2 = ys[k];
+  if (!curveResample) return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
+  final a = math.max(k - 2, 0), b = math.min(k + 1, xs.length - 1);
+  double cr(double p0, double p1, double p2, double p3) =>
+      0.5 *
+      (2 * p1 +
+          (p2 - p0) * t +
+          (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t +
+          (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
+  return [cr(xs[a], x1, x2, xs[b]), cr(ys[a], y1, y2, ys[b])];
+}
+
 /// Tangent chord: samples i - k .. i + k, about 2 pt either side (k = 1 at 2.0).
 int get _tangentReach => math.max(1, (2.0 / strokeSpacing).round());
 const _minRatio = 0.25;
@@ -137,7 +156,7 @@ strokeSamples(
         }
         final len = cw[k] - cw[k - 1];
         final t = len <= 0 ? 0.0 : ((d - cw[k - 1]) / len).clamp(0.0, 1.0);
-        return [xs[k - 1] + (xs[k] - xs[k - 1]) * t, ys[k - 1] + (ys[k] - ys[k - 1]) * t];
+        return _lerp(xs, ys, k, t);
       }
 
       List<double>? chord(int i) {
@@ -199,8 +218,9 @@ strokeSamples(
     }
     final len = cum[seg] - cum[seg - 1];
     final t = len <= 0 ? 0.0 : ((target - cum[seg - 1]) / len).clamp(0.0, 1.0);
-    sx.add(xs[seg - 1] + (xs[seg] - xs[seg - 1]) * t);
-    sy.add(ys[seg - 1] + (ys[seg] - ys[seg - 1]) * t);
+    final pt = _lerp(xs, ys, seg, t);
+    sx.add(pt[0]);
+    sy.add(pt[1]);
     sq.add(qs[seg - 1] + (qs[seg] - qs[seg - 1]) * t);
     sm.add(ms[seg - 1] + (ms[seg] - ms[seg - 1]) * t);
     ss.add(target);
