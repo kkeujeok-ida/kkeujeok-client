@@ -19,11 +19,11 @@ void main() {
     });
   }
 
-  test('pen: a body region, an outline, a band and grain', () {
+  test('pen: a body region, an outline and a band, no grain', () {
     final pen = parseToolIcon(File('${dir.path}/pen.svg').readAsStringSync())!;
     expect(pen.shapes[0].role, ToolIconRole.body);
     expect(pen.shapes.take(3).map((s) => s.role.name), ['body', 'outline', 'band']);
-    expect(pen.shapes.any((s) => s.role == ToolIconRole.grain), isTrue);
+    expect(pen.shapes.any((s) => s.role == ToolIconRole.grain), isFalse);
     expect([pen.widthMin, pen.widthMax], [0.5, 10]);
   });
 
