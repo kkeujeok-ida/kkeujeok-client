@@ -499,7 +499,17 @@ Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
         sharp = d > 1e-9 && (a.dx * b.dx + a.dy * b.dy) / d < 0.98;
       }
       if (sharp && !flat) {
-        path.addOval(Rect.fromCircle(center: c(i), radius: rad(i)));
+        // A polygon, not addOval: the quads above wind positive-area, and an
+        // oval of the opposite winding cancels them to a hole under non-zero.
+        final ctr = c(i), rd = rad(i);
+        path.addPolygon([
+          for (var k = 0; k < 24; k++)
+            ctr +
+                Offset(
+                  rd * math.cos(2 * math.pi * k / 24),
+                  rd * math.sin(2 * math.pi * k / 24),
+                ),
+        ], true);
       }
     }
     // One outline, not dozens of overlapping quads and discs: their stacked
