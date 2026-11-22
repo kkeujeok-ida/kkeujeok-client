@@ -144,19 +144,28 @@ strokeSamples(
     // chord from 2 pt before to 2 pt after, along the window), not the one-sided
     // one of the cut end: else the offset ends kink and a tight curve shows facets.
     if (from != null && a > 0 || to != null && b < xs.length - 1) {
-      final cw = <double>[0];
+      // The window's curve as a fine polyline (8 steps a segment), so the chord
+      // is measured along the curve the samples lie on, not along the corners.
+      final dx = <double>[xs[0]], dy = <double>[ys[0]], dc = <double>[0];
+      final cw = <double>[0]; // arc length in [dc] at each smoothed point
       for (var i = 1; i < xs.length; i++) {
-        cw.add(cw.last + math.sqrt(math.pow(xs[i] - xs[i - 1], 2) + math.pow(ys[i] - ys[i - 1], 2)));
+        for (var k = 1; k <= 8; k++) {
+          final q = _lerp(xs, ys, i, k / 8);
+          dc.add(dc.last + math.sqrt(math.pow(q[0] - dx.last, 2) + math.pow(q[1] - dy.last, 2)));
+          dx.add(q[0]);
+          dy.add(q[1]);
+        }
+        cw.add(dc.last);
       }
       List<double> at(double d) {
-        d = d.clamp(0.0, cw.last);
+        d = d.clamp(0.0, dc.last);
         var k = 1;
-        while (k < cw.length - 1 && cw[k] < d) {
+        while (k < dc.length - 1 && dc[k] < d) {
           k++;
         }
-        final len = cw[k] - cw[k - 1];
-        final t = len <= 0 ? 0.0 : ((d - cw[k - 1]) / len).clamp(0.0, 1.0);
-        return _lerp(xs, ys, k, t);
+        final len = dc[k] - dc[k - 1];
+        final t = len <= 0 ? 0.0 : ((d - dc[k - 1]) / len).clamp(0.0, 1.0);
+        return [dx[k - 1] + (dx[k] - dx[k - 1]) * t, dy[k - 1] + (dy[k] - dy[k - 1]) * t];
       }
 
       List<double>? chord(int i) {
