@@ -144,34 +144,34 @@ strokeSamples(
     // chord from 2 pt before to 2 pt after, along the window), not the one-sided
     // one of the cut end: else the offset ends kink and a tight curve shows facets.
     if (from != null && a > 0 || to != null && b < xs.length - 1) {
-      // The window's curve as a fine polyline (8 steps a segment), so the chord
-      // is measured along the curve the samples lie on, not along the corners.
-      final dx = <double>[xs[0]], dy = <double>[ys[0]], dc = <double>[0];
-      final cw = <double>[0]; // arc length in [dc] at each smoothed point
-      for (var i = 1; i < xs.length; i++) {
-        for (var k = 1; k <= 8; k++) {
-          final q = _lerp(xs, ys, i, k / 8);
-          dc.add(dc.last + math.sqrt(math.pow(q[0] - dx.last, 2) + math.pow(q[1] - dy.last, 2)));
-          dx.add(q[0]);
-          dy.add(q[1]);
-        }
-        cw.add(dc.last);
-      }
-      List<double> at(double d) {
-        d = d.clamp(0.0, dc.last);
-        var k = 1;
-        while (k < dc.length - 1 && dc[k] < d) {
-          k++;
-        }
-        final len = dc[k] - dc[k - 1];
-        final t = len <= 0 ? 0.0 : ((d - dc[k - 1]) / len).clamp(0.0, 1.0);
-        return [dx[k - 1] + (dx[k] - dx[k - 1]) * t, dy[k - 1] + (dy[k] - dy[k - 1]) * t];
-      }
-
+      // Measured along the curve the samples lie on (a fine polyline, 8 steps a
+      // segment, only around the joint), not along the smoothed corners.
       List<double>? chord(int i) {
-        final p0 = at(cw[i] - _tangentReach * strokeSpacing), p1 = at(cw[i] + _tangentReach * strokeSpacing);
-        final dx = p1[0] - p0[0], dy = p1[1] - p0[1], len = math.sqrt(dx * dx + dy * dy);
-        return len < 1e-9 ? null : [dx / len, dy / len];
+        final lo = math.max(0, i - 8), hi = math.min(xs.length - 1, i + 8);
+        final dx = <double>[xs[lo]], dy = <double>[ys[lo]], dc = <double>[0];
+        for (var j = lo + 1; j <= hi; j++) {
+          for (var k = 1; k <= 8; k++) {
+            final q = _lerp(xs, ys, j, k / 8);
+            dc.add(dc.last + math.sqrt(math.pow(q[0] - dx.last, 2) + math.pow(q[1] - dy.last, 2)));
+            dx.add(q[0]);
+            dy.add(q[1]);
+          }
+        }
+        final at0 = dc[(i - lo) * 8];
+        List<double> at(double d) {
+          d = d.clamp(0.0, dc.last);
+          var k = 1;
+          while (k < dc.length - 1 && dc[k] < d) {
+            k++;
+          }
+          final len = dc[k] - dc[k - 1];
+          final t = len <= 0 ? 0.0 : ((d - dc[k - 1]) / len).clamp(0.0, 1.0);
+          return [dx[k - 1] + (dx[k] - dx[k - 1]) * t, dy[k - 1] + (dy[k] - dy[k - 1]) * t];
+        }
+
+        final p0 = at(at0 - _tangentReach * strokeSpacing), p1 = at(at0 + _tangentReach * strokeSpacing);
+        final ex = p1[0] - p0[0], ey = p1[1] - p0[1], len = math.sqrt(ex * ex + ey * ey);
+        return len < 1e-9 ? null : [ex / len, ey / len];
       }
 
       if (from != null && a > 0) t0 = chord(a);
@@ -595,8 +595,8 @@ Path outlinePath(
       chain(ro, sides - 1, 0);
       path.close();
     }
-    // The body winds one way by construction (left forward, right back); the
-    // fix-ups wind the same way: area <= 0 in y-down coordinates.
+    // Fix-ups wind the same way as the body (area <= 0 in y-down coordinates),
+    // or they would cancel it where they overlap.
     void quad(int j) {
       final q = [lo(j), lo(j + 1), ro(j + 1), ro(j)];
       var area = 0.0;
@@ -606,62 +606,50 @@ Path outlinePath(
       path.addPolygon(area > 0 ? q.reversed.toList() : q, true);
     }
 
+    void discAt(Offset ctr, double rd) => path.addPolygon([
+      for (var k = 0; k < 24; k++)
+        ctr + Offset(rd * math.cos(-2 * math.pi * k / 24), rd * math.sin(-2 * math.pi * k / 24)),
+    ], true);
+
+    // Never wider than a neighbour: a pressure spike must not show as a dot.
     void disc(int i) {
-      // Never wider than a neighbour: a pressure spike must not show as a dot.
       var rd = rad(i);
       if (i > 0) rd = math.min(rd, rad(i - 1) * 1.1);
       if (i < sides - 1) rd = math.min(rd, rad(i + 1) * 1.1);
-      final ctr = c(i);
-      path.addPolygon([
-        for (var k = 0; k < 24; k++)
-          ctr + Offset(rd * math.cos(-2 * math.pi * k / 24), rd * math.sin(-2 * math.pi * k / 24)),
-      ], true);
+      discAt(c(i), rd);
     }
 
-    final quads = <int>{}, mids = <int>{}, discs = <int>{
-      if (!flat && startCap) 0,
-      if (!flat && endCap) sides - 1,
-    };
+    if (flat) {
+      for (var i = 0; i + 1 < sides; i++) {
+        quad(i);
+      }
+      return path..fillType = PathFillType.nonZero;
+    }
+    // A disc lies inside the true stroke (the union of discs along the centre
+    // line), so it can only fill, never stick out; a quad between samples of
+    // different radius draws a straight-edged block.
+    final discs = <int>{if (startCap) 0, if (endCap) sides - 1};
     for (var i = 0; i + 1 < sides; i++) {
       final d = c(i + 1) - c(i);
       final folded =
           (lo(i + 1) - lo(i)).dx * d.dx + (lo(i + 1) - lo(i)).dy * d.dy <= 0 ||
           (ro(i + 1) - ro(i)).dx * d.dx + (ro(i + 1) - ro(i)).dy * d.dy <= 0;
-      if (flat) {
-        quads.add(i);
-      } else if (folded) {
-        // Discs, not the quad: a quad between two samples of different radius
-        // draws a straight-edged block that sticks out of the stroke.
-        mids.add(i);
-        discs
-          ..add(i)
-          ..add(i + 1);
-      } else {
-        // A cusp (the pen reverses): the outer side is a few far-apart points and
-        // the curve through them cuts the tip flat. A disc is inside the true
-        // stroke, so it only rounds the tip. Gentle curves (< 25 degrees a sample) get none.
-        final u = lo(i) - ro(i), v = lo(i + 1) - ro(i + 1);
-        final lu = u.distance, lv = v.distance;
-        if (lu > 1e-9 && lv > 1e-9 && (u.dx * v.dx + u.dy * v.dy) / (lu * lv) < 0.9) {
-          discs
-            ..add(i)
-            ..add(i + 1);
-        }
+      if (folded) {
+        // The sides cross: non-zero then leaves holes; fill between the samples too.
+        discAt((c(i) + c(i + 1)) / 2, math.min(rad(i), rad(i + 1)));
+        discs..add(i)..add(i + 1);
+        continue;
+      }
+      // A cusp (the pen reverses): the outer side is a few far-apart points and
+      // the curve through them cuts the tip flat. Gentle curves (< 25 degrees a
+      // sample) get no disc.
+      final u = lo(i) - ro(i), v = lo(i + 1) - ro(i + 1);
+      final lu = u.distance, lv = v.distance;
+      if (lu > 1e-9 && lv > 1e-9 && (u.dx * v.dx + u.dy * v.dy) / (lu * lv) < 0.9) {
+        discs..add(i)..add(i + 1);
       }
     }
-    for (final j in quads) {
-      quad(j);
-    }
-    for (final i in discs) {
-      disc(i);
-    }
-    for (final i in mids) {
-      final ctr = (c(i) + c(i + 1)) / 2, rd = math.min(rad(i), rad(i + 1));
-      path.addPolygon([
-        for (var k = 0; k < 24; k++)
-          ctr + Offset(rd * math.cos(-2 * math.pi * k / 24), rd * math.sin(-2 * math.pi * k / 24)),
-      ], true);
-    }
+    discs.forEach(disc);
     return path..fillType = PathFillType.nonZero;
   }
   if (n < 8) {
