@@ -55,7 +55,7 @@ const _maxBytes = 20480;
 const _maxElements = 100;
 const _maxDepth = 6;
 const _maxPathNumbers = 2000;
-const _viewBoxes = ['0 0 20 36', '0 0 28 36', '0 0 24 24'];
+const _viewBoxes = ['0 0 24 36', '0 0 32 36', '0 0 24 24'];
 const _roles = {'body', 'face', 'ink', 'band', 'grain'};
 const _attrs = <String, Set<String>>{
   'svg': {'xmlns', 'viewBox', 'data-kk-name', 'data-kk-width-min', 'data-kk-width-max'},
@@ -257,7 +257,7 @@ ToolIcon _read(String svg) {
     throw const _Fail('badMeta');
   }
   final pair = _widthPair(root);
-  if (vb == '0 0 20 36' && pair == null) throw const _Fail('badMeta');
+  if (vb == '0 0 24 36' && pair == null) throw const _Fail('badMeta');
   if (titleLong) throw const _Fail('badMeta');
   if (drawn == 0) throw const _Fail('empty');
   return ToolIcon(

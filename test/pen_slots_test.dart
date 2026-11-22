@@ -82,7 +82,7 @@ void main() {
     final ruler = find.byWidgetPredicate(
       (w) =>
           w is CustomPaint &&
-          w.size.width > 16 &&
+          w.size.width > 19.2 &&
           w.size.height == 28.8,
     );
     expect(find.byIcon(Icons.straighten), findsNothing);

@@ -731,9 +731,9 @@ class _PenSlot extends StatelessWidget {
   final bool fromRight;
 
   static const _w = KkjLight.componentsPenSlotHitSize;
-  static const _nibW = 16.0;
+  static const _nibW = 19.2;
   static const _nibH = 28.8;
-  static const _rulerW = 6.4; // 8 units of the 20 x 36 glyph box at 0.8
+  static const _rulerW = 6.4; // 8 units of the 24 x 36 glyph box at 0.8
 
   @override
   Widget build(BuildContext context) {
@@ -1032,7 +1032,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                 ),
                 child: Center(
                   child: CustomPaint(
-                    size: const Size(12, 21.6),
+                    size: const Size(14.4, 21.6),
                     painter: ToolIconPainter(
                       penIcon(tool, '#000000', 1).silhouette,
                       theme.colorScheme.onSurface,
@@ -1920,7 +1920,7 @@ Widget puckGlyph(String tool, Color color) {
     'lasso' => Icon(Icons.highlight_alt, size: 24, color: color),
     'text' => Icon(Icons.text_fields, size: 24, color: color),
     _ => CustomPaint(
-      size: const Size(24 * 20 / 36, 24),
+      size: const Size(24 * 24 / 36, 24),
       painter: ToolIconPainter(
         penIcon(tool, '#000000', 1).silhouette,
         color,
