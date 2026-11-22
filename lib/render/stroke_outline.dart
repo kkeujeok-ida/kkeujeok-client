@@ -9,6 +9,15 @@ const _dedupeDistance = 0.01;
 const _smoothingPasses = 2;
 const _smoothingFactor = 0.5;
 const _spacing = 2.0;
+
+/// Resample spacing the outline is built with. 2.0 is the spec value (fixtures,
+/// brush stamps); the app sets 1.0 for drawing on screen: a small circle is then
+/// not a 2 pt polygon, and a live piece meets the next without a step. Shape
+/// differs from the spec outline by well under 0.1 pt.
+double strokeSpacing = _spacing;
+
+/// Tangent chord: samples i - k .. i + k, about 2 pt either side (k = 1 at 2.0).
+int get _tangentReach => math.max(1, (2.0 / strokeSpacing).round());
 const _minRatio = 0.25;
 const _maxRatio = 1.75;
 const _capSegments = 8;
@@ -37,6 +46,8 @@ class StrokeGrid {
   List<double> m,
   List<double> s,
   double length,
+  List<double>? t0,
+  List<double>? t1,
 })
 strokeSamples(
   bool usePressure,
@@ -75,6 +86,8 @@ strokeSamples(
       m: ms,
       s: List.filled(xs.length, 0.0),
       length: 0.0,
+      t0: null,
+      t1: null,
     );
   }
 
@@ -90,6 +103,7 @@ strokeSamples(
     }
   }
 
+  List<double>? t0, t1;
   // A piece of a live stroke: smoothed with its neighbours, then cut to
   // [from]..[to] (indices in [points]) so its ends match the whole stroke.
   if (from != null || to != null) {
@@ -103,7 +117,37 @@ strokeSamples(
         m: <double>[],
         s: <double>[],
         length: 0.0,
+        t0: null,
+        t1: null,
       );
+    }
+    // A joint of a live piece takes the tangent the whole stroke has there (the
+    // chord from 2 pt before to 2 pt after, along the window), not the one-sided
+    // one of the cut end: else the offset ends kink and a tight curve shows facets.
+    if (from != null && a > 0 || to != null && b < xs.length - 1) {
+      final cw = <double>[0];
+      for (var i = 1; i < xs.length; i++) {
+        cw.add(cw.last + math.sqrt(math.pow(xs[i] - xs[i - 1], 2) + math.pow(ys[i] - ys[i - 1], 2)));
+      }
+      List<double> at(double d) {
+        d = d.clamp(0.0, cw.last);
+        var k = 1;
+        while (k < cw.length - 1 && cw[k] < d) {
+          k++;
+        }
+        final len = cw[k] - cw[k - 1];
+        final t = len <= 0 ? 0.0 : ((d - cw[k - 1]) / len).clamp(0.0, 1.0);
+        return [xs[k - 1] + (xs[k] - xs[k - 1]) * t, ys[k - 1] + (ys[k] - ys[k - 1]) * t];
+      }
+
+      List<double>? chord(int i) {
+        final p0 = at(cw[i] - _tangentReach * strokeSpacing), p1 = at(cw[i] + _tangentReach * strokeSpacing);
+        final dx = p1[0] - p0[0], dy = p1[1] - p0[1], len = math.sqrt(dx * dx + dy * dy);
+        return len < 1e-9 ? null : [dx / len, dy / len];
+      }
+
+      if (from != null && a > 0) t0 = chord(a);
+      if (to != null && b < xs.length - 1) t1 = chord(b);
     }
     for (final l in [xs, ys, qs, ms]) {
       l.removeRange(b + 1, l.length);
@@ -119,6 +163,8 @@ strokeSamples(
         m: ms,
         s: List.filled(xs.length, 0.0),
         length: 0.0,
+        t0: null,
+        t1: null,
       );
     }
   }
@@ -144,8 +190,8 @@ strokeSamples(
   final sx = <double>[xs.first], sy = <double>[ys.first];
   final sq = <double>[qs.first], sm = <double>[ms.first], ss = <double>[0.0];
   var seg = 1;
-  for (var g = (base / _spacing + 1e-9).floor() + 1; ; g++) {
-    final target = g * _spacing - base;
+  for (var g = (base / strokeSpacing + 1e-9).floor() + 1; ; g++) {
+    final target = g * strokeSpacing - base;
     if (target >= total - 1e-9) break;
     if (target <= 1e-9) continue;
     while (seg < cum.length - 1 && cum[seg] < target) {
@@ -160,7 +206,7 @@ strokeSamples(
     ss.add(target);
   }
   // A grid sample a hair before the end would make a tiny last segment.
-  if (ss.length > 1 && total - ss.last < _spacing / 4) {
+  if (ss.length > 1 && total - ss.last < strokeSpacing / 4) {
     for (final l in [sx, sy, sq, sm, ss]) {
       l.removeLast();
     }
@@ -170,7 +216,7 @@ strokeSamples(
   sq.add(qs.last);
   sm.add(ms.last);
   ss.add(total);
-  return (x: sx, y: sy, q: sq, m: sm, s: ss, length: total);
+  return (x: sx, y: sy, q: sq, m: sm, s: ss, length: total, t0: t0, t1: t1);
 }
 
 /// Mean drawing pressure of [points]; the flat alpha of a polygon fallback.
@@ -271,7 +317,7 @@ List<List<double>> strokeOutline(
   // 5. Tangents (never NaN).
   final tx = List<double>.filled(n + 1, 1), ty = List<double>.filled(n + 1, 0);
   for (var i = 0; i <= n; i++) {
-    final a = math.max(0, i - 1), b = math.min(n, i + 1);
+    final a = math.max(0, i - _tangentReach), b = math.min(n, i + _tangentReach);
     var dx = sx[b] - sx[a], dy = sy[b] - sy[a];
     var len = math.sqrt(dx * dx + dy * dy);
     if (len < 1e-9 && i > 0) {
@@ -288,6 +334,16 @@ List<List<double>> strokeOutline(
       tx[i] = dx / len;
       ty[i] = dy / len;
     }
+  }
+
+  final j0 = smp.t0, j1 = smp.t1;
+  if (j0 != null) {
+    tx[0] = j0[0];
+    ty[0] = j0[1];
+  }
+  if (j1 != null) {
+    tx[n] = j1[0];
+    ty[n] = j1[1];
   }
 
   // 6-8. Sides, caps, polygon. Normal N = (-Ty, Tx).
@@ -469,8 +525,14 @@ double _pressure(bool usePressure, List p, PressureCurve? curve) {
 /// caps included, few path verbs). On the inner side of a sharp turn the offset
 /// sides fold over themselves and non-zero then leaves holes, so only there
 /// (and at sharp joints) the straight same-way quads and discs are added.
-/// [flat] (tape, marker) and a 16-point circle keep the old drawing.
-Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
+/// [flat] (tape, marker) and a 16-point circle keep the old drawing. [startCap]
+/// and [endCap] false: that end is a joint inside a live stroke, no disc there.
+Path outlinePath(
+  List<List<double>> polygon, {
+  bool flat = false,
+  bool startCap = true,
+  bool endCap = true,
+}) {
   final n = polygon.length;
   final cap = flat ? 0 : 7, sides = (n - 2 * cap) ~/ 2;
   if (n >= 8 && sides >= 2 && !(n == 16 && !flat)) {
@@ -482,16 +544,26 @@ Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
     double rad(int i) => (lo(i) - ro(i)).distance / 2;
     final path = Path();
     if (!flat) {
-      Offset mid(int i, int j) => Offset(
-        (polygon[i][0] + polygon[j][0]) / 2,
-        (polygon[i][1] + polygon[j][1]) / 2,
-      );
-      final s0 = mid(n - 1, 0);
-      path.moveTo(s0.dx, s0.dy);
-      for (var i = 0; i < n; i++) {
-        final m = mid(i, (i + 1) % n);
-        path.quadraticBezierTo(polygon[i][0], polygon[i][1], m.dx, m.dy);
+      // Sides only, no cap points: a piece of a live stroke ends inside the stroke,
+      // and a cap there would bulge out of a tight curve (a small circle then looks
+      // like many lines laid over each other). The ends are discs, added below.
+      // Each side is a midpoint quadratic chain; the ends stay straight cross
+      // cuts with square corners (a closed chain would round them off, and a
+      // short piece would shrink).
+      Offset mid(Offset p, Offset q) => (p + q) / 2;
+      void chain(Offset Function(int) pt, int from, int to) {
+        final step = to > from ? 1 : -1;
+        for (var i = from + step; i != to; i += step) {
+          final m = mid(pt(i), pt(i + step));
+          path.quadraticBezierTo(pt(i).dx, pt(i).dy, m.dx, m.dy);
+        }
+        path.lineTo(pt(to).dx, pt(to).dy);
       }
+
+      path.moveTo(lo(0).dx, lo(0).dy);
+      chain(lo, 0, sides - 1);
+      path.lineTo(ro(sides - 1).dx, ro(sides - 1).dy);
+      chain(ro, sides - 1, 0);
       path.close();
     }
     // The body winds one way by construction (left forward, right back); the
@@ -517,7 +589,10 @@ Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
       ], true);
     }
 
-    final quads = <int>{}, discs = <int>{};
+    final quads = <int>{}, discs = <int>{
+      if (!flat && startCap) 0,
+      if (!flat && endCap) sides - 1,
+    };
     for (var i = 0; i + 1 < sides; i++) {
       final d = c(i + 1) - c(i);
       final folded =
@@ -529,12 +604,6 @@ Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
           discs
             ..add(i)
             ..add(i + 1);
-        }
-      }
-      if (i > 0) {
-        final a = c(i) - c(i - 1), dd = a.distance * d.distance;
-        if (dd > 1e-9 && (a.dx * d.dx + a.dy * d.dy) / dd < 0.98 && !flat) {
-          discs.add(i);
         }
       }
     }

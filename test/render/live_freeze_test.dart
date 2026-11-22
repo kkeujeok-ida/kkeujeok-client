@@ -27,6 +27,10 @@ Map<String, dynamic> _stroke(String tool, int n, {Object? brush}) => {
 };
 
 void main() {
+  // The app draws with 1.0 (main.dart); the shapes must agree there too.
+  setUpAll(() => strokeSpacing = 1.0);
+  tearDownAll(() => strokeSpacing = 2.0);
+
   test('stamps: the list for n points is the front of the list for n + m', () {
     final a = stampsOf(_stroke('pencil', 20), live: true);
     final b = stampsOf(_stroke('pencil', 30), live: true);
@@ -114,8 +118,16 @@ void main() {
                 : (Path()..fillType = PathFillType.nonZero),
             b = polygonsPath(tool, done);
         if (tool != 'highlighter') {
-          for (final poly in live) {
-            a.addPath(outlinePath(poly), ui.Offset.zero);
+          for (var i = 0; i < live.length; i++) {
+            // As the app draws it: a cap disc only at the stroke's two ends.
+            a.addPath(
+              outlinePath(
+                live[i],
+                startCap: i == 0,
+                endCap: i == live.length - 1,
+              ),
+              ui.Offset.zero,
+            );
           }
         }
         final box = b.getBounds().inflate(2);
@@ -168,8 +180,15 @@ void main() {
             final live = [...c.polygons, ...c.openPolygons];
             final done = piecePolygons(s, pts);
             final a1 = Path()..fillType = PathFillType.nonZero;
-            for (final poly in live) {
-              a1.addPath(outlinePath(poly), ui.Offset.zero);
+            for (var i = 0; i < live.length; i++) {
+              a1.addPath(
+                outlinePath(
+                  live[i],
+                  startCap: i == 0,
+                  endCap: i == live.length - 1,
+                ),
+                ui.Offset.zero,
+              );
             }
             final b = polygonsPath(tool, done);
             final box = b.getBounds().inflate(2);

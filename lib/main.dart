@@ -16,6 +16,7 @@ import 'storage/straighten_store.dart';
 import 'storage/theme_store.dart';
 import 'storage/new_note_defaults_store.dart';
 import 'model/text_metrics.dart';
+import 'render/stroke_outline.dart' show strokeSpacing;
 import 'storage/pen_slots_store.dart';
 import 'storage/pressure_curve_store.dart';
 import 'storage/session_hint.dart';
@@ -26,6 +27,7 @@ import 'ui/app.dart';
 import 'ui/providers.dart';
 
 Future<void> main() async {
+  strokeSpacing = 1.0; // on-screen outline detail (render only, spec value is 2.0)
   WidgetsFlutterBinding.ensureInitialized();
   await TextMetrics.load(); // advance widths for the text box layout
   await ToolIcons.load(); // the tool icon files (spec/tool-icon-svg.md)

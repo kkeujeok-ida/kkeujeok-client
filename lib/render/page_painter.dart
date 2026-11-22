@@ -403,10 +403,19 @@ void fillAlphaPieces(
   c.restore();
 }
 
-Path polygonsPath(Object? tool, List<List<List<double>>> polys) =>
-    tool == 'highlighter'
+Path polygonsPath(
+  Object? tool,
+  List<List<List<double>>> polys, {
+  bool startCap = true,
+  bool endCap = true,
+}) => tool == 'highlighter'
     ? highlighterPath(polys)
-    : outlinePath(polys.first, flat: tool == 'tape' || tool == 'marker');
+    : outlinePath(
+        polys.first,
+        flat: tool == 'tape' || tool == 'marker',
+        startCap: startCap,
+        endCap: endCap,
+      );
 
 /// The default layer alpha of a one-layer pen-like band: the marker's 0.8
 /// (spec/brush-kinds.md); [brushDraw] alpha is relative to it.
@@ -928,7 +937,10 @@ class LiveCache {
           cutTo: e + 2 - ws,
         );
         polygons.addAll(polys);
-        _frozen.addPath(polygonsPath(s['tool'], polys), Offset.zero);
+        _frozen.addPath(
+          polygonsPath(s['tool'], polys, startCap: _start == 0, endCap: false),
+          Offset.zero,
+        );
       }
       _cum += grid.jointCum;
       _start = e;
@@ -952,7 +964,10 @@ class LiveCache {
       cutFrom: _start - ws,
       grid: StrokeGrid(_cum),
     );
-    return (frozen: _frozen, open: polygonsPath(s['tool'], openPolygons));
+    return (
+      frozen: _frozen,
+      open: polygonsPath(s['tool'], openPolygons, startCap: _start == 0),
+    );
   }
 
   /// The stamps of the live pencil stroke [s], with the new ones added.
