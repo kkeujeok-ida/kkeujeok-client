@@ -1840,6 +1840,10 @@ const pendingRules = <String>{
   'note.shape',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
+  // Story 38.1: the puck rules get runners in 38.2/38.4 (Android) and 38.3/38.5 (web).
+  'puck.arc',
+  'puck.hit',
+  'puck.value',
 };
 
 final _sep = Platform.pathSeparator;
