@@ -15,7 +15,7 @@ const _sections = <(String, List<String>)>[
       'gesturesReset',
     ],
   ),
-  ('tools', ['visibleTools', 'penPalette', 'puckReset']),
+  ('tools', ['visibleTools', 'penPalette', 'puckDwell', 'puckReset']),
   ('support', ['help', 'privacy', 'exportLog', 'penDiag']),
   ('account', ['logOut', 'disconnect']),
 ];

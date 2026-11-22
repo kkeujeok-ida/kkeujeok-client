@@ -64,6 +64,7 @@ import 'package:kkeujeok/ui/toolbar_dock.dart';
 import 'package:kkeujeok/model/toolbar_pos.dart';
 import 'package:kkeujeok/sync/sync_rules.dart';
 import 'package:kkeujeok/sync/version_list.dart';
+import 'package:kkeujeok/model/puck_menu.dart';
 
 typedef Case = Map<String, dynamic>;
 
@@ -1519,6 +1520,73 @@ final Map<String, void Function(Case)> runners = {
       c['expected'],
     );
   },
+  'puck.arc': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    double d(String k) => (i[k] as num).toDouble();
+    final a = puckArc(
+      width: d('width'),
+      height: d('height'),
+      cx: d('cx'),
+      cy: d('cy'),
+      count: (i['count'] as num).toInt(),
+      leftHanded: i['leftHanded'] as bool,
+    );
+    _near(
+      {
+        'mode': a.mode,
+        if (a.mode != 'noRoom')
+          'rings': [
+            for (final r in a.rings)
+              {
+                'radius': r.radius,
+                'start': r.start,
+                'end': r.end,
+                'angles': r.angles,
+              },
+          ],
+      },
+      c['expected'],
+      (c['tolerance'] as num).toDouble(),
+    );
+  },
+  'puck.hit': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      {
+        'id': puckHit(
+          [
+            for (final m in i['items'] as List)
+              (
+                id: m['id'] as String,
+                ring: (m['ring'] as num).toInt(),
+                angle: (m['angle'] as num).toDouble(),
+              ),
+          ],
+          (i['dx'] as num).toDouble(),
+          (i['dy'] as num).toDouble(),
+        ),
+      },
+      c['expected'],
+    );
+  },
+  'puck.value': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    double d(String k) => (i[k] as num).toDouble();
+    _near(
+      {
+        'value': puckValue(
+          size: i['kind'] == 'size',
+          start: d('start'),
+          dy: d('dy'),
+          lo: d('lo'),
+          hi: d('hi'),
+          step: d('step'),
+        ),
+      },
+      c['expected'],
+      (c['tolerance'] as num).toDouble(),
+    );
+  },
   'gestures.value': (c) {
     final i = c['input'] as Map<String, dynamic>;
     double d(String k) => (i[k] as num).toDouble();
@@ -1840,10 +1908,7 @@ const pendingRules = <String>{
   'note.shape',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
-  // Story 38.1: the puck rules get runners in 38.2/38.4 (Android) and 38.3/38.5 (web).
-  'puck.arc',
-  'puck.hit',
-  'puck.value',
+  // Story 38.4: the puck rules have their Android runners; the web runners are 38.3/38.5.
 };
 
 final _sep = Platform.pathSeparator;

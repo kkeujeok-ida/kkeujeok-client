@@ -186,6 +186,25 @@ final puckPosProvider = NotifierProvider<PuckPosNotifier, PuckPos?>(
   PuckPosNotifier.new,
 );
 
+final puckDwellStoreProvider = Provider<PuckDwellStore>(
+  (ref) => PuckDwellStore(null),
+);
+
+/// Seconds to stay on size / opacity before the edit state (0.3..1.5).
+class PuckDwellNotifier extends Notifier<double> {
+  @override
+  double build() => ref.read(puckDwellStoreProvider).read();
+
+  Future<void> set(double v) async {
+    state = puckDwellClamp(v);
+    await ref.read(puckDwellStoreProvider).write(state);
+  }
+}
+
+final puckDwellProvider = NotifierProvider<PuckDwellNotifier, double>(
+  PuckDwellNotifier.new,
+);
+
 /// Overridden in main() with the opened preferences.
 final toolSizeStoreProvider = Provider<ToolSizeStore>(
   (ref) => ToolSizeStore(null),

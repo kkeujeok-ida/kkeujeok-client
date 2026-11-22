@@ -1241,5 +1241,18 @@
   "fillSourceAll": "보이는 전체",
   "puckReset": "퍽 위치 초기화",
   "puckLabel": "그림 퍽. {tool}, 크기 {size}, 불투명도 {opacity}퍼센트. 두 번 탭하여 메뉴 열기",
-  "puckLabelBare": "그림 퍽. {tool}. 두 번 탭하여 메뉴 열기"
+  "puckLabelBare": "그림 퍽. {tool}. 두 번 탭하여 메뉴 열기",
+  "puckDwell": "퍽 편집 상태 진입 시간",
+  "puckItemBrush": "브러시",
+  "puckItemColor": "색",
+  "puckItemSize": "크기",
+  "puckItemOpacity": "불투명도",
+  "puckMenu": "도구 메뉴",
+  "puckDone": "완료",
+  "puckMenuOpened": "메뉴 열림",
+  "puckMenuClosed": "메뉴 닫힘",
+  "puckEditing": "{name} 조절 중, {value}",
+  "puckItemSelected": "{name}, 선택됨",
+  "puckItemValue": "{name}, {value}. 두 번 탭하여 조절",
+  "puckItemUnavailable": "{name}, 사용할 수 없음"
 }

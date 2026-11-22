@@ -72,6 +72,7 @@ import 'fill_dialog.dart';
 import 'layer_panel.dart';
 import 'note_order.dart';
 import 'page_layout.dart';
+import '../model/puck_pos.dart';
 import 'pen_toolbar.dart';
 import '../storage/hint_store.dart';
 import 'export_save.dart';
@@ -1620,10 +1621,14 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     return Offset(left, top.clamp(min, max).toDouble());
   }
 
-  /// The drawing puck of a canvas, in place of the toolbar (Story 38.2). The
-  /// radial menu is Story 38.4: [DrawingPuck.onOpenMenu] stays unset.
-  Widget _puck(Size win) {
+  final _puckKey = GlobalKey<DrawingPuckState>();
+
+  /// The drawing puck of a canvas, in place of the toolbar (Stories 38.2,
+  /// 38.4): its radial menu runs the same actions as the toolbar buttons.
+  Widget _puck(Size win, {required bool canEdit}) {
     final l10n = AppLocalizations.of(context);
+    ref.watch(penSlotsProvider);
+    ref.watch(selectedPenSlotProvider);
     final pen = _pen;
     final shape = ref.watch(shapePenProvider);
     final (tool, color, size) = switch (_tool) {
@@ -1640,7 +1645,99 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         : 1.0;
     final name = puckToolName(l10n, tool);
     final sizeText = size == null ? null : puckSizeText(size);
+    PuckItem item(
+      String id,
+      String label,
+      PuckKind kind,
+      Widget Function(Color) glyph, {
+      bool on = true,
+      bool current = false,
+    }) => PuckItem(
+      id: id,
+      name: label,
+      kind: kind,
+      icon: glyph,
+      enabled: on,
+      current: current,
+    );
+    Widget Function(Color) tinted(IconData i) =>
+        (c) => Icon(i, size: 24, color: c);
+    const imm = PuckKind.immediate;
+    final items = [
+      item(
+        'brush',
+        l10n.puckItemBrush,
+        imm,
+        (c) => puckGlyph(_tool == _Tool.pen ? pen.tool : 'pen', c),
+        current: _tool == _Tool.pen,
+      ),
+      item(
+        'eraser',
+        l10n.eraserTool,
+        imm,
+        (c) => puckGlyph('eraser', c),
+        current: _tool == _Tool.eraser,
+      ),
+      item(
+        'fill',
+        l10n.fillTool,
+        imm,
+        (c) => puckGlyph('fill', c),
+        current: _tool == _Tool.fill,
+      ),
+      item(
+        'eyedropper',
+        l10n.eyedropperTool,
+        imm,
+        (c) => puckGlyph('pick', c),
+        current: _tool == _Tool.pick,
+      ),
+      item(
+        'shape',
+        l10n.shapeTool,
+        PuckKind.open,
+        (c) => puckGlyph('shape', c),
+        current: _tool == _Tool.shape,
+      ),
+      item(
+        'lasso',
+        l10n.lassoTool,
+        imm,
+        (c) => puckGlyph('lasso', c),
+        current: _tool == _Tool.lasso,
+      ),
+      item('color', l10n.puckItemColor, PuckKind.open, tinted(Icons.palette)),
+      item(
+        'size',
+        l10n.puckItemSize,
+        PuckKind.value,
+        tinted(Icons.format_size),
+        on: _gvTarget('brushSize') != null,
+      ),
+      item(
+        'opacity',
+        l10n.puckItemOpacity,
+        PuckKind.value,
+        tinted(Icons.opacity),
+        on: _gvTarget('opacity') != null,
+      ),
+      item(
+        'undo',
+        l10n.undo,
+        imm,
+        tinted(Icons.undo),
+        on: canEdit && _history.undoDepth > 0,
+      ),
+      item(
+        'redo',
+        l10n.redo,
+        imm,
+        tinted(Icons.redo),
+        on: canEdit && _history.redoDepth > 0,
+      ),
+    ];
     return DrawingPuck(
+      key: _puckKey,
       viewport: win,
       icon: (ink) => puckGlyph(tool, ink),
       color: parseColor(color),
@@ -1649,7 +1746,59 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       label: sizeText == null
           ? l10n.puckLabelBare(name)
           : l10n.puckLabel(name, sizeText, (opacity * 100).round()),
+      items: items,
+      busy: () => _pointer != null,
+      onApply: _puckApply,
+      rangeOf: (id) {
+        // Size as is, opacity in percent (spec puck.value).
+        if (id == 'opacity') {
+          final g = _gvTarget('opacity')!;
+          return (start: g.start * 100, lo: 0, hi: 100, step: 1);
+        }
+        final g = _gvTarget('brushSize')!;
+        return (start: g.start, lo: g.lo, hi: g.hi, step: g.step);
+      },
+      onValue: (id, v) {
+        if (id == 'opacity') {
+          _gvApply('opacity', math.max(5, v) / 100);
+        } else {
+          _gvApply(_gvTarget('brushSize')!.kind, v);
+        }
+        setState(() {});
+      },
+      valueText: (id, v) =>
+          id == 'opacity' ? '${math.max(5, v).round()}%' : puckSizeText(v),
     );
+  }
+
+  /// A puck menu item released or tapped (spec/toolbar-draw.md "Items").
+  void _puckApply(String id) {
+    switch (id) {
+      case 'brush':
+        _slotTap(ref.read(selectedPenSlotProvider));
+      case 'eraser':
+        _setTool(_Tool.eraser);
+      case 'fill':
+        _setTool(_Tool.fill);
+      case 'eyedropper':
+        _pickBtnTap();
+      case 'shape':
+        unawaited(_shapeTap(open: true));
+      case 'lasso':
+        _setTool(_Tool.lasso);
+      case 'color':
+        if (_tool == _Tool.fill) {
+          unawaited(_fillBtnTap());
+        } else if (_tool == _Tool.shape) {
+          unawaited(_shapeTap());
+        } else {
+          unawaited(_editPen(ref.read(selectedPenSlotProvider)));
+        }
+      case 'undo':
+        _undo();
+      case 'redo':
+        _redo();
+    }
   }
 
   /// The one-line pen hint beside the toolbar: below a top bar, above a bottom
@@ -2010,6 +2159,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       if (mounted && _layersOpen) _layerTick.value++;
     });
   }
+
   LayerPanelHost? _layerHost;
 
   void _openLayers() {
@@ -2195,7 +2345,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     });
   }
 
+  /// A canvas has no toolbar: its bubbles point at the puck.
+  PenBubbleAnchor _puckAnchor() {
+    final c = puckCenter(
+      ref.read(puckPosProvider),
+      _size,
+      leftHanded: ref.read(leftHandedProvider),
+    );
+    final r = Rect.fromCircle(center: c, radius: puckRadius);
+    return PenBubbleAnchor(r, r, vertical: false);
+  }
+
   PenBubbleAnchor _toolAnchor(GlobalKey key) {
+    if (_isCanvas) return _puckAnchor();
     final pos = ref.read(toolbarPosProvider);
     final bar = _barRect(pos, _size, _safe);
     final box = key.currentContext?.findRenderObject() as RenderBox?;
@@ -2206,9 +2368,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   /// Shape button: picks the tool; on the picked one, opens the shape bubble.
-  Future<void> _shapeTap() async {
+  Future<void> _shapeTap({bool open = false}) async {
     if (_pointer != null || _mode != _Mode.none || _leaving) return;
-    if (_tool != _Tool.shape) return _setTool(_Tool.shape);
+    if (_tool != _Tool.shape) {
+      _setTool(_Tool.shape);
+      if (!open) return;
+    }
     await showDialog<void>(
       context: context,
       useSafeArea: false,
@@ -2233,6 +2398,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_leaving || _pointer != null || _mode != _Mode.none) return;
     // A speech bubble on the tool button; re-read at every layout (rotation).
     PenBubbleAnchor anchor() {
+      if (_isCanvas) return _puckAnchor();
       final pos = ref.read(toolbarPosProvider);
       final bar = _barRect(pos, _size, _safe);
       final tool = _slotFocus.context?.findRenderObject() != null
@@ -2961,10 +3127,23 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final g = _gv;
     if (g == null) return;
     _gv = null;
-    final v = _gvValue;
+    _gvApply(g.kind, _gvValue);
+    _gvAnnounce = _gvLabel.value ?? '';
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _gvLabel.value = null;
+    } else {
+      _gvTimer = Timer(const Duration(milliseconds: 600), () {
+        _gvLabel.value = null;
+      });
+    }
+    setState(() {}); // the polite announcement
+  }
+
+  /// Writes a size / opacity [v] of [kind] (not an undo step).
+  void _gvApply(String kind, double v) {
     final shape = _tool == _Tool.shape;
     final sel = ref.read(selectedPenSlotProvider);
-    switch (g.kind) {
+    switch (kind) {
       case 'pen':
         shape
             ? ref.read(shapePenProvider.notifier).setWidth(v)
@@ -2981,15 +3160,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       case 'text':
         ref.read(textSizeProvider.notifier).set(v);
     }
-    _gvAnnounce = _gvLabel.value ?? '';
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _gvLabel.value = null;
-    } else {
-      _gvTimer = Timer(const Duration(milliseconds: 600), () {
-        _gvLabel.value = null;
-      });
-    }
-    setState(() {}); // the polite announcement
   }
 
   void _threeRelease(int id) {
@@ -5584,6 +5754,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
+          // Back closes the puck menu (an edited value goes back) and stays.
+          if (_puckKey.currentState?.back() ?? false) return;
           // Back confirms a text box being edited and stays.
           if (_te != null) {
             _commitText();
@@ -6300,7 +6472,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                   ),
               // Hidden while the keyboard is open.
               if (keyboard <= 0 && _isCanvas)
-                _puck(win)
+                _puck(win, canEdit: !readOnly && !locked)
               else if (keyboard <= 0)
                 AnimatedPositioned(
                   duration: dragging || MediaQuery.disableAnimationsOf(context)

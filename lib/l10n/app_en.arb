@@ -1324,5 +1324,22 @@
     "placeholders": {
       "tool": {"type": "String"}
     }
-  }
+  },
+  "puckDwell": "Puck dwell time",
+  "puckItemBrush": "Brush",
+  "puckItemColor": "Color",
+  "puckItemSize": "Size",
+  "puckItemOpacity": "Opacity",
+  "puckMenu": "Tool menu",
+  "puckDone": "Done",
+  "puckMenuOpened": "Menu opened",
+  "puckMenuClosed": "Menu closed",
+  "puckEditing": "Editing {name}, {value}",
+  "@puckEditing": {"placeholders": {"name": {"type": "String"}, "value": {"type": "String"}}},
+  "puckItemSelected": "{name}, selected",
+  "@puckItemSelected": {"placeholders": {"name": {"type": "String"}}},
+  "puckItemValue": "{name}, {value}. Double tap to adjust",
+  "@puckItemValue": {"placeholders": {"name": {"type": "String"}, "value": {"type": "String"}}},
+  "puckItemUnavailable": "{name}, unavailable",
+  "@puckItemUnavailable": {"placeholders": {"name": {"type": "String"}}}
 }

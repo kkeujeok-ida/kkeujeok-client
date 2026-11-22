@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kkeujeok/l10n/app_localizations.dart';
+import 'package:kkeujeok/model/puck_menu.dart';
 import 'package:kkeujeok/model/puck_pos.dart';
 import 'package:kkeujeok/storage/puck_pos_store.dart';
 import 'package:kkeujeok/ui/providers.dart';
@@ -87,5 +91,128 @@ void main() {
     await g.up();
     await t.pumpAndSettle();
     expect(store.read(), const PuckPos(0.5, 0.5));
+  });
+
+  group('radial menu', () {
+    const ids = [
+      'brush', 'eraser', 'fill', 'eyedropper', 'shape', 'lasso', //
+      'color', 'size', 'opacity', 'undo', 'redo',
+    ];
+    final applied = <String>[];
+    final values = <double>[];
+
+    Future<void> pump(WidgetTester t) async {
+      t.view.physicalSize = vp;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      applied.clear();
+      values.clear();
+      SharedPreferences.setMockInitialValues({});
+      await t.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Stack(
+                children: [
+                  DrawingPuck(
+                    viewport: vp,
+                    icon: (_) => const SizedBox(),
+                    color: Colors.red,
+                    opacity: 1,
+                    label: 'puck',
+                    items: [
+                      for (final id in ids)
+                        PuckItem(
+                          id: id,
+                          name: id,
+                          icon: (_) => const SizedBox(),
+                          kind: id == 'size'
+                              ? PuckKind.value
+                              : PuckKind.immediate,
+                        ),
+                    ],
+                    onApply: applied.add,
+                    rangeOf: (_) => (start: 2.0, lo: 0.5, hi: 10.0, step: 0.1),
+                    onValue: (_, v) => values.add(v),
+                    valueText: (_, v) => puckSizeText(v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Where item [i] sits for the default puck centre.
+    Offset itemAt(int i) {
+      const c = Offset(352, 640);
+      final a = puckArc(
+        width: vp.width,
+        height: vp.height,
+        cx: c.dx,
+        cy: c.dy,
+        count: ids.length,
+        leftHanded: false,
+      );
+      final k1 = a.rings[0].angles.length;
+      final ring = i < k1 ? a.rings[0] : a.rings[1];
+      final ang = ring.angles[i < k1 ? i : i - k1] * math.pi / 180;
+      return c + Offset(math.sin(ang), -math.cos(ang)) * ring.radius;
+    }
+
+    testWidgets('drag to an item and release applies it; the centre cancels', (
+      t,
+    ) async {
+      await pump(t);
+      var g = await t.startGesture(const Offset(352, 640));
+      await g.moveTo(const Offset(340, 600));
+      await t.pump();
+      await g.moveTo(itemAt(1));
+      await t.pump();
+      await g.up();
+      await t.pumpAndSettle();
+      expect(applied, ['eraser']);
+      g = await t.startGesture(const Offset(352, 640));
+      await g.moveTo(const Offset(340, 600));
+      await t.pump();
+      await g.moveTo(const Offset(352, 650));
+      await g.up();
+      await t.pumpAndSettle();
+      expect(applied, ['eraser']);
+    });
+
+    testWidgets('dwell on size edits it: up is bigger, release keeps', (
+      t,
+    ) async {
+      await pump(t);
+      final g = await t.startGesture(const Offset(352, 640));
+      await g.moveTo(const Offset(340, 600));
+      await t.pump();
+      final at = itemAt(7);
+      await g.moveTo(at);
+      await t.pump(const Duration(milliseconds: 600));
+      await g.moveTo(at + const Offset(0, -60));
+      await t.pump();
+      expect(values.last, closeTo(4.2, 1e-9));
+      expect(find.text('4.2'), findsOneWidget);
+      await g.up();
+      await t.pumpAndSettle();
+      expect(applied, isEmpty);
+      expect(find.text('4.2'), findsNothing); // the menu is closed
+    });
+
+    testWidgets('a tap leaves the menu open; an item tap applies it', (
+      t,
+    ) async {
+      await pump(t);
+      await t.tapAt(const Offset(352, 640));
+      await t.pump();
+      await t.tapAt(itemAt(2));
+      await t.pumpAndSettle();
+      expect(applied, ['fill']);
+    });
   });
 }

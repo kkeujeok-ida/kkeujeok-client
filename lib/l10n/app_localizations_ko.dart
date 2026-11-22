@@ -2278,4 +2278,51 @@ class AppLocalizationsKo extends AppLocalizations {
   String puckLabelBare(String tool) {
     return '그림 퍽. $tool. 두 번 탭하여 메뉴 열기';
   }
+
+  @override
+  String get puckDwell => '퍽 편집 상태 진입 시간';
+
+  @override
+  String get puckItemBrush => '브러시';
+
+  @override
+  String get puckItemColor => '색';
+
+  @override
+  String get puckItemSize => '크기';
+
+  @override
+  String get puckItemOpacity => '불투명도';
+
+  @override
+  String get puckMenu => '도구 메뉴';
+
+  @override
+  String get puckDone => '완료';
+
+  @override
+  String get puckMenuOpened => '메뉴 열림';
+
+  @override
+  String get puckMenuClosed => '메뉴 닫힘';
+
+  @override
+  String puckEditing(String name, String value) {
+    return '$name 조절 중, $value';
+  }
+
+  @override
+  String puckItemSelected(String name) {
+    return '$name, 선택됨';
+  }
+
+  @override
+  String puckItemValue(String name, String value) {
+    return '$name, $value. 두 번 탭하여 조절';
+  }
+
+  @override
+  String puckItemUnavailable(String name) {
+    return '$name, 사용할 수 없음';
+  }
 }

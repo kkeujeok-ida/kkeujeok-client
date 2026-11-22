@@ -4231,6 +4231,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drawing puck. {tool}. Double tap to open the menu'**
   String puckLabelBare(String tool);
+
+  /// No description provided for @puckDwell.
+  ///
+  /// In en, this message translates to:
+  /// **'Puck dwell time'**
+  String get puckDwell;
+
+  /// No description provided for @puckItemBrush.
+  ///
+  /// In en, this message translates to:
+  /// **'Brush'**
+  String get puckItemBrush;
+
+  /// No description provided for @puckItemColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get puckItemColor;
+
+  /// No description provided for @puckItemSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get puckItemSize;
+
+  /// No description provided for @puckItemOpacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Opacity'**
+  String get puckItemOpacity;
+
+  /// No description provided for @puckMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool menu'**
+  String get puckMenu;
+
+  /// No description provided for @puckDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get puckDone;
+
+  /// No description provided for @puckMenuOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu opened'**
+  String get puckMenuOpened;
+
+  /// No description provided for @puckMenuClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu closed'**
+  String get puckMenuClosed;
+
+  /// No description provided for @puckEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Editing {name}, {value}'**
+  String puckEditing(String name, String value);
+
+  /// No description provided for @puckItemSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, selected'**
+  String puckItemSelected(String name);
+
+  /// No description provided for @puckItemValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, {value}. Double tap to adjust'**
+  String puckItemValue(String name, String value);
+
+  /// No description provided for @puckItemUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, unavailable'**
+  String puckItemUnavailable(String name);
 }
 
 class _AppLocalizationsDelegate

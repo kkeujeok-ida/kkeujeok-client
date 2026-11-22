@@ -629,6 +629,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         l10n.gesturesReset,
         ref.read(gestureBindingsProvider.notifier).reset,
       ),
+      'puckDwell': Builder(
+        builder: (_) {
+          final v = ref.watch(puckDwellProvider);
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KkjTokens.spacing4),
+            child: Row(
+              children: [
+                Expanded(child: Text(l10n.puckDwell)),
+                SizedBox(
+                  width: 180,
+                  child: Slider(
+                    min: 0.3,
+                    max: 1.5,
+                    divisions: 12,
+                    value: v,
+                    onChanged: (x) =>
+                        ref.read(puckDwellProvider.notifier).set(x),
+                    semanticFormatterCallback: (x) =>
+                        '${x.toStringAsFixed(1)} s',
+                  ),
+                ),
+                SizedBox(
+                  width: 48,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      '${v.toStringAsFixed(1)} s',
+                      textAlign: TextAlign.end,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
       'puckReset': action(
         l10n.puckReset,
         () => ref.read(puckPosProvider.notifier).set(null),
@@ -740,6 +775,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       for (final g in gestureIds) g: gestureName(g),
       'gesturesReset': l10n.gesturesReset,
       'visibleTools': l10n.visibleToolsTitle,
+      'puckDwell': l10n.puckDwell,
       'puckReset': l10n.puckReset,
       'penPalette': l10n.palettePenTitle,
       'help': l10n.helpTitle,

@@ -49,6 +49,7 @@ Future<void> main() async {
       hintStoreProvider.overrideWithValue(HintStore(prefs)),
       leftHandedStoreProvider.overrideWithValue(LeftHandedStore(prefs)),
       puckPosStoreProvider.overrideWithValue(PuckPosStore(prefs)),
+      puckDwellStoreProvider.overrideWithValue(PuckDwellStore(prefs)),
       gestureStoreProvider.overrideWithValue(GestureStore(prefs)),
       toolSizeStoreProvider.overrideWithValue(ToolSizeStore(prefs)),
       straightenStoreProvider.overrideWithValue(StraightenStore(prefs)),

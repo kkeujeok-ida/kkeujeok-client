@@ -2383,4 +2383,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String puckLabelBare(String tool) {
     return 'Drawing puck. $tool. Double tap to open the menu';
   }
+
+  @override
+  String get puckDwell => 'Puck dwell time';
+
+  @override
+  String get puckItemBrush => 'Brush';
+
+  @override
+  String get puckItemColor => 'Color';
+
+  @override
+  String get puckItemSize => 'Size';
+
+  @override
+  String get puckItemOpacity => 'Opacity';
+
+  @override
+  String get puckMenu => 'Tool menu';
+
+  @override
+  String get puckDone => 'Done';
+
+  @override
+  String get puckMenuOpened => 'Menu opened';
+
+  @override
+  String get puckMenuClosed => 'Menu closed';
+
+  @override
+  String puckEditing(String name, String value) {
+    return 'Editing $name, $value';
+  }
+
+  @override
+  String puckItemSelected(String name) {
+    return '$name, selected';
+  }
+
+  @override
+  String puckItemValue(String name, String value) {
+    return '$name, $value. Double tap to adjust';
+  }
+
+  @override
+  String puckItemUnavailable(String name) {
+    return '$name, unavailable';
+  }
 }
