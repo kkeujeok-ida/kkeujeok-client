@@ -191,7 +191,7 @@ class ToolIconPainter extends CustomPainter {
         case ToolIconRole.ink:
           _draw(canvas, sh, k, fill, null);
         case ToolIconRole.body:
-          _draw(canvas, sh, k, stroke, body);
+          if (body != null) _draw(canvas, sh, k, null, body); // fill only
         case ToolIconRole.face:
           _draw(canvas, sh, k, stroke, face);
         case ToolIconRole.outline:
@@ -200,21 +200,21 @@ class ToolIconPainter extends CustomPainter {
     }
   }
 
-  void _draw(Canvas c, ToolIconShape sh, double k, Paint line, Color? fillColor) {
+  void _draw(Canvas c, ToolIconShape sh, double k, Paint? line, Color? fillColor) {
     final f = fillColor == null ? null : (Paint()..color = fillColor);
     switch (sh) {
       case ToolIconPath():
         final p = svgPathData(sh.d, k);
         if (f != null) c.drawPath(p, f);
-        c.drawPath(p, line);
+        if (line != null) c.drawPath(p, line);
       case ToolIconRect():
         final r = Rect.fromLTWH(sh.x * k, sh.y * k, sh.width * k, sh.height * k);
         if (f != null) c.drawRect(r, f);
-        c.drawRect(r, line);
+        if (line != null) c.drawRect(r, line);
       case ToolIconCircle():
         final o = Offset(sh.cx * k, sh.cy * k);
         if (f != null) c.drawCircle(o, sh.r * k, f);
-        c.drawCircle(o, sh.r * k, line);
+        if (line != null) c.drawCircle(o, sh.r * k, line);
     }
   }
 
