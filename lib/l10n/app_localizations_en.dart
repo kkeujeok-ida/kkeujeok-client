@@ -2385,6 +2385,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get puckMoveUp => 'Move puck up';
+
+  @override
+  String get puckMoveDown => 'Move puck down';
+
+  @override
+  String get puckMoveLeft => 'Move puck left';
+
+  @override
+  String get puckMoveRight => 'Move puck right';
+
+  @override
   String get puckDwell => 'Puck dwell time';
 
   @override

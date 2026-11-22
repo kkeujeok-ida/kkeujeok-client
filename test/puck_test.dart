@@ -66,6 +66,8 @@ void main() {
       ProviderScope(
         overrides: [puckPosStoreProvider.overrideWithValue(store)],
         child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: SizedBox.fromSize(
             size: vp,
             child: Stack(

@@ -4232,6 +4232,30 @@ abstract class AppLocalizations {
   /// **'Drawing puck. {tool}. Double tap to open the menu'**
   String puckLabelBare(String tool);
 
+  /// No description provided for @puckMoveUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Move puck up'**
+  String get puckMoveUp;
+
+  /// No description provided for @puckMoveDown.
+  ///
+  /// In en, this message translates to:
+  /// **'Move puck down'**
+  String get puckMoveDown;
+
+  /// No description provided for @puckMoveLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Move puck left'**
+  String get puckMoveLeft;
+
+  /// No description provided for @puckMoveRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Move puck right'**
+  String get puckMoveRight;
+
   /// No description provided for @puckDwell.
   ///
   /// In en, this message translates to:

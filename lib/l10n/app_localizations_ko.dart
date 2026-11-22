@@ -2280,6 +2280,18 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get puckMoveUp => '퍽 위로 이동';
+
+  @override
+  String get puckMoveDown => '퍽 아래로 이동';
+
+  @override
+  String get puckMoveLeft => '퍽 왼쪽으로 이동';
+
+  @override
+  String get puckMoveRight => '퍽 오른쪽으로 이동';
+
+  @override
   String get puckDwell => '퍽 편집 상태 진입 시간';
 
   @override

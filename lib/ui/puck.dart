@@ -430,11 +430,11 @@ class DrawingPuckState extends ConsumerState<DrawingPuck>
         excludeSemantics: true,
         onTap: () => _openMenu(tap: true),
         customSemanticsActions: {
-          for (final (name, d) in const [
-            ('Move up', Offset(0, -32)),
-            ('Move down', Offset(0, 32)),
-            ('Move left', Offset(-32, 0)),
-            ('Move right', Offset(32, 0)),
+          for (final (name, d) in [
+            (AppLocalizations.of(context).puckMoveUp, const Offset(0, -32)),
+            (AppLocalizations.of(context).puckMoveDown, const Offset(0, 32)),
+            (AppLocalizations.of(context).puckMoveLeft, const Offset(-32, 0)),
+            (AppLocalizations.of(context).puckMoveRight, const Offset(32, 0)),
           ])
             CustomSemanticsAction(label: name): () =>
                 unawaited(_store(puckClamp(_centre() + d, widget.viewport))),

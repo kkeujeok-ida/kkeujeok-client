@@ -1325,6 +1325,10 @@
       "tool": {"type": "String"}
     }
   },
+  "puckMoveUp": "Move puck up",
+  "puckMoveDown": "Move puck down",
+  "puckMoveLeft": "Move puck left",
+  "puckMoveRight": "Move puck right",
   "puckDwell": "Puck dwell time",
   "puckItemBrush": "Brush",
   "puckItemColor": "Color",
