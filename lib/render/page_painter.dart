@@ -898,7 +898,13 @@ class LiveCache {
     // is built from a window around it and cut back to its own points: its
     // ends then match what the whole stroke gives at pen up.
     while (true) {
-      final e = _start + chunk - 1;
+      var e = _start + chunk - 1;
+      // A joint inside a hairpin turn shows as a notch (the cross cut does not
+      // fit a tight curve): move it past the turn. The cap keeps a scribble from
+      // growing the open piece (rebuilt every frame) without end.
+      while (e - _start < 4 * chunk && _sharpTurn(kept, e - 4, e + 4)) {
+        e++;
+      }
       if (e > frozen - 1 || e + margin > kept.length - 1) break;
       // The fountain taper reaches back from the tip: keep that part open.
       // (the closed piece reaches e + 2; a stroke under 6 widths tapers over L / 2)
@@ -968,6 +974,18 @@ class LiveCache {
       frozen: _frozen,
       open: polygonsPath(s['tool'], openPolygons, startCap: _start == 0),
     );
+  }
+
+  /// True when the path of [kept] turns by more than about 70 degrees between
+  /// points [a] and [b] (the step into [a + 1] against the step out of [b - 1]).
+  static bool _sharpTurn(List kept, int a, int b) {
+    a = math.max(a, 0);
+    b = math.min(b, kept.length - 1);
+    if (b - a < 2) return false;
+    double d(int i, int k) => ((kept[i][k] as num) - (kept[i - 1][k] as num)).toDouble();
+    final ax = d(a + 1, 0), ay = d(a + 1, 1), bx = d(b, 0), by = d(b, 1);
+    final la = math.sqrt(ax * ax + ay * ay), lb = math.sqrt(bx * bx + by * by);
+    return la > 1e-9 && lb > 1e-9 && (ax * bx + ay * by) / (la * lb) < 0.35;
   }
 
   /// The stamps of the live pencil stroke [s], with the new ones added.
