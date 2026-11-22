@@ -1238,5 +1238,8 @@
   "layerMoveToTitle": "어느 레이어로 옮길까요?",
   "fillSource": "채울 대상",
   "fillSourceLayer": "활성 레이어",
-  "fillSourceAll": "보이는 전체"
+  "fillSourceAll": "보이는 전체",
+  "puckReset": "퍽 위치 초기화",
+  "puckLabel": "그림 퍽. {tool}, 크기 {size}, 불투명도 {opacity}퍼센트. 두 번 탭하여 메뉴 열기",
+  "puckLabelBare": "그림 퍽. {tool}. 두 번 탭하여 메뉴 열기"
 }

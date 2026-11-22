@@ -4213,6 +4213,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All visible'**
   String get fillSourceAll;
+
+  /// No description provided for @puckReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset puck position'**
+  String get puckReset;
+
+  /// No description provided for @puckLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing puck. {tool}, size {size}, opacity {opacity} percent. Double tap to open the menu'**
+  String puckLabel(String tool, String size, int opacity);
+
+  /// No description provided for @puckLabelBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Drawing puck. {tool}. Double tap to open the menu'**
+  String puckLabelBare(String tool);
 }
 
 class _AppLocalizationsDelegate

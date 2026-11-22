@@ -29,6 +29,7 @@ import '../model/pen.dart';
 import '../model/pen_only.dart';
 import '../model/pressure_curve.dart';
 import '../storage/pressure_curve_store.dart';
+import '../model/puck_pos.dart';
 import '../model/toolbar_pos.dart';
 import '../ops/history.dart';
 import '../ops/ops.dart';
@@ -59,6 +60,7 @@ import '../storage/hint_store.dart';
 import '../storage/gesture_store.dart';
 import '../storage/tool_size_store.dart';
 import '../storage/left_handed_store.dart';
+import '../storage/puck_pos_store.dart';
 import '../model/smooth.dart';
 import '../storage/smooth_store.dart';
 import '../storage/straighten_store.dart';
@@ -162,6 +164,26 @@ class LeftHandedNotifier extends Notifier<bool> {
 
 final leftHandedProvider = NotifierProvider<LeftHandedNotifier, bool>(
   LeftHandedNotifier.new,
+);
+
+/// Overridden in main() with the opened preferences.
+final puckPosStoreProvider = Provider<PuckPosStore>(
+  (ref) => PuckPosStore(null),
+);
+
+/// Where the drawing puck was left; null = the default (spec/toolbar-draw.md).
+class PuckPosNotifier extends Notifier<PuckPos?> {
+  @override
+  PuckPos? build() => ref.read(puckPosStoreProvider).read();
+
+  Future<void> set(PuckPos? pos) async {
+    state = pos;
+    await ref.read(puckPosStoreProvider).write(pos);
+  }
+}
+
+final puckPosProvider = NotifierProvider<PuckPosNotifier, PuckPos?>(
+  PuckPosNotifier.new,
 );
 
 /// Overridden in main() with the opened preferences.

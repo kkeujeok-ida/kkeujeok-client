@@ -629,6 +629,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         l10n.gesturesReset,
         ref.read(gestureBindingsProvider.notifier).reset,
       ),
+      'puckReset': action(
+        l10n.puckReset,
+        () => ref.read(puckPosProvider.notifier).set(null),
+      ),
       'visibleTools': Builder(
         builder: (_) {
           final n = ref.watch(visibleToolsProvider);
@@ -736,6 +740,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       for (final g in gestureIds) g: gestureName(g),
       'gesturesReset': l10n.gesturesReset,
       'visibleTools': l10n.visibleToolsTitle,
+      'puckReset': l10n.puckReset,
       'penPalette': l10n.palettePenTitle,
       'help': l10n.helpTitle,
       'privacy': l10n.privacyPolicy,

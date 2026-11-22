@@ -2265,4 +2265,17 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get fillSourceAll => '보이는 전체';
+
+  @override
+  String get puckReset => '퍽 위치 초기화';
+
+  @override
+  String puckLabel(String tool, String size, int opacity) {
+    return '그림 퍽. $tool, 크기 $size, 불투명도 $opacity퍼센트. 두 번 탭하여 메뉴 열기';
+  }
+
+  @override
+  String puckLabelBare(String tool) {
+    return '그림 퍽. $tool. 두 번 탭하여 메뉴 열기';
+  }
 }

@@ -1309,5 +1309,20 @@
   "layerMoveToTitle": "Move to which layer?",
   "fillSource": "Fill region from",
   "fillSourceLayer": "Active layer",
-  "fillSourceAll": "All visible"
+  "fillSourceAll": "All visible",
+  "puckReset": "Reset puck position",
+  "puckLabel": "Drawing puck. {tool}, size {size}, opacity {opacity} percent. Double tap to open the menu",
+  "@puckLabel": {
+    "placeholders": {
+      "tool": {"type": "String"},
+      "size": {"type": "String"},
+      "opacity": {"type": "int"}
+    }
+  },
+  "puckLabelBare": "Drawing puck. {tool}. Double tap to open the menu",
+  "@puckLabelBare": {
+    "placeholders": {
+      "tool": {"type": "String"}
+    }
+  }
 }

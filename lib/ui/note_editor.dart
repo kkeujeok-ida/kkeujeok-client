@@ -83,6 +83,7 @@ import 'sync_display.dart';
 import 'sync_indicator.dart';
 import 'text_edit.dart';
 import 'text_format_bar.dart';
+import 'puck.dart';
 import 'toolbar_dock.dart';
 import 'export_screen.dart';
 import 'version_history.dart';
@@ -1617,6 +1618,38 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       math.max(pad.left, _size.width - pad.right - size.width),
     )).toDouble();
     return Offset(left, top.clamp(min, max).toDouble());
+  }
+
+  /// The drawing puck of a canvas, in place of the toolbar (Story 38.2). The
+  /// radial menu is Story 38.4: [DrawingPuck.onOpenMenu] stays unset.
+  Widget _puck(Size win) {
+    final l10n = AppLocalizations.of(context);
+    final pen = _pen;
+    final shape = ref.watch(shapePenProvider);
+    final (tool, color, size) = switch (_tool) {
+      _Tool.pen => (pen.tool, pen.color, pen.width),
+      _Tool.shape => ('shape', shape.color, shape.width),
+      _Tool.eraser => ('eraser', pen.color, ref.watch(eraserWidthProvider)),
+      _Tool.text => ('text', pen.color, ref.watch(textSizeProvider)),
+      _Tool.fill => ('fill', ref.watch(fillColorProvider), null),
+      _Tool.lasso => ('lasso', pen.color, null),
+      _Tool.pick => ('pick', pen.color, null),
+    };
+    final opacity = _tool == _Tool.pen
+        ? brushResolve(pen.tool, pen.brush).opacity
+        : 1.0;
+    final name = puckToolName(l10n, tool);
+    final sizeText = size == null ? null : puckSizeText(size);
+    return DrawingPuck(
+      viewport: win,
+      icon: (ink) => puckGlyph(tool, ink),
+      color: parseColor(color),
+      opacity: opacity,
+      sizeText: sizeText,
+      label: sizeText == null
+          ? l10n.puckLabelBare(name)
+          : l10n.puckLabel(name, sizeText, (opacity * 100).round()),
+    );
   }
 
   /// The one-line pen hint beside the toolbar: below a top bar, above a bottom
@@ -6266,7 +6299,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                     ),
                   ),
               // Hidden while the keyboard is open.
-              if (keyboard <= 0)
+              if (keyboard <= 0 && _isCanvas)
+                _puck(win)
+              else if (keyboard <= 0)
                 AnimatedPositioned(
                   duration: dragging || MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero

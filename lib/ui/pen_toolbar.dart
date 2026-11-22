@@ -2044,6 +2044,44 @@ const _kindRow2 = [
   'spray',
 ];
 
+/// Name of a puck tool: a pen kind, or one of eraser, shape, fill, pick,
+/// lasso, text.
+String puckToolName(AppLocalizations l10n, String tool) => switch (tool) {
+  'eraser' => l10n.eraserTool,
+  'shape' => l10n.shapeTool,
+  'fill' => l10n.fillTool,
+  'pick' => l10n.eyedropperTool,
+  'lasso' => l10n.lassoTool,
+  'text' => l10n.textTool,
+  _ => _kindName(l10n, tool),
+};
+
+/// The 24 dp glyph of a puck [tool] (see [puckToolName]) in [color]: the
+/// outline only, so it reads on any fill (spec/toolbar-draw.md "Look").
+Widget puckGlyph(String tool, Color color) {
+  Widget paint(List<String> ds) => CustomPaint(
+    size: const Size.square(24),
+    painter: _ToolGlyphPainter(color, ds, 24, 24),
+  );
+  return switch (tool) {
+    'eraser' => paint([_eraserD]),
+    'shape' => paint(_shapesD),
+    'fill' => Icon(Icons.format_color_fill, size: 24, color: color),
+    'pick' => Icon(Icons.colorize, size: 24, color: color),
+    'lasso' => Icon(Icons.highlight_alt, size: 24, color: color),
+    'text' => Icon(Icons.text_fields, size: 24, color: color),
+    _ => CustomPaint(
+      size: const Size(24 * 20 / 36, 24),
+      painter: _ToolGlyphPainter(
+        color,
+        [_glyphD(penIcon(tool, '#000000', 1).silhouette)],
+        20,
+        36,
+      ),
+    ),
+  };
+}
+
 String _kindName(AppLocalizations l10n, String tool) => switch (tool) {
   'highlighter' => l10n.toolHighlighter,
   'fountain' => l10n.toolFountain,

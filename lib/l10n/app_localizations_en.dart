@@ -2370,4 +2370,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fillSourceAll => 'All visible';
+
+  @override
+  String get puckReset => 'Reset puck position';
+
+  @override
+  String puckLabel(String tool, String size, int opacity) {
+    return 'Drawing puck. $tool, size $size, opacity $opacity percent. Double tap to open the menu';
+  }
+
+  @override
+  String puckLabelBare(String tool) {
+    return 'Drawing puck. $tool. Double tap to open the menu';
+  }
 }

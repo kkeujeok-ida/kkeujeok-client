@@ -10,6 +10,7 @@ import 'storage/hint_store.dart';
 import 'storage/gesture_store.dart';
 import 'storage/tool_size_store.dart';
 import 'storage/left_handed_store.dart';
+import 'storage/puck_pos_store.dart';
 import 'storage/smooth_store.dart';
 import 'storage/straighten_store.dart';
 import 'storage/theme_store.dart';
@@ -47,6 +48,7 @@ Future<void> main() async {
       themeStoreProvider.overrideWithValue(ThemeStore(prefs)),
       hintStoreProvider.overrideWithValue(HintStore(prefs)),
       leftHandedStoreProvider.overrideWithValue(LeftHandedStore(prefs)),
+      puckPosStoreProvider.overrideWithValue(PuckPosStore(prefs)),
       gestureStoreProvider.overrideWithValue(GestureStore(prefs)),
       toolSizeStoreProvider.overrideWithValue(ToolSizeStore(prefs)),
       straightenStoreProvider.overrideWithValue(StraightenStore(prefs)),
