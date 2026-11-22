@@ -36,6 +36,7 @@ dependencies:
   file_picker: 13.3.2
   pdfium_dart: 0.3.1
   ffi: 2.2.0
+  xml: 6.6.1
 
 dev_dependencies:
   flutter_test:
@@ -54,6 +55,7 @@ flutter:
     - assets/fonts/Pretendard-Regular.ttf
     - assets/fonts/Pretendard-SemiBold.ttf
     - lib/design_tokens/covers/
+    - lib/design_tokens/tool-icons/
   fonts:
     - family: Pretendard
       fonts:

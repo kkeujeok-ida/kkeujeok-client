@@ -34,6 +34,7 @@ import 'package:kkeujeok/model/page_view_mode.dart';
 import 'package:kkeujeok/ui/page_layout.dart';
 import 'package:kkeujeok/model/pdf_rules.dart';
 import 'package:kkeujeok/model/pen.dart';
+import 'package:kkeujeok/model/tool_icon.dart';
 import 'package:kkeujeok/model/pen_palette.dart';
 import 'package:kkeujeok/model/brush.dart';
 import 'package:kkeujeok/model/brush_advanced.dart';
@@ -197,6 +198,44 @@ void _penKinds(Case c) {
     'usePressureDefault': d.usePressure,
   }, c['expected']);
 }
+
+void _toolIconValidate(Case c) {
+  final code = validateToolIcon((c['input'] as Map)['svg'] as String);
+  _same(code == null ? {'ok': true} : {'ok': false, 'code': code}, c['expected']);
+}
+
+void _toolIconParse(Case c) {
+  final i = parseToolIcon((c['input'] as Map)['svg'] as String);
+  _same(i == null ? null : _iconJson(i), c['expected']);
+}
+
+Map<String, Object?> _iconJson(ToolIcon i) => {
+  'viewBox': i.viewBox,
+  'name': i.name,
+  'widthMin': i.widthMin,
+  'widthMax': i.widthMax,
+  'shapes': [
+    for (final s in i.shapes)
+      switch (s) {
+        ToolIconPath() => {'role': s.role.name, 'type': 'path', 'd': s.d},
+        ToolIconRect() => {
+          'role': s.role.name,
+          'type': 'rect',
+          'x': s.x,
+          'y': s.y,
+          'width': s.width,
+          'height': s.height,
+        },
+        ToolIconCircle() => {
+          'role': s.role.name,
+          'type': 'circle',
+          'cx': s.cx,
+          'cy': s.cy,
+          'r': s.r,
+        },
+      },
+  ],
+};
 
 void _penIcon(Case c) {
   final i = c['input'] as Map;
@@ -1036,6 +1075,8 @@ final Map<String, void Function(Case)> runners = {
   'pen.palette': _penKinds,
   'pen.kinds': _penKinds,
   'pen.icon': _penIcon,
+  'toolicon.validate': _toolIconValidate,
+  'toolicon.parse': _toolIconParse,
   'pen.switchKind': (c) {
     final i = c['input'] as Map<String, dynamic>;
     final s = i['slot'] as Map<String, dynamic>;

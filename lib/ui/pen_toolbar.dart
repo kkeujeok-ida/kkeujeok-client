@@ -29,6 +29,7 @@ import '../render/page_painter.dart'
         stampsOf,
         strokeBox;
 import '../render/stroke_outline.dart';
+import '../render/tool_icons.dart';
 import 'library_fab.dart' show kkjShadow;
 import 'pen_advanced.dart';
 import 'pen_color_picker.dart';
@@ -500,7 +501,7 @@ class _PenToolbarState extends State<PenToolbar> {
               // Each shape is filled with the toolbar face (the accent soft
               // when selected) so the one in front hides the overlap.
               icon: _ToolGlyph(
-                _shapesD,
+                'shapes',
                 fill: widget.shapeSelected
                     ? Color.alphaBlend(
                         Kk.colorAccentSoft,
@@ -744,15 +745,12 @@ class _PenSlot extends StatelessWidget {
     );
     final nib = CustomPaint(
       size: const Size(_nibW, _nibH),
-      painter: _ToolGlyphPainter(
+      painter: ToolIconPainter(
+        icon.silhouette,
         Theme.of(context).colorScheme.onSurface,
-        [_glyphD(icon.silhouette)],
-        20,
-        36,
-        null,
-        parseColor(icon.bodyColor),
-        icon.bandStep,
-        icon.grain,
+        body: parseColor(icon.bodyColor),
+        band: icon.bandStep,
+        grain: icon.grain,
       ),
     );
     // Straight-line drawing is on: a ruler drawn in the nib's own frame, glued
@@ -770,12 +768,7 @@ class _PenSlot extends StatelessWidget {
                   nib,
                   CustomPaint(
                     size: const Size(_nibW + _rulerW, _nibH),
-                    painter: _ToolGlyphPainter(
-                      onSurface,
-                      const [_rulerD],
-                      20 + _rulerW / 0.8,
-                      36,
-                    ),
+                    painter: ToolIconPainter('ruler', onSurface),
                   ),
                 ],
               ),
@@ -876,158 +869,20 @@ class _PenSlot extends StatelessWidget {
   }
 }
 
-// Shapes from spec/tool-icons.md: absolute M L H V Z only.
-const _penD = 'M3 0V22.3L10 36L17 22.3V0M3 22.3H17';
-const _highlighterD = 'M3 0V36L17 28V0M3 22.3H17';
-const _fountainD = 'M3 0V18L10 36L17 18V0M3 18H17M10 18V26';
-const _pencilD = 'M3 0V28L10 36L17 28V0ZM3 6H17M3 28H17';
-// The ruler of straight-line drawing: no top line, left edge shared with the nib.
-const _rulerD = 'M17 0V30H25V0M17 6H21M17 12H21M17 18H21M17 24H21';
-const _tapeD = 'M3 8H17V28H3ZM7 14H13M7 22H13';
-// spec/tool-icons.md#brush-nibs
-const _nibD = {
-  'airbrush': 'M5 0V12L8 18H12L15 12V0M3 22H17M6 26H14M9 30H11',
-  'marker': 'M3 0V30H17V0M3 22H17M3 30L6 36H14L17 30',
-  'paintbrush': 'M5 0V16L10 36L15 16V0M5 16H15',
-  'watercolor': 'M5 0V14L3 24L10 36L17 24L15 14V0M5 14H15',
-  'crayon': 'M4 0V28L7 36H13L16 28V0M4 22H16M4 28H16',
-  'charcoal': 'M5 0V20L3 30L7 36L12 33L17 36V0M5 20H17',
-  'spray':
-      'M6 0V10H14V0M4 10H16V22H4ZM8 28H9M11 30H12M10 34H11M7 33H8M13 26H14',
-};
-
-String _glyphD(String tool) => switch (tool) {
-  'highlighter' => _highlighterD,
-  'fountain' => _fountainD,
-  'pencil' => _pencilD,
-  'tape' => _tapeD,
-  _ => _nibD[tool] ?? _penD,
-};
-const _eraserD = 'M15 3.5L20.5 9L10 19.5L4.5 14ZM8.7 9.8L14.2 15.3';
-const _eraserPartialD = 'M3 22H7M10 22H14M17 22H21';
-// Triangle, square and circle overlapped, back to front (the circle is a
-// 16-gon: M L H V Z only).
-const _shapesD = [
-  'M10 3L16.5 14H3.5Z',
-  'M3 10H12V19H3Z',
-  'M21.5 15L21.04 17.3L19.74 19.24L17.8 20.54L15.5 21L13.2 20.54L11.26 19.24'
-      'L9.96 17.3L9.5 15L9.96 12.7L11.26 10.76L13.2 9.46L15.5 9L17.8 9.46'
-      'L19.74 10.76L21.04 12.7Z',
-];
-const _shapeGlyphD = {
-  'triangle': 'M12 3L21 20H3Z',
-  'rect': 'M4 4H20V20H4Z',
-  'circle':
-      'M20 12L19.4 15.1L17.7 17.7L15.1 19.4L12 20L8.9 19.4L6.3 17.7L4.6 15.1'
-      'L4 12L4.6 8.9L6.3 6.3L8.9 4.6L12 4L15.1 4.6L17.7 6.3L19.4 8.9Z',
-};
-
-Path _svgPath(String d, double scale) {
-  final path = Path();
-  var x = 0.0, y = 0.0;
-  for (final m in RegExp(r'([MLHVZ])([^MLHVZ]*)').allMatches(d)) {
-    final n = RegExp(r'-?[\d.]+')
-        .allMatches(m[2]!)
-        .map((e) => double.parse(e[0]!) * scale)
-        .toList();
-    switch (m[1]) {
-      case 'M':
-        path.moveTo(x = n[0], y = n[1]);
-      case 'L':
-        path.lineTo(x = n[0], y = n[1]);
-      case 'H':
-        path.lineTo(x = n[0], y);
-      case 'V':
-        path.lineTo(x, y = n[0]);
-      default:
-        path.close();
-    }
-  }
-  return path;
-}
-
-/// Draws spec/tool-icons.md shapes scaled to fit [size] from a [vw] x [vh] box.
-class _ToolGlyphPainter extends CustomPainter {
-  _ToolGlyphPainter(
-    this.color,
-    this.ds,
-    this.vw,
-    this.vh, [
-    this.fill,
-    this.body,
-    this.band = 0,
-    this.grain = false,
-  ]);
-
-  final Color color;
-  final Color? body; // pen slot: the nib body in the pen color (pen-icon.md)
-  final int band; // width step 1..5, 0 = none
-  final bool grain;
-  final Color? fill; // each path is filled first, so it hides what is behind
-  final List<String> ds;
-  final double vw, vh;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final k = s.width / vw;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.75 * k
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
-    for (final d in ds) {
-      final path = _svgPath(d, k);
-      if (fill != null) canvas.drawPath(path, Paint()..color = fill!);
-      if (body != null) canvas.drawPath(path, Paint()..color = body!);
-      canvas.drawPath(path, paint);
-    }
-    final ink = Paint()..color = color;
-    if (band > 0) {
-      canvas.drawRect(
-        Rect.fromLTWH(3 * k, 10 * k, 14 * k, band * 1.5 * k),
-        ink,
-      );
-    }
-    if (grain) {
-      for (final (x, y) in const [
-        (6, 20),
-        (10, 21),
-        (14, 20),
-        (8, 25),
-        (12, 25),
-      ]) {
-        canvas.drawCircle(Offset(x * k, y * k), k, ink);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ToolGlyphPainter old) =>
-      old.color != color ||
-      old.fill != fill ||
-      old.body != body ||
-      old.band != band ||
-      old.grain != grain ||
-      old.ds.join() != ds.join();
-}
-
 /// A 24 x 24 spec/tool-icons.md glyph in the surrounding icon color.
 class _ToolGlyph extends StatelessWidget {
-  const _ToolGlyph(this.ds, {this.fill});
+  const _ToolGlyph(this.id, {this.fill});
 
-  final List<String> ds;
+  final String id;
   final Color? fill;
 
   @override
   Widget build(BuildContext context) => CustomPaint(
     size: const Size.square(_icon),
-    painter: _ToolGlyphPainter(
+    painter: ToolIconPainter(
+      id,
       IconTheme.of(context).color ?? Colors.black,
-      ds,
-      24,
-      24,
-      fill,
+      face: fill,
     ),
   );
 }
@@ -1043,11 +898,9 @@ class _EraserIcon extends StatelessWidget {
     final color = IconTheme.of(context).color ?? Colors.black;
     return CustomPaint(
       size: const Size.square(_icon),
-      painter: _ToolGlyphPainter(
+      painter: ToolIconPainter(
+        partial ? 'eraser-partial' : 'eraser',
         color,
-        [_eraserD, if (partial) _eraserPartialD],
-        24,
-        24,
       ),
     );
   }
@@ -1180,11 +1033,9 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                 child: Center(
                   child: CustomPaint(
                     size: const Size(12, 21.6),
-                    painter: _ToolGlyphPainter(
+                    painter: ToolIconPainter(
+                      penIcon(tool, '#000000', 1).silhouette,
                       theme.colorScheme.onSurface,
-                      [_glyphD(tool)],
-                      20,
-                      36,
                     ),
                   ),
                 ),
@@ -1217,11 +1068,9 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
               child: Center(
                 child: CustomPaint(
                   size: const Size.square(_icon),
-                  painter: _ToolGlyphPainter(
+                  painter: ToolIconPainter(
+                    'shape-$k',
                     theme.colorScheme.onSurface,
-                    [_shapeGlyphD[k]!],
-                    24,
-                    24,
                   ),
                 ),
               ),
@@ -2059,24 +1908,22 @@ String puckToolName(AppLocalizations l10n, String tool) => switch (tool) {
 /// The 24 dp glyph of a puck [tool] (see [puckToolName]) in [color]: the
 /// outline only, so it reads on any fill (spec/toolbar-draw.md "Look").
 Widget puckGlyph(String tool, Color color) {
-  Widget paint(List<String> ds) => CustomPaint(
+  Widget paint(String id) => CustomPaint(
     size: const Size.square(24),
-    painter: _ToolGlyphPainter(color, ds, 24, 24),
+    painter: ToolIconPainter(id, color),
   );
   return switch (tool) {
-    'eraser' => paint([_eraserD]),
-    'shape' => paint(_shapesD),
+    'eraser' => paint('eraser'),
+    'shape' => paint('shapes'),
     'fill' => Icon(Icons.format_color_fill, size: 24, color: color),
     'pick' => Icon(Icons.colorize, size: 24, color: color),
     'lasso' => Icon(Icons.highlight_alt, size: 24, color: color),
     'text' => Icon(Icons.text_fields, size: 24, color: color),
     _ => CustomPaint(
       size: const Size(24 * 20 / 36, 24),
-      painter: _ToolGlyphPainter(
+      painter: ToolIconPainter(
+        penIcon(tool, '#000000', 1).silhouette,
         color,
-        [_glyphD(penIcon(tool, '#000000', 1).silhouette)],
-        20,
-        36,
       ),
     ),
   };

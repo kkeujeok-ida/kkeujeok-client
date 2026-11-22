@@ -21,12 +21,14 @@ import 'storage/pressure_curve_store.dart';
 import 'storage/session_hint.dart';
 import 'sync/background_upload.dart';
 import 'ui/account_gate.dart' show cleanStaleExports;
+import 'render/tool_icons.dart';
 import 'ui/app.dart';
 import 'ui/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await TextMetrics.load(); // advance widths for the text box layout
+  await ToolIcons.load(); // the tool icon files (spec/tool-icon-svg.md)
   // Full screen by default: no status bar or navigation bar over the page. A
   // swipe from an edge shows them for a moment and they hide again.
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
