@@ -27,18 +27,6 @@ Map<String, dynamic> _stroke(String tool, int n, {Object? brush}) => {
 };
 
 void main() {
-  // The app draws with 1.0 (main.dart); the shapes must agree there too.
-  setUpAll(() {
-    strokeSpacing = 1.0;
-    curveResample = true;
-    strokePasses = 8;
-  });
-  tearDownAll(() {
-    strokeSpacing = 2.0;
-    curveResample = false;
-    strokePasses = 2;
-  });
-
   test('stamps: the list for n points is the front of the list for n + m', () {
     final a = stampsOf(_stroke('pencil', 20), live: true);
     final b = stampsOf(_stroke('pencil', 30), live: true);
@@ -64,40 +52,6 @@ void main() {
     }
   });
 
-  test('more passes: a noisy thin line gets a smoother edge', () {
-    final rnd = math.Random(1);
-    double g() => List.generate(12, (_) => rnd.nextDouble()).reduce((a, b) => a + b) - 6;
-    final pts = [
-      for (var i = 0; i <= 120; i++)
-        [
-          100 + 60 * math.cos(i / 120 * 4.7) + g(),
-          100 + 60 * math.sin(i / 120 * 4.7) + g(),
-          0.5,
-          i * 8,
-        ],
-    ];
-    double rough(int passes) {
-      strokePasses = passes;
-      final poly = strokeOutline(1.5, true, pts);
-      final l = poly.sublist(0, (poly.length - 14) ~/ 2);
-      var sum = 0.0, c = 0;
-      for (var i = 5; i < l.length - 5; i++) {
-        var mx = 0.0, my = 0.0;
-        for (var k = -4; k <= 4; k++) {
-          mx += l[i + k][0] / 9;
-          my += l[i + k][1] / 9;
-        }
-        sum += math.pow(l[i][0] - mx, 2) + math.pow(l[i][1] - my, 2);
-        c++;
-      }
-      return math.sqrt(sum / c);
-    }
-
-    final two = rough(2), eight = rough(8);
-    strokePasses = 8;
-    expect(eight, lessThan(two * 0.6));
-  });
-
   test('density changes the steps only, opacity the alpha only', () {
     final base = stampsOf(_stroke('pencil', 20));
     final dense = stampsOf(_stroke('pencil', 20, brush: {'density': 0.2}));
@@ -111,10 +65,28 @@ void main() {
     }
   });
 
-  // Distance from (x, y) to the nearest edge of [polys].
+  // Distance from (x, y) to the nearest edge of [polys]. A pen outline is drawn
+  // as capsules between its samples: its edge is the hull of the discs, not the
+  // polygon's sides.
   double edgeDist(List<List<List<double>>> polys, double x, double y) {
     var best = double.infinity;
     for (final poly in polys) {
+      if (poly.length > 4) {
+        final sides = (poly.length - 14) ~/ 2;
+        List<double> c(int i) {
+          final l = poly[i], r = poly[2 * sides + 6 - i];
+          return [(l[0] + r[0]) / 2, (l[1] + r[1]) / 2, math.sqrt(math.pow(l[0] - r[0], 2) + math.pow(l[1] - r[1], 2)) / 2];
+        }
+
+        for (var i = 0; i + 1 < sides; i++) {
+          final a = c(i), b = c(i + 1);
+          final dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+          final t = l2 == 0 ? 0.0 : (((x - a[0]) * dx + (y - a[1]) * dy) / l2).clamp(0.0, 1.0);
+          final d = math.sqrt(math.pow(x - a[0] - t * dx, 2) + math.pow(y - a[1] - t * dy, 2));
+          best = math.min(best, (d - (a[2] + (b[2] - a[2]) * t)).abs());
+        }
+        continue;
+      }
       for (var i = 0; i < poly.length; i++) {
         final a = poly[i], b = poly[(i + 1) % poly.length];
         final dx = b[0] - a[0], dy = b[1] - a[1];
@@ -161,13 +133,9 @@ void main() {
             b = polygonsPath(tool, done);
         if (tool != 'highlighter') {
           for (var i = 0; i < live.length; i++) {
-            // As the app draws it: a cap disc only at the stroke's two ends.
+            // As the app draws it: each piece is a union of capsules.
             a.addPath(
-              outlinePath(
-                live[i],
-                startCap: i == 0,
-                endCap: i == live.length - 1,
-              ),
+              outlinePath(live[i]),
               ui.Offset.zero,
             );
           }
@@ -224,11 +192,7 @@ void main() {
             final a1 = Path()..fillType = PathFillType.nonZero;
             for (var i = 0; i < live.length; i++) {
               a1.addPath(
-                outlinePath(
-                  live[i],
-                  startCap: i == 0,
-                  endCap: i == live.length - 1,
-                ),
+                outlinePath(live[i]),
                 ui.Offset.zero,
               );
             }

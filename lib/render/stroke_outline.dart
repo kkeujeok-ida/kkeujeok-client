@@ -6,31 +6,20 @@ import '../model/pressure_curve.dart';
 
 // spec/stroke-geometry.md parameters.
 const _dedupeDistance = 0.01;
-const _smoothingPasses = 2;
+// The first two passes average with 0.5; the others weigh less where the points
+// lie far apart (spec: smoothing), so a fast stroke's corners stay.
+const _smoothingPasses = 8;
+const _basePasses = 2;
 const _smoothingFactor = 0.5;
-const _spacing = 2.0;
+const _farGap = 1.5;
+const _spacing = 1.0;
 
-/// Resample spacing the outline is built with. 2.0 is the spec value (fixtures,
-/// brush stamps); the app sets 1.0 for drawing on screen: a small circle is then
-/// not a 2 pt polygon, and a live piece meets the next without a step. Shape
-/// differs from the spec outline by well under 0.1 pt.
-double strokeSpacing = _spacing;
-
-/// App only (the spec and its fixtures interpolate straight): resample along a
-/// Catmull-Rom curve through the smoothed points. A small circle has only 8-10
-/// input points; joined by straight lines it is an octagon, whatever the spacing.
-bool curveResample = false;
-
-/// Averaging passes over the input points (spec value 2). The app sets more: a
-/// thin line shows the digitizer's position noise (about 0.3-1 pt) as a ragged
-/// edge. Passes beyond the spec ones weigh less where the points lie far apart,
-/// so a fast stroke's corners are not rounded off by the index-based averaging.
-int strokePasses = _smoothingPasses;
+/// Averaging passes of the outline (a live piece reaches this many points).
+const strokeSmoothingPasses = _smoothingPasses;
 
 /// Point on segment [k]-1..[k] at [t], straight or on the curve.
 List<double> _lerp(List<double> xs, List<double> ys, int k, double t) {
   final x1 = xs[k - 1], y1 = ys[k - 1], x2 = xs[k], y2 = ys[k];
-  if (!curveResample) return [x1 + (x2 - x1) * t, y1 + (y2 - y1) * t];
   final a = math.max(k - 2, 0), b = math.min(k + 1, xs.length - 1);
   double cr(double p0, double p1, double p2, double p3) =>
       0.5 *
@@ -41,8 +30,8 @@ List<double> _lerp(List<double> xs, List<double> ys, int k, double t) {
   return [cr(xs[a], x1, x2, xs[b]), cr(ys[a], y1, y2, ys[b])];
 }
 
-/// Tangent chord: samples i - k .. i + k, about 2 pt either side (k = 1 at 2.0).
-int get _tangentReach => math.max(1, (2.0 / strokeSpacing).round());
+/// Tangent chord: samples i - 2 .. i + 2, about 2 pt either side.
+const _tangentReach = 2;
 const _minRatio = 0.25;
 const _maxRatio = 1.75;
 const _capSegments = 8;
@@ -118,15 +107,14 @@ strokeSamples(
 
   // 3. Smooth x, y and q; ends stay.
   final wt = List<double>.filled(xs.length, _smoothingFactor);
-  for (var pass = 0; pass < strokePasses; pass++) {
-    if (pass >= _smoothingPasses) {
-      // Full weight at a mean gap of 1.5 pt or less, less as the points spread.
+  for (var pass = 0; pass < _smoothingPasses; pass++) {
+    if (pass >= _basePasses) {
       for (var i = 1; i < xs.length - 1; i++) {
         final g =
             (math.sqrt(math.pow(xs[i] - xs[i - 1], 2) + math.pow(ys[i] - ys[i - 1], 2)) +
                 math.sqrt(math.pow(xs[i + 1] - xs[i], 2) + math.pow(ys[i + 1] - ys[i], 2))) /
             2;
-        wt[i] = g <= 1.5 ? _smoothingFactor : _smoothingFactor * 1.5 / g;
+        wt[i] = g <= _farGap ? _smoothingFactor : _smoothingFactor * _farGap / g;
       }
     }
     for (final a in [xs, ys, qs, if (sizeOf != null) ms]) {
@@ -184,7 +172,7 @@ strokeSamples(
           return [dx[k - 1] + (dx[k] - dx[k - 1]) * t, dy[k - 1] + (dy[k] - dy[k - 1]) * t];
         }
 
-        final p0 = at(at0 - _tangentReach * strokeSpacing), p1 = at(at0 + _tangentReach * strokeSpacing);
+        final p0 = at(at0 - _tangentReach * _spacing), p1 = at(at0 + _tangentReach * _spacing);
         final ex = p1[0] - p0[0], ey = p1[1] - p0[1], len = math.sqrt(ex * ex + ey * ey);
         return len < 1e-9 ? null : [ex / len, ey / len];
       }
@@ -233,8 +221,8 @@ strokeSamples(
   final sx = <double>[xs.first], sy = <double>[ys.first];
   final sq = <double>[qs.first], sm = <double>[ms.first], ss = <double>[0.0];
   var seg = 1;
-  for (var g = (base / strokeSpacing + 1e-9).floor() + 1; ; g++) {
-    final target = g * strokeSpacing - base;
+  for (var g = (base / _spacing + 1e-9).floor() + 1; ; g++) {
+    final target = g * _spacing - base;
     if (target >= total - 1e-9) break;
     if (target <= 1e-9) continue;
     while (seg < cum.length - 1 && cum[seg] < target) {
@@ -250,7 +238,7 @@ strokeSamples(
     ss.add(target);
   }
   // A grid sample a hair before the end would make a tiny last segment.
-  if (ss.length > 1 && total - ss.last < strokeSpacing / 4) {
+  if (ss.length > 1 && total - ss.last < _spacing / 4) {
     for (final l in [sx, sy, sq, sm, ss]) {
       l.removeLast();
     }
@@ -561,22 +549,17 @@ double _pressure(bool usePressure, List p, PressureCurve? curve) {
   return curve?.q(v.toDouble()) ?? v.toDouble().clamp(0.0, 1.0);
 }
 
-/// The polygon as a path; fill it non-zero. Long outlines go through the edge
-/// midpoints as quadratic curves, so no corner shows; a 4-point tape square
-/// stays square.
+/// The polygon as a path; fill it non-zero.
 ///
-/// The body is one closed curve through the polygon's edge midpoints (smooth,
-/// caps included, few path verbs). On the inner side of a sharp turn the offset
-/// sides fold over themselves and non-zero then leaves holes, so only there
-/// (and at sharp joints) the straight same-way quads and discs are added.
-/// [flat] (tape, marker) and a 16-point circle keep the old drawing. [startCap]
-/// and [endCap] false: that end is a joint inside a live stroke, no disc there.
-Path outlinePath(
-  List<List<double>> polygon, {
-  bool flat = false,
-  bool startCap = true,
-  bool endCap = true,
-}) {
+/// A pen outline is drawn as the union of capsules: one between every two
+/// neighbouring samples (centre and radius read back from the left and right
+/// point of the sample), each the convex hull of the two discs. Nothing folds
+/// at a sharp turn, so no fix-ups are needed, and a piece of a live stroke
+/// joins the next one without a cap or a notch (spec/stroke-geometry.md,
+/// "Drawing"). [flat] (tape, marker) is a chain of quads
+/// (a 4-point tape square stays square); a 16-point circle and a short polygon
+/// are drawn as before.
+Path outlinePath(List<List<double>> polygon, {bool flat = false}) {
   final n = polygon.length;
   final cap = flat ? 0 : 7, sides = (n - 2 * cap) ~/ 2;
   if (n >= 8 && sides >= 2 && !(n == 16 && !flat)) {
@@ -585,105 +568,20 @@ Path outlinePath(
     Offset lo(int i) => Offset(l(i)[0], l(i)[1]);
     Offset ro(int i) => Offset(r(i)[0], r(i)[1]);
     Offset c(int i) => (lo(i) + ro(i)) / 2;
-    double rad(int i) => (lo(i) - ro(i)).distance / 2;
     final path = Path();
-    if (!flat) {
-      // Sides only, no cap points: a piece of a live stroke ends inside the stroke,
-      // and a cap there would bulge out of a tight curve (a small circle then looks
-      // like many lines laid over each other). The ends are discs, added below.
-      // Each side is a midpoint quadratic chain; the ends stay straight cross
-      // cuts with square corners (a closed chain would round them off, and a
-      // short piece would shrink).
-      Offset mid(Offset p, Offset q) => (p + q) / 2;
-      void chain(Offset Function(int) pt, int from, int to) {
-        final step = to > from ? 1 : -1;
-        for (var i = from + step; i != to; i += step) {
-          final m = mid(pt(i), pt(i + step));
-          path.quadraticBezierTo(pt(i).dx, pt(i).dy, m.dx, m.dy);
-        }
-        path.lineTo(pt(to).dx, pt(to).dy);
-      }
-
-      path.moveTo(lo(0).dx, lo(0).dy);
-      chain(lo, 0, sides - 1);
-      path.lineTo(ro(sides - 1).dx, ro(sides - 1).dy);
-      chain(ro, sides - 1, 0);
-      path.close();
-    }
-    // Fix-ups wind the same way as the body (area <= 0 in y-down coordinates),
-    // or they would cancel it where they overlap.
-    void quad(int j) {
-      final q = [lo(j), lo(j + 1), ro(j + 1), ro(j)];
-      var area = 0.0;
-      for (var k = 0; k < 4; k++) {
-        area += q[k].dx * q[(k + 1) % 4].dy - q[(k + 1) % 4].dx * q[k].dy;
-      }
-      path.addPolygon(area > 0 ? q.reversed.toList() : q, true);
-    }
-
-    void discAt(Offset ctr, double rd) => path.addPolygon([
-      for (var k = 0; k < 24; k++)
-        ctr + Offset(rd * math.cos(-2 * math.pi * k / 24), rd * math.sin(-2 * math.pi * k / 24)),
-    ], true);
-
-    // Never wider than a neighbour: a pressure spike must not show as a dot.
-    double discR(int i) {
-      var rd = rad(i);
-      if (i > 0) rd = math.min(rd, rad(i - 1) * 1.1);
-      if (i < sides - 1) rd = math.min(rd, rad(i + 1) * 1.1);
-      return rd;
-    }
-
-    void disc(int i) => discAt(c(i), discR(i));
-
-    // Discs of neighbouring samples are joined by the strip between them: a thin
-    // pen has a radius under the sample gap, and bare discs then show as a row of
-    // beads at a sharp turn.
-    void capsule(int i) {
-      final d = c(i + 1) - c(i), len = d.distance;
-      if (len < 1e-9) return;
-      final nrm = Offset(-d.dy, d.dx) / len, r0 = discR(i), r1 = discR(i + 1);
-      final q = [c(i) + nrm * r0, c(i + 1) + nrm * r1, c(i + 1) - nrm * r1, c(i) - nrm * r0];
-      var area = 0.0;
-      for (var k = 0; k < 4; k++) {
-        area += q[k].dx * q[(k + 1) % 4].dy - q[(k + 1) % 4].dx * q[k].dy;
-      }
-      path.addPolygon(area > 0 ? q.reversed.toList() : q, true);
-    }
-
     if (flat) {
-      for (var i = 0; i + 1 < sides; i++) {
-        quad(i);
+      for (var j = 0; j + 1 < sides; j++) {
+        final q = [lo(j), lo(j + 1), ro(j + 1), ro(j)];
+        var area = 0.0;
+        for (var k = 0; k < 4; k++) {
+          area += q[k].dx * q[(k + 1) % 4].dy - q[(k + 1) % 4].dx * q[k].dy;
+        }
+        path.addPolygon(area > 0 ? q.reversed.toList() : q, true);
       }
       return path..fillType = PathFillType.nonZero;
     }
-    // A disc lies inside the true stroke (the union of discs along the centre
-    // line), so it can only fill, never stick out; a quad between samples of
-    // different radius draws a straight-edged block.
-    final discs = <int>{if (startCap) 0, if (endCap) sides - 1};
     for (var i = 0; i + 1 < sides; i++) {
-      final d = c(i + 1) - c(i);
-      final folded =
-          (lo(i + 1) - lo(i)).dx * d.dx + (lo(i + 1) - lo(i)).dy * d.dy <= 0 ||
-          (ro(i + 1) - ro(i)).dx * d.dx + (ro(i + 1) - ro(i)).dy * d.dy <= 0;
-      if (folded) {
-        // The sides cross: non-zero then leaves holes; fill between the samples too.
-        discAt((c(i) + c(i + 1)) / 2, math.min(rad(i), rad(i + 1)));
-        discs..add(i)..add(i + 1);
-        continue;
-      }
-      // A cusp (the pen reverses): the outer side is a few far-apart points and
-      // the curve through them cuts the tip flat. Gentle curves (< 25 degrees a
-      // sample) get no disc.
-      final u = lo(i) - ro(i), v = lo(i + 1) - ro(i + 1);
-      final lu = u.distance, lv = v.distance;
-      if (lu > 1e-9 && lv > 1e-9 && (u.dx * v.dx + u.dy * v.dy) / (lu * lv) < 0.9) {
-        discs..add(i)..add(i + 1);
-      }
-    }
-    discs.forEach(disc);
-    for (final i in discs) {
-      if (discs.contains(i + 1)) capsule(i);
+      _capsule(path, c(i), (lo(i) - ro(i)).distance / 2, c(i + 1), (lo(i + 1) - ro(i + 1)).distance / 2);
     }
     return path..fillType = PathFillType.nonZero;
   }
@@ -704,3 +602,42 @@ Path outlinePath(
   }
   return path..close();
 }
+
+/// The convex hull of the discs ([a], [ra]) and ([b], [rb]) added to [path], wound
+/// the same way whatever the direction, so non-zero fills their union.
+void _capsule(Path path, Offset a, double ra, Offset b, double rb) {
+  final d = b - a, len = d.distance;
+  // One disc holds the other (or they coincide): the bigger disc is the hull.
+  if (len < 1e-9 || (ra - rb).abs() >= len * 0.999) {
+    final big = ra >= rb;
+    final ctr = big ? a : b, rad = big ? ra : rb;
+    final k = _arcSteps(rad) * 2;
+    path.addPolygon([
+      for (var i = 0; i < k; i++)
+        ctr + Offset(rad * math.cos(2 * math.pi * i / k), rad * math.sin(2 * math.pi * i / k)),
+    ], true);
+    return;
+  }
+  final theta = math.atan2(d.dy, d.dx);
+  final beta = math.acos(((ra - rb) / len).clamp(-1.0, 1.0));
+  final pts = <Offset>[];
+  // The far side of disc A, from the tangent point on one side to the other.
+  var from = theta + beta, span = 2 * math.pi - 2 * beta;
+  var k = math.max(2, (span / math.pi * _arcSteps(ra)).ceil());
+  for (var i = 0; i <= k; i++) {
+    final t = from + span * i / k;
+    pts.add(a + Offset(ra * math.cos(t), ra * math.sin(t)));
+  }
+  // The near side of disc B, back to the start.
+  from = theta - beta;
+  span = 2 * beta;
+  k = math.max(2, (span / math.pi * _arcSteps(rb)).ceil());
+  for (var i = 0; i <= k; i++) {
+    final t = from + span * i / k;
+    pts.add(b + Offset(rb * math.cos(t), rb * math.sin(t)));
+  }
+  path.addPolygon(pts, true);
+}
+
+/// Arc segments per half circle: a thin pen needs few, a thick one more.
+int _arcSteps(double r) => r < 1 ? 3 : (r < 3 ? 5 : 8);

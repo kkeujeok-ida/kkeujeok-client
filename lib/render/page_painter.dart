@@ -403,19 +403,10 @@ void fillAlphaPieces(
   c.restore();
 }
 
-Path polygonsPath(
-  Object? tool,
-  List<List<List<double>>> polys, {
-  bool startCap = true,
-  bool endCap = true,
-}) => tool == 'highlighter'
+Path polygonsPath(Object? tool, List<List<List<double>>> polys) =>
+    tool == 'highlighter'
     ? highlighterPath(polys)
-    : outlinePath(
-        polys.first,
-        flat: tool == 'tape' || tool == 'marker',
-        startCap: startCap,
-        endCap: endCap,
-      );
+    : outlinePath(polys.first, flat: tool == 'tape' || tool == 'marker');
 
 /// The default layer alpha of a one-layer pen-like band: the marker's 0.8
 /// (spec/brush-kinds.md); [brushDraw] alpha is relative to it.
@@ -783,7 +774,7 @@ class LiveCache {
   /// Points a piece is built beyond its own: Catmull-Rom 2, one per two
   /// averaging passes (level = passes), 1 for the sample smoothing; never under 6.
   static int get margin =>
-      math.max(6, 2 + strokePasses + (smoothInUse + 1) ~/ 2);
+      math.max(6, 2 + strokeSmoothingPasses + (smoothInUse + 1) ~/ 2);
 
   List<Object?>? _key;
   Path _frozen = Path();
@@ -945,7 +936,7 @@ class LiveCache {
         );
         polygons.addAll(polys);
         _frozen.addPath(
-          polygonsPath(s['tool'], polys, startCap: _start == 0, endCap: false),
+          polygonsPath(s['tool'], polys),
           Offset.zero,
         );
       }
@@ -973,7 +964,7 @@ class LiveCache {
     );
     return (
       frozen: _frozen,
-      open: polygonsPath(s['tool'], openPolygons, startCap: _start == 0),
+      open: polygonsPath(s['tool'], openPolygons),
     );
   }
 
