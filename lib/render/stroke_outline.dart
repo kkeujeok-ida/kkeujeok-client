@@ -627,11 +627,28 @@ Path outlinePath(
     ], true);
 
     // Never wider than a neighbour: a pressure spike must not show as a dot.
-    void disc(int i) {
+    double discR(int i) {
       var rd = rad(i);
       if (i > 0) rd = math.min(rd, rad(i - 1) * 1.1);
       if (i < sides - 1) rd = math.min(rd, rad(i + 1) * 1.1);
-      discAt(c(i), rd);
+      return rd;
+    }
+
+    void disc(int i) => discAt(c(i), discR(i));
+
+    // Discs of neighbouring samples are joined by the strip between them: a thin
+    // pen has a radius under the sample gap, and bare discs then show as a row of
+    // beads at a sharp turn.
+    void capsule(int i) {
+      final d = c(i + 1) - c(i), len = d.distance;
+      if (len < 1e-9) return;
+      final nrm = Offset(-d.dy, d.dx) / len, r0 = discR(i), r1 = discR(i + 1);
+      final q = [c(i) + nrm * r0, c(i + 1) + nrm * r1, c(i + 1) - nrm * r1, c(i) - nrm * r0];
+      var area = 0.0;
+      for (var k = 0; k < 4; k++) {
+        area += q[k].dx * q[(k + 1) % 4].dy - q[(k + 1) % 4].dx * q[k].dy;
+      }
+      path.addPolygon(area > 0 ? q.reversed.toList() : q, true);
     }
 
     if (flat) {
@@ -665,6 +682,9 @@ Path outlinePath(
       }
     }
     discs.forEach(disc);
+    for (final i in discs) {
+      if (discs.contains(i + 1)) capsule(i);
+    }
     return path..fillType = PathFillType.nonZero;
   }
   if (n < 8) {
