@@ -21,6 +21,12 @@ double strokeSpacing = _spacing;
 /// input points; joined by straight lines it is an octagon, whatever the spacing.
 bool curveResample = false;
 
+/// Averaging passes over the input points (spec value 2). The app sets more: a
+/// thin line shows the digitizer's position noise (about 0.3-1 pt) as a ragged
+/// edge. Passes beyond the spec ones weigh less where the points lie far apart,
+/// so a fast stroke's corners are not rounded off by the index-based averaging.
+int strokePasses = _smoothingPasses;
+
 /// Point on segment [k]-1..[k] at [t], straight or on the curve.
 List<double> _lerp(List<double> xs, List<double> ys, int k, double t) {
   final x1 = xs[k - 1], y1 = ys[k - 1], x2 = xs[k], y2 = ys[k];
@@ -111,13 +117,22 @@ strokeSamples(
   }
 
   // 3. Smooth x, y and q; ends stay.
-  for (var pass = 0; pass < _smoothingPasses; pass++) {
+  final wt = List<double>.filled(xs.length, _smoothingFactor);
+  for (var pass = 0; pass < strokePasses; pass++) {
+    if (pass >= _smoothingPasses) {
+      // Full weight at a mean gap of 1.5 pt or less, less as the points spread.
+      for (var i = 1; i < xs.length - 1; i++) {
+        final g =
+            (math.sqrt(math.pow(xs[i] - xs[i - 1], 2) + math.pow(ys[i] - ys[i - 1], 2)) +
+                math.sqrt(math.pow(xs[i + 1] - xs[i], 2) + math.pow(ys[i + 1] - ys[i], 2))) /
+            2;
+        wt[i] = g <= 1.5 ? _smoothingFactor : _smoothingFactor * 1.5 / g;
+      }
+    }
     for (final a in [xs, ys, qs, if (sizeOf != null) ms]) {
       final old = List<double>.of(a);
       for (var i = 1; i < a.length - 1; i++) {
-        a[i] =
-            old[i] +
-            _smoothingFactor * ((old[i - 1] + old[i + 1]) / 2 - old[i]);
+        a[i] = old[i] + wt[i] * ((old[i - 1] + old[i + 1]) / 2 - old[i]);
       }
     }
   }

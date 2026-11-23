@@ -782,7 +782,8 @@ class LiveCache {
 
   /// Points a piece is built beyond its own: Catmull-Rom 2, one per two
   /// averaging passes (level = passes), 1 for the sample smoothing; never under 6.
-  static int get margin => math.max(6, 4 + (smoothInUse + 1) ~/ 2);
+  static int get margin =>
+      math.max(6, 2 + strokePasses + (smoothInUse + 1) ~/ 2);
 
   List<Object?>? _key;
   Path _frozen = Path();

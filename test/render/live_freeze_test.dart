@@ -31,10 +31,12 @@ void main() {
   setUpAll(() {
     strokeSpacing = 1.0;
     curveResample = true;
+    strokePasses = 8;
   });
   tearDownAll(() {
     strokeSpacing = 2.0;
     curveResample = false;
+    strokePasses = 2;
   });
 
   test('stamps: the list for n points is the front of the list for n + m', () {
@@ -60,6 +62,40 @@ void main() {
       expect(c.polygons.sublist(0, before.length), before, reason: tool);
       expect(c.polygons.length, greaterThan(before.length), reason: tool);
     }
+  });
+
+  test('more passes: a noisy thin line gets a smoother edge', () {
+    final rnd = math.Random(1);
+    double g() => List.generate(12, (_) => rnd.nextDouble()).reduce((a, b) => a + b) - 6;
+    final pts = [
+      for (var i = 0; i <= 120; i++)
+        [
+          100 + 60 * math.cos(i / 120 * 4.7) + g(),
+          100 + 60 * math.sin(i / 120 * 4.7) + g(),
+          0.5,
+          i * 8,
+        ],
+    ];
+    double rough(int passes) {
+      strokePasses = passes;
+      final poly = strokeOutline(1.5, true, pts);
+      final l = poly.sublist(0, (poly.length - 14) ~/ 2);
+      var sum = 0.0, c = 0;
+      for (var i = 5; i < l.length - 5; i++) {
+        var mx = 0.0, my = 0.0;
+        for (var k = -4; k <= 4; k++) {
+          mx += l[i + k][0] / 9;
+          my += l[i + k][1] / 9;
+        }
+        sum += math.pow(l[i][0] - mx, 2) + math.pow(l[i][1] - my, 2);
+        c++;
+      }
+      return math.sqrt(sum / c);
+    }
+
+    final two = rough(2), eight = rough(8);
+    strokePasses = 8;
+    expect(eight, lessThan(two * 0.6));
   });
 
   test('density changes the steps only, opacity the alpha only', () {
