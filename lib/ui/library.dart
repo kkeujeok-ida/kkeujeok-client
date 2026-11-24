@@ -967,8 +967,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SyncBanner(startInset: widget.headerStartInset),
-                if (ref.watch(authProvider).phase != AuthPhase.signedIn)
-                  _SignInBar(startInset: widget.headerStartInset),
                 if (_selecting)
                   _SelectBar(
                     startInset: widget.headerStartInset,
@@ -1776,51 +1774,6 @@ class _ErrorCard extends StatelessWidget {
 enum _MissingChoice { create, later, signOut }
 
 /// "Drive 준비 중" under the header while the root folder is being prepared.
-/// Shown while the library is open without a sign-in: the notes stay usable,
-/// and signing in starts the sync.
-class _SignInBar extends ConsumerWidget {
-  const _SignInBar({required this.startInset});
-
-  final double startInset;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final auth = ref.watch(authProvider);
-    final checking = auth.phase == AuthPhase.checking;
-    final working = auth.phase == AuthPhase.working;
-    final note = switch (auth.problem) {
-      AuthProblem.denied => l10n.driveDeniedTitle,
-      AuthProblem.network => l10n.networkError,
-      AuthProblem.none => null,
-    };
-    return Padding(
-      padding: EdgeInsetsDirectional.fromSTEB(
-        startInset + KkjTokens.spacing3,
-        KkjTokens.spacing2,
-        KkjTokens.spacing3,
-        0,
-      ),
-      child: Row(
-        children: [
-          if (note != null)
-            Expanded(
-              child: Text(note, style: Theme.of(context).textTheme.bodySmall),
-            )
-          else
-            const Spacer(),
-          OutlinedButton(
-            onPressed: checking || working
-                ? null
-                : ref.read(authProvider.notifier).signIn,
-            child: Text(l10n.signInWithGoogle),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _Preparing extends StatelessWidget {
   const _Preparing();
 

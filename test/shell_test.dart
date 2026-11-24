@@ -40,7 +40,6 @@ Future<LanguageStore> pumpApp(
   List<Override> overrides = const [],
   bool settle = true, // false: a spinner animates and never settles
   bool stubUnsent = true, // false: the test overrides unsentIdsProvider
-  bool stubLocal = true, // false: the test overrides hasLocalDataProvider
 }) async {
   tester.view.physicalSize = Size(width, 2400);
   tester.view.devicePixelRatio = 1;
@@ -76,8 +75,6 @@ Future<LanguageStore> pumpApp(
         // Real file IO does not finish under the fake clock: no unsent notes.
         if (stubUnsent)
           unsentIdsProvider.overrideWithValue(() async => <String>[]),
-        // Real file IO does not finish under the fake clock: a fresh device.
-        if (stubLocal) hasLocalDataProvider.overrideWith((ref) async => false),
         ...overrides,
       ],
       child: const App(),

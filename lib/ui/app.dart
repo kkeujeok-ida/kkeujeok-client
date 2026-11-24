@@ -127,11 +127,9 @@ class _Gate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final phase = ref.watch(authProvider).phase;
     if (phase == AuthPhase.signedIn) return const AccountGate();
-    // Not (yet) signed in: a device with notes opens on them, never blank
-    // while the sign-in is restored. Uploads wait for the sign-in.
-    final local = ref.watch(hasLocalDataProvider);
-    if (local.value == true) return const Shell();
-    if (phase == AuthPhase.checking || !local.hasValue) return const Scaffold();
+    // Signed out always means the sign-in screen, even when the device holds
+    // notes; they stay and come back when the same account signs in again.
+    if (phase == AuthPhase.checking) return const Scaffold();
     return const SignInScreen();
   }
 }

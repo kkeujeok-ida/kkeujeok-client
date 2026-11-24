@@ -477,18 +477,6 @@ class RootFolderNotifier extends Notifier<RootFolderState> {
   }
 }
 
-/// A device that was signed in once has notes of its own: the library opens
-/// on them before (or without) a sign-in (Epic 45). A disconnect clears the
-/// device record, so a fresh start shows sign-in again.
-final hasLocalDataProvider = FutureProvider<bool>((ref) async {
-  ref.watch(authProvider.select((s) => s.phase == AuthPhase.signedOut));
-  try {
-    return (await ref.read(syncDeviceStoreProvider).read()).sub != null;
-  } catch (_) {
-    return false;
-  }
-});
-
 /// Foreground re-checks closer together than this are skipped.
 final rootCheckThrottleProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 30),

@@ -111,13 +111,9 @@ void main() {
         settle: settle,
         noteStore: notes,
         stubUnsent: false,
-        stubLocal: false,
         overrides: [
           ...idleShell(),
           syncDeviceStoreProvider.overrideWithValue(device),
-          hasLocalDataProvider.overrideWith(
-            (ref) async => (await device.read()).sub != null,
-          ),
           unsentIdsProvider.overrideWithValue(() async {
             rec.unsentCalls++;
             await rec.hold?.future;
@@ -189,22 +185,18 @@ void main() {
       expect(rec.discardCalls, 0);
     });
 
-    testWidgets('restore pending: the notes show, not a blank screen', (
-      t,
-    ) async {
+    testWidgets('restore pending: a blank screen, not the library', (t) async {
       gate = FakeAuthGateway(restored: false);
       await pump(t, settle: false);
       await t.pump();
-      await t.pump();
-      expect(find.byType(Shell), findsOneWidget);
-      expect(find.byType(LibraryScreen), findsOneWidget);
+      expect(find.byType(Shell), findsNothing);
     });
 
-    testWidgets('signed out with notes on the device: the library, no '
-        'Drive work', (t) async {
+    testWidgets('signed out with notes on the device: sign-in screen, '
+        'never the library', (t) async {
       gate = FakeAuthGateway(restored: false);
       await pump(t);
-      expect(find.byType(Shell), findsOneWidget);
+      expect(find.byType(Shell), findsNothing);
       expect(find.text('Sign in with Google'), findsOneWidget);
     });
 
