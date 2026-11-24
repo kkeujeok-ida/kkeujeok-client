@@ -7,7 +7,6 @@ import 'library.dart' show libraryRouteObserver;
 import 'kk.dart';
 import 'providers.dart';
 import 'account_gate.dart';
-import 'shell.dart';
 import 'sign_in.dart';
 
 // Generated from kkeujeok-web/design_tokens (symlinked as lib/design_tokens).

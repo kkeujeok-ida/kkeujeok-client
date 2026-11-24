@@ -62,3 +62,28 @@ class PuckPosStore {
     }
   }
 }
+
+/// What draws the tools of a note or a canvas (spec/toolbar-draw.md): keys
+/// `noteDock` and `canvasDock`, `toolbar` (default, also for anything invalid)
+/// or `puck`.
+class DockStyleStore {
+  DockStyleStore(this._prefs);
+  final SharedPreferences? _prefs;
+
+  /// [canvas] picks the key.
+  bool readPuck({required bool canvas}) {
+    try {
+      return _prefs?.getString(_key(canvas)) == 'puck';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> write({required bool canvas, required bool puck}) async {
+    try {
+      await _prefs?.setString(_key(canvas), puck ? 'puck' : 'toolbar');
+    } catch (_) {}
+  }
+
+  static String _key(bool canvas) => canvas ? 'canvasDock' : 'noteDock';
+}

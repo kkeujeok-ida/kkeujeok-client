@@ -2397,6 +2397,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get puckMoveRight => 'Move puck right';
 
   @override
+  String get noteDock => 'Note tool UI';
+
+  @override
+  String get canvasDock => 'Canvas tool UI';
+
+  @override
+  String get dockToolbar => 'Toolbar';
+
+  @override
+  String get dockPuck => 'Puck';
+
+  @override
   String get puckDwell => 'Puck dwell time';
 
   @override

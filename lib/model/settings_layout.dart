@@ -17,7 +17,14 @@ const _sections = <(String, List<String>)>[
   ),
   (
     'tools',
-    ['visibleTools', 'penPalette', 'noteDock', 'canvasDock', 'puckDwell', 'puckReset'],
+    [
+      'visibleTools',
+      'penPalette',
+      'noteDock',
+      'canvasDock',
+      'puckDwell',
+      'puckReset',
+    ],
   ),
   ('support', ['help', 'privacy', 'exportLog', 'penDiag']),
   ('account', ['logOut', 'disconnect']),

@@ -2292,6 +2292,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get puckMoveRight => '퍽 오른쪽으로 이동';
 
   @override
+  String get noteDock => '노트 도구 UI';
+
+  @override
+  String get canvasDock => '캔버스 도구 UI';
+
+  @override
+  String get dockToolbar => '툴바';
+
+  @override
+  String get dockPuck => '퍽';
+
+  @override
   String get puckDwell => '퍽 편집 상태 진입 시간';
 
   @override

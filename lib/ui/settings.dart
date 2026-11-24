@@ -389,38 +389,44 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               Expanded(child: Text(gestureName(g))),
               Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: 48,
-                    maxWidth: 180,
-                  ),
-                  child: DropdownButton<String>(
-                    key: ValueKey('gesture-$g'),
-                    value: current,
-                    isExpanded: true,
-                    onChanged: (a) {
-                      if (a == null) return;
-                      final lost = ref
-                          .read(gestureBindingsProvider.notifier)
-                          .assign(g, a);
-                      if (lost.isEmpty) return;
-                      ScaffoldMessenger.of(context)
-                        ..hideCurrentSnackBar()
-                        ..showSnackBar(
-                          appSnackBar(
-                            content: Text(
-                              l10n.gestureMovedNotice(
-                                actionName(a),
-                                gestureName(lost.first),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minHeight: 48,
+                      maxWidth: 180,
+                    ),
+                    child: DropdownButton<String>(
+                      key: ValueKey('gesture-$g'),
+                      value: current,
+                      isExpanded: true,
+                      onChanged: (a) {
+                        if (a == null) return;
+                        final lost = ref
+                            .read(gestureBindingsProvider.notifier)
+                            .assign(g, a);
+                        if (lost.isEmpty) return;
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            appSnackBar(
+                              content: Text(
+                                l10n.gestureMovedNotice(
+                                  actionName(a),
+                                  gestureName(lost.first),
+                                ),
                               ),
                             ),
+                          );
+                      },
+                      items: [
+                        for (final a in actionsFor(g))
+                          DropdownMenuItem(
+                            value: a,
+                            child: Text(actionName(a)),
                           ),
-                        );
-                    },
-                    items: [
-                      for (final a in actionsFor(g))
-                        DropdownMenuItem(value: a, child: Text(actionName(a))),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -628,6 +634,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'gesturesReset': action(
         l10n.gesturesReset,
         ref.read(gestureBindingsProvider.notifier).reset,
+        color: Kk.colorAccent,
+      ),
+      'noteDock': group<bool>(
+        l10n.noteDock,
+        {false: l10n.dockToolbar, true: l10n.dockPuck},
+        ref.watch(notePuckProvider),
+        ref.read(notePuckProvider.notifier).set,
+      ),
+      'canvasDock': group<bool>(
+        l10n.canvasDock,
+        {false: l10n.dockToolbar, true: l10n.dockPuck},
+        ref.watch(canvasPuckProvider),
+        ref.read(canvasPuckProvider.notifier).set,
       ),
       'puckDwell': Builder(
         builder: (_) {
@@ -775,6 +794,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       for (final g in gestureIds) g: gestureName(g),
       'gesturesReset': l10n.gesturesReset,
       'visibleTools': l10n.visibleToolsTitle,
+      'noteDock': l10n.noteDock,
+      'canvasDock': l10n.canvasDock,
       'puckDwell': l10n.puckDwell,
       'puckReset': l10n.puckReset,
       'penPalette': l10n.palettePenTitle,

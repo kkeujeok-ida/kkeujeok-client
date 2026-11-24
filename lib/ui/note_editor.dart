@@ -1623,7 +1623,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   final _puckKey = GlobalKey<DrawingPuckState>();
 
-  /// The drawing puck of a canvas, in place of the toolbar (Stories 38.2,
+  /// The drawing puck, in place of the toolbar (Stories 38.2,
   /// 38.4): its radial menu runs the same actions as the toolbar buttons.
   Widget _puck(Size win, {required bool canEdit}) {
     final l10n = AppLocalizations.of(context);
@@ -2357,7 +2357,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   PenBubbleAnchor _toolAnchor(GlobalKey key) {
-    if (_isCanvas) return _puckAnchor();
+    if (_usePuck) return _puckAnchor();
     final pos = ref.read(toolbarPosProvider);
     final bar = _barRect(pos, _size, _safe);
     final box = key.currentContext?.findRenderObject() as RenderBox?;
@@ -2398,7 +2398,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_leaving || _pointer != null || _mode != _Mode.none) return;
     // A speech bubble on the tool button; re-read at every layout (rotation).
     PenBubbleAnchor anchor() {
-      if (_isCanvas) return _puckAnchor();
+      if (_usePuck) return _puckAnchor();
       final pos = ref.read(toolbarPosProvider);
       final bar = _barRect(pos, _size, _safe);
       final tool = _slotFocus.context?.findRenderObject() != null
@@ -3230,6 +3230,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   // invalid canvas is viewed only and never written back.
   CanvasMode get _cmode => canvasMode(_history.note);
   bool get _isCanvas => _cmode == CanvasMode.canvas;
+
+  // The device setting for this kind: the puck replaces the toolbar.
+  bool get _usePuck =>
+      ref.read(_isCanvas ? canvasPuckProvider : notePuckProvider);
 
   // A canvas always shows a white ground (spec/canvas.md). Kept by identity so
   // an unchanged page does not repaint.
@@ -6471,7 +6475,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                     ),
                   ),
               // Hidden while the keyboard is open.
-              if (keyboard <= 0 && _isCanvas)
+              if (keyboard <= 0 &&
+                  ref.watch(isCanvas ? canvasPuckProvider : notePuckProvider))
                 _puck(win, canEdit: !readOnly && !locked)
               else if (keyboard <= 0)
                 AnimatedPositioned(

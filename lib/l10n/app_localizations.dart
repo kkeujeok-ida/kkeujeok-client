@@ -4256,6 +4256,30 @@ abstract class AppLocalizations {
   /// **'Move puck right'**
   String get puckMoveRight;
 
+  /// No description provided for @noteDock.
+  ///
+  /// In en, this message translates to:
+  /// **'Note tool UI'**
+  String get noteDock;
+
+  /// No description provided for @canvasDock.
+  ///
+  /// In en, this message translates to:
+  /// **'Canvas tool UI'**
+  String get canvasDock;
+
+  /// No description provided for @dockToolbar.
+  ///
+  /// In en, this message translates to:
+  /// **'Toolbar'**
+  String get dockToolbar;
+
+  /// No description provided for @dockPuck.
+  ///
+  /// In en, this message translates to:
+  /// **'Puck'**
+  String get dockPuck;
+
   /// No description provided for @puckDwell.
   ///
   /// In en, this message translates to:

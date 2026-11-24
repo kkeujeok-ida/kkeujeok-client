@@ -47,6 +47,21 @@ void main() {
     expect(PuckPosStore(await SharedPreferences.getInstance()).read(), isNull);
   });
 
+  test(
+    'dock style: toolbar by default, per kind, junk reads as toolbar',
+    () async {
+      SharedPreferences.setMockInitialValues({'canvasDock': 'nonsense'});
+      final store = DockStyleStore(await SharedPreferences.getInstance());
+      expect(store.readPuck(canvas: false), isFalse);
+      expect(store.readPuck(canvas: true), isFalse);
+      await store.write(canvas: true, puck: true);
+      expect(store.readPuck(canvas: true), isTrue);
+      expect(store.readPuck(canvas: false), isFalse);
+      await store.write(canvas: true, puck: false);
+      expect(store.readPuck(canvas: true), isFalse);
+    },
+  );
+
   test('size text', () {
     expect(puckSizeText(2.4), '2.4');
     expect(puckSizeText(2), '2.0');

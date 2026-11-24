@@ -205,6 +205,31 @@ final puckDwellProvider = NotifierProvider<PuckDwellNotifier, double>(
   PuckDwellNotifier.new,
 );
 
+final dockStyleStoreProvider = Provider<DockStyleStore>(
+  (ref) => DockStyleStore(null),
+);
+
+/// True when the puck replaces the toolbar; the family key is "is canvas".
+class DockPuckNotifier extends Notifier<bool> {
+  DockPuckNotifier(this.canvas);
+  final bool canvas;
+
+  @override
+  bool build() => ref.read(dockStyleStoreProvider).readPuck(canvas: canvas);
+
+  Future<void> set(bool puck) async {
+    state = puck;
+    await ref.read(dockStyleStoreProvider).write(canvas: canvas, puck: puck);
+  }
+}
+
+final notePuckProvider = NotifierProvider<DockPuckNotifier, bool>(
+  () => DockPuckNotifier(false),
+);
+final canvasPuckProvider = NotifierProvider<DockPuckNotifier, bool>(
+  () => DockPuckNotifier(true),
+);
+
 /// Overridden in main() with the opened preferences.
 final toolSizeStoreProvider = Provider<ToolSizeStore>(
   (ref) => ToolSizeStore(null),
