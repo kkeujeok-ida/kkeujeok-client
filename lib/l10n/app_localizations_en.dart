@@ -2397,6 +2397,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get puckMoveRight => 'Move puck right';
 
   @override
+  String get favorites => 'Favorites';
+
+  @override
+  String get favoriteAdd => 'Add to favorites';
+
+  @override
+  String get favoriteRemove => 'Remove from favorites';
+
+  @override
+  String get favoritesEmpty =>
+      'No favorites yet. Tap the star on a note or folder.';
+
+  @override
   String get noteDock => 'Note tool UI';
 
   @override

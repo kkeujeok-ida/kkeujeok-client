@@ -24,6 +24,7 @@ import '../storage/note_store.dart' show NoteSaveException;
 import '../storage/pdf_intake.dart' show PdfImportException, takeSharedPdf;
 import 'folder_colors.dart';
 import 'folder_picker_sheet.dart';
+import 'favorite_star.dart';
 import 'folder_actions.dart';
 import 'folder_sidebar.dart' show NameDialog, showConfirmDialog;
 import '../l10n/app_localizations.dart';
@@ -822,6 +823,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         if (ref.watch(libraryQueryProvider).trim().isEmpty &&
             !local.contains(c.noteId) &&
             !tree.hiddenNotes.contains(c.noteId) &&
+            folder != favoritesFolderId &&
             (folder == null || (tree.noteFolder[c.noteId] ?? 'root') == folder))
           c,
     ];
@@ -846,8 +848,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final sort = ref.watch(librarySortProvider);
     // Story 18.3: subfolders first (not while searching or in "모든 노트"),
     // after the `../` slot of a folder below the top level.
-    final inFolder = folder != null && query.isEmpty;
-    final subfolders = inFolder
+    final inFavorites = folder == favoritesFolderId;
+    final inFolder = folder != null && !inFavorites && query.isEmpty;
+    final favIds = inFavorites
+        ? ref.watch(favoritesProvider)
+        : const <String>[];
+    final subfolders = inFavorites
+        ? (query.isEmpty
+              ? sortFolders([
+                  for (final f in tree.folders)
+                    if (favIds.contains(f.id)) f,
+                ], sort)
+              : const <LibraryFolder>[])
+        : inFolder
         ? sortFolders(tree.childrenOf(folder), sort)
         : const <LibraryFolder>[];
     final up = inFolder && folder != 'root' ? tree.folder(folder) : null;
@@ -923,7 +936,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             style: Theme.of(context).textTheme.bodyMedium,
           ),
         )
-      else if (emptyFolder)
+      else if (emptyFolder && !inFavorites)
         cap(_NewNoteCard(onTap: _newNote)),
       for (final c in remote)
         _RemoteNoteCard(
@@ -979,10 +992,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   _SearchHeader(
                     startInset: widget.headerStartInset,
                     count: entries.length,
-                    title: l10n.library,
+                    title: inFavorites ? l10n.favorites : l10n.library,
                   ),
                 if (root.status == RootStatus.preparing) const _Preparing(),
-                if (emptyFolder && folder != null && folder != 'root')
+                if (emptyFolder && inFavorites)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      widget.headerStartInset + KkjTokens.spacing3,
+                      KkjTokens.spacing2,
+                      KkjTokens.spacing3,
+                      0,
+                    ),
+                    child: Text(
+                      l10n.favoritesEmpty,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  )
+                else if (emptyFolder && folder != null && folder != 'root')
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       widget.headerStartInset + KkjTokens.spacing3,
@@ -1031,8 +1057,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               leftHanded: ref.watch(leftHandedProvider),
               onNewNote: _newNote,
               onNewCanvas: _newCanvas,
-              onNewFolder: () =>
-                  createFolderDialog(context, ref, folder ?? 'root'),
+              onNewFolder: () => createFolderDialog(
+                context,
+                ref,
+                inFavorites ? 'root' : folder ?? 'root',
+              ),
             ),
           ),
           // Offline notice (UX-DR40): floats at the top right, so it neither
@@ -1366,7 +1395,11 @@ class _CardThumb extends StatelessWidget {
                   horizontal: KkjTokens.spacing2,
                   vertical: KkjTokens.spacing1,
                 ),
-                child: Icon(Icons.draw_outlined, size: 16, color: Kk.colorInkPrimary),
+                child: Icon(
+                  Icons.draw_outlined,
+                  size: 16,
+                  color: Kk.colorInkPrimary,
+                ),
               ),
             ),
           ),
@@ -1556,6 +1589,12 @@ class _NoteCardState extends ConsumerState<_NoteCard> {
             ],
           ),
         ),
+        if (!widget.selecting)
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            child: FavoriteStar(entry.noteId),
+          ),
         if (widget.selecting)
           PositionedDirectional(
             top: KkjTokens.spacing2,
@@ -1612,6 +1651,8 @@ class _NoteCardState extends ConsumerState<_NoteCard> {
             widget.onAction(_NoteAction.cover),
         CustomSemanticsAction(label: l.noteDelete): () =>
             widget.onAction(_NoteAction.delete),
+        CustomSemanticsAction(label: l.favorites): () =>
+            ref.read(favoritesProvider.notifier).toggle(entry.noteId),
       },
       child: InkWell(
         onTap: onTap,
@@ -2251,6 +2292,12 @@ class _FolderCard extends ConsumerWidget {
           child: Stack(
             children: [
               body,
+              if (!selecting)
+                PositionedDirectional(
+                  top: 0,
+                  start: 0,
+                  child: FavoriteStar(folder.id),
+                ),
               if (selecting)
                 PositionedDirectional(
                   top: KkjTokens.spacing2,
@@ -2283,6 +2330,8 @@ class _FolderCard extends ConsumerWidget {
         CustomSemanticsAction(label: l.folderColor): () =>
             _pickColor(context, ref),
         CustomSemanticsAction(label: l.folderDelete): onDelete,
+        CustomSemanticsAction(label: l.favorites): () =>
+            ref.read(favoritesProvider.notifier).toggle(folder.id),
       },
       child: LongPressDraggable<Object>(
         data: folder,

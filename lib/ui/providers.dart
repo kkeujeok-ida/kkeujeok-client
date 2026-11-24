@@ -60,7 +60,9 @@ import '../storage/hint_store.dart';
 import '../storage/gesture_store.dart';
 import '../storage/tool_size_store.dart';
 import '../storage/left_handed_store.dart';
+import '../storage/favorites_store.dart';
 import '../storage/puck_pos_store.dart';
+import '../model/favorites.dart';
 import '../model/smooth.dart';
 import '../storage/smooth_store.dart';
 import '../storage/straighten_store.dart';
@@ -204,6 +206,28 @@ class PuckDwellNotifier extends Notifier<double> {
 final puckDwellProvider = NotifierProvider<PuckDwellNotifier, double>(
   PuckDwellNotifier.new,
 );
+
+final favoritesStoreProvider = Provider<FavoritesStore>(
+  (ref) => FavoritesStore(null),
+);
+
+/// The starred note and folder ids of this device (spec/favorites.md).
+class FavoritesNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() => ref.read(favoritesStoreProvider).read();
+
+  void toggle(String id) {
+    state = favoritesToggle(state, id);
+    ref.read(favoritesStoreProvider).write(state);
+  }
+}
+
+final favoritesProvider = NotifierProvider<FavoritesNotifier, List<String>>(
+  FavoritesNotifier.new,
+);
+
+/// The sidebar's "Favorites" place: a pseudo folder id of [currentFolderProvider].
+const favoritesFolderId = 'favorites!';
 
 final dockStyleStoreProvider = Provider<DockStyleStore>(
   (ref) => DockStyleStore(null),
@@ -770,7 +794,7 @@ final folderTreeProvider =
 final effectiveFolderProvider = Provider.autoDispose<String?>((ref) {
   final cur = ref.watch(currentFolderProvider);
   final view = ref.watch(folderTreeProvider).value;
-  if (cur == null || cur == 'root') return cur;
+  if (cur == null || cur == 'root' || cur == favoritesFolderId) return cur;
   return view != null && view.has(cur) ? cur : 'root';
 });
 
@@ -1587,7 +1611,7 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     // A note made while a folder is open goes into it (its upload puts it
     // there); a folder that is gone means the top level.
     String? folder = ref.read(currentFolderProvider);
-    if (folder == 'root') folder = null;
+    if (folder == 'root' || folder == favoritesFolderId) folder = null;
     if (folder != null) {
       try {
         final service = ref.read(folderServiceProvider);

@@ -10,6 +10,7 @@ import 'storage/hint_store.dart';
 import 'storage/gesture_store.dart';
 import 'storage/tool_size_store.dart';
 import 'storage/left_handed_store.dart';
+import 'storage/favorites_store.dart';
 import 'storage/puck_pos_store.dart';
 import 'storage/smooth_store.dart';
 import 'storage/straighten_store.dart';
@@ -53,6 +54,7 @@ Future<void> main() async {
       puckPosStoreProvider.overrideWithValue(PuckPosStore(prefs)),
       puckDwellStoreProvider.overrideWithValue(PuckDwellStore(prefs)),
       dockStyleStoreProvider.overrideWithValue(DockStyleStore(prefs)),
+      favoritesStoreProvider.overrideWithValue(FavoritesStore(prefs)),
       gestureStoreProvider.overrideWithValue(GestureStore(prefs)),
       toolSizeStoreProvider.overrideWithValue(ToolSizeStore(prefs)),
       straightenStoreProvider.overrideWithValue(StraightenStore(prefs)),

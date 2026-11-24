@@ -2292,6 +2292,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get puckMoveRight => '퍽 오른쪽으로 이동';
 
   @override
+  String get favorites => '즐겨찾기';
+
+  @override
+  String get favoriteAdd => '즐겨찾기에 추가';
+
+  @override
+  String get favoriteRemove => '즐겨찾기에서 제거';
+
+  @override
+  String get favoritesEmpty => '아직 즐겨찾기가 없습니다. 노트나 폴더의 별을 눌러 보세요.';
+
+  @override
   String get noteDock => '노트 도구 UI';
 
   @override

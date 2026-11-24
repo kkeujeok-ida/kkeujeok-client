@@ -122,4 +122,19 @@ void main() {
     }
     expect(ProviderContainer().read(currentFolderProvider), 'root');
   });
+
+  test(
+    'Favorites shows only the starred notes, and the search narrows them',
+    () async {
+      final c = await make();
+      c.read(currentFolderProvider.notifier).select(favoritesFolderId);
+      expect(ids(c), isEmpty);
+      c.read(favoritesProvider.notifier).toggle(_id(2));
+      c.read(favoritesProvider.notifier).toggle(_id(3));
+      c.read(favoritesProvider.notifier).toggle('a-folder-id');
+      expect(ids(c), [_id(3), _id(2)]); // name A to Z: Abc, Note 2
+      c.read(libraryQueryProvider.notifier).set('note');
+      expect(ids(c), [_id(2)]);
+    },
+  );
 }

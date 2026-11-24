@@ -107,6 +107,25 @@ class _SectionState extends ConsumerState<FolderSidebarSection> {
         ),
         _RowFrame(
           depth: 0,
+          selected: cur == favoritesFolderId,
+          label: l10n.favorites,
+          onTap: () => _select(favoritesFolderId),
+          child: Row(
+            children: [
+              const SizedBox(width: KkjTokens.spacingHitMinAndroid),
+              Icon(
+                Icons.star_border,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: KkjTokens.spacing3),
+              Expanded(
+                child: Text(l10n.favorites, style: theme.textTheme.bodyMedium),
+              ),
+            ],
+          ),
+        ),
+        _RowFrame(
+          depth: 0,
           selected: cur == 'root',
           label: l10n.folderTopLevel,
           // Folders start folded: only Home shows; a tap opens it (again: folds).

@@ -4256,6 +4256,30 @@ abstract class AppLocalizations {
   /// **'Move puck right'**
   String get puckMoveRight;
 
+  /// No description provided for @favorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get favorites;
+
+  /// No description provided for @favoriteAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to favorites'**
+  String get favoriteAdd;
+
+  /// No description provided for @favoriteRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from favorites'**
+  String get favoriteRemove;
+
+  /// No description provided for @favoritesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorites yet. Tap the star on a note or folder.'**
+  String get favoritesEmpty;
+
   /// No description provided for @noteDock.
   ///
   /// In en, this message translates to:

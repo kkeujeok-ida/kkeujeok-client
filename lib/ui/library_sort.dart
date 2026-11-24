@@ -54,18 +54,28 @@ final visibleEntriesProvider = Provider.autoDispose<List<LibraryEntry>>((ref) {
   final folder = ref.watch(effectiveFolderProvider);
   final tree = ref.watch(folderTreeProvider).value ?? const FolderView();
   final q = libraryKey(libraryTrim(ref.watch(libraryQueryProvider)));
+  final fav = folder == favoritesFolderId
+      ? ref.watch(favoritesProvider).toSet()
+      : null;
+  bool shown(LibraryEntry e) {
+    if (fav != null) {
+      return fav.contains(e.noteId) &&
+          (q.isEmpty || e.readable && libraryKey(e.note!.title).contains(q));
+    }
+    if (q.isEmpty) {
+      return folder == null ||
+          (folder == 'root' ? e.folderId == null : e.folderId == folder);
+    }
+    return e.readable &&
+        (folder == null ||
+            folder == 'root' ||
+            (e.folderId != null && tree.isInside(e.folderId!, folder))) &&
+        libraryKey(e.note!.title).contains(q);
+  }
+
   return sortEntries([
     for (final e in ref.watch(libraryProvider).value ?? const <LibraryEntry>[])
-      if (q.isEmpty
-          ? folder == null ||
-                (folder == 'root' ? e.folderId == null : e.folderId == folder)
-          : e.readable &&
-                (folder == null ||
-                    folder == 'root' ||
-                    (e.folderId != null &&
-                        tree.isInside(e.folderId!, folder))) &&
-                libraryKey(e.note!.title).contains(q))
-        e,
+      if (shown(e)) e,
   ], ref.watch(librarySortProvider));
 });
 
