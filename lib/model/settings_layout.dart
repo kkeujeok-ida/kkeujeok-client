@@ -15,12 +15,17 @@ const _sections = <(String, List<String>)>[
       'gesturesReset',
     ],
   ),
-  ('tools', ['visibleTools', 'penPalette', 'puckDwell', 'puckReset']),
+  (
+    'tools',
+    ['visibleTools', 'penPalette', 'noteDock', 'canvasDock', 'puckDwell', 'puckReset'],
+  ),
   ('support', ['help', 'privacy', 'exportLog', 'penDiag']),
   ('account', ['logOut', 'disconnect']),
 ];
 
-/// Shown sections in order; `account` needs [signedIn], `penDiag` is Android only.
+const _androidOnly = {'penDiag', 'noteDock', 'canvasDock'};
+
+/// Shown sections in order; `account` needs [signedIn], `penDiag`, `noteDock`, `canvasDock` are Android only.
 List<({String id, List<String> items})> settingsSections({
   required bool signedIn,
   required String platform,
@@ -31,7 +36,7 @@ List<({String id, List<String> items})> settingsSections({
         id: id,
         items: [
           for (final i in items)
-            if (i != 'penDiag' || platform == 'android') i,
+            if (!_androidOnly.contains(i) || platform == 'android') i,
         ],
       ),
 ];

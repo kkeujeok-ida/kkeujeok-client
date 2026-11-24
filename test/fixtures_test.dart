@@ -45,6 +45,7 @@ import 'package:kkeujeok/model/pressure_curve.dart';
 import 'package:kkeujeok/ui/pen_toolbar.dart'
     show PenBubbleAnchor, penColorName, placePenBubble;
 import 'package:kkeujeok/model/select.dart';
+import 'package:kkeujeok/model/favorites.dart';
 import 'package:kkeujeok/model/settings_layout.dart';
 import 'package:kkeujeok/model/smooth.dart';
 import 'package:kkeujeok/model/text_layout.dart';
@@ -1651,6 +1652,24 @@ final Map<String, void Function(Case)> runners = {
         fingerWrites: i['fingerWrites'] as bool,
         tool: i['tool'] as String,
         onTarget: i['onTarget'] as bool,
+      ),
+    }, c['expected']);
+  },
+  'favorites.toggle': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same({
+      'favorites': favoritesToggle(
+        (i['favorites'] as List).cast<String>(),
+        i['id'] as String,
+      ),
+    }, c['expected']);
+  },
+  'favorites.list': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same({
+      'ids': favoritesList(
+        (i['favorites'] as List).cast<String>(),
+        (i['existing'] as List).cast<String>(),
       ),
     }, c['expected']);
   },
