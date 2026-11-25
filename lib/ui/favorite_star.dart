@@ -7,9 +7,12 @@ import 'providers.dart';
 /// The star of a note or folder card (spec/favorites.md): empty, filled when
 /// the id is a favorite. 48 dp touch area.
 class FavoriteStar extends ConsumerWidget {
-  const FavoriteStar(this.id, {super.key});
+  const FavoriteStar(this.id, {this.small = false, super.key});
 
   final String id;
+
+  /// 28 dp box with a 16 dp star, same as the small ⋯ button of a card.
+  final bool small;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -21,9 +24,11 @@ class FavoriteStar extends ConsumerWidget {
       isSelected: on,
       onPressed: () => ref.read(favoritesProvider.notifier).toggle(id),
       style: IconButton.styleFrom(
-        backgroundColor: scheme.surface.withValues(alpha: 0.7),
-        minimumSize: const Size(48, 48),
+        minimumSize: small ? const Size(28, 28) : const Size(48, 48),
+        padding: small ? EdgeInsets.zero : null,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
+      iconSize: small ? 16 : null,
       icon: const Icon(Icons.star_border),
       selectedIcon: Icon(Icons.star, color: scheme.primary),
     );

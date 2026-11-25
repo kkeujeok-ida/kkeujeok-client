@@ -1556,59 +1556,75 @@ class _NoteCardState extends ConsumerState<_NoteCard> {
       ),
       label: label,
     );
-    final picked = Stack(
-      children: [
-        _DropFrame(highlight: widget.selected, child: thumb),
-        PositionedDirectional(
-          top: 0,
-          end: 0,
-          child: PopupMenuButton<_NoteAction>(
-            key: _menu,
-            offset: handedMenu(ref.watch(leftHandedProvider), 48).offset,
-            constraints: handedMenu(
-              ref.watch(leftHandedProvider),
-              48,
-            ).constraints,
-            tooltip: l.moreMenu,
-            icon: const Icon(Icons.more_horiz),
-            onSelected: widget.onAction,
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: _NoteAction.rename,
-                child: Text(l.noteRename),
+    final picked = LayoutBuilder(
+      builder: (context, box) {
+        final small = box.maxWidth < 120;
+        return Stack(
+          children: [
+            _DropFrame(highlight: widget.selected, child: thumb),
+            PositionedDirectional(
+              top: 0,
+              end: 0,
+              child: PopupMenuButton<_NoteAction>(
+                key: _menu,
+                offset: handedMenu(ref.watch(leftHandedProvider), 48).offset,
+                constraints: handedMenu(
+                  ref.watch(leftHandedProvider),
+                  48,
+                ).constraints,
+                tooltip: l.moreMenu,
+                // `child` instead of `icon`: an icon button keeps a 48dp target.
+                // ignore: sort_child_properties_last
+                child: small
+                    ? const SizedBox.square(
+                        dimension: 28,
+                        child: Icon(Icons.more_horiz, size: 16),
+                      )
+                    : null,
+                icon: small ? null : const Icon(Icons.more_horiz),
+                onSelected: widget.onAction,
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: _NoteAction.rename,
+                    child: Text(l.noteRename),
+                  ),
+                  PopupMenuItem(
+                    value: _NoteAction.move,
+                    child: Text(l.noteMove),
+                  ),
+                  PopupMenuItem(
+                    value: _NoteAction.cover,
+                    child: Text(l.noteChangeCover),
+                  ),
+                  PopupMenuItem(
+                    value: _NoteAction.delete,
+                    child: Text(l.noteDelete),
+                  ),
+                ],
               ),
-              PopupMenuItem(value: _NoteAction.move, child: Text(l.noteMove)),
-              PopupMenuItem(
-                value: _NoteAction.cover,
-                child: Text(l.noteChangeCover),
-              ),
-              PopupMenuItem(
-                value: _NoteAction.delete,
-                child: Text(l.noteDelete),
-              ),
-            ],
-          ),
-        ),
-        if (!widget.selecting)
-          PositionedDirectional(
-            top: 0,
-            start: 0,
-            child: FavoriteStar(entry.noteId),
-          ),
-        if (widget.selecting)
-          PositionedDirectional(
-            top: KkjTokens.spacing2,
-            start: KkjTokens.spacing2,
-            child: Icon(
-              widget.selected
-                  ? Icons.check_circle
-                  : Icons.radio_button_unchecked,
-              color: widget.selected
-                  ? theme.colorScheme.primary
-                  : Kk.colorInkSecondary,
             ),
-          ),
-      ],
+            if (!widget.selecting)
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                child: FavoriteStar(entry.noteId, small: small),
+              ),
+            if (widget.selecting)
+              PositionedDirectional(
+                top: KkjTokens.spacing2,
+                start: KkjTokens.spacing2,
+                child: Icon(
+                  widget.selected
+                      ? Icons.check_circle
+                      : Icons.radio_button_unchecked,
+                  color: widget.selected
+                      ? theme.colorScheme.primary
+                      : Kk.colorInkSecondary,
+                ),
+              ),
+          ],
+        );
+      },
     );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2238,6 +2254,12 @@ class _FolderCard extends ConsumerWidget {
               end: 0,
               child: menuButton(small: box.maxWidth < 120),
             ),
+            if (!selecting)
+              PositionedDirectional(
+                top: 0,
+                start: 0,
+                child: FavoriteStar(folder.id, small: box.maxWidth < 120),
+              ),
           ],
         ),
       ),
@@ -2292,12 +2314,6 @@ class _FolderCard extends ConsumerWidget {
           child: Stack(
             children: [
               body,
-              if (!selecting)
-                PositionedDirectional(
-                  top: 0,
-                  start: 0,
-                  child: FavoriteStar(folder.id),
-                ),
               if (selecting)
                 PositionedDirectional(
                   top: KkjTokens.spacing2,
