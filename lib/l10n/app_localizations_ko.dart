@@ -628,6 +628,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get conflictNotificationChannel => '충돌';
 
   @override
+  String get syncNotificationTitle => '동기화 중';
+
+  @override
+  String get syncNotificationChannel => '동기화';
+
+  @override
   String get conflictSheetTitle => '두 기기에서 고친 페이지가 있어요';
 
   @override

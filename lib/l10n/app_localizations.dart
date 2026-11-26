@@ -1262,6 +1262,18 @@ abstract class AppLocalizations {
   /// **'Conflicts'**
   String get conflictNotificationChannel;
 
+  /// No description provided for @syncNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing'**
+  String get syncNotificationTitle;
+
+  /// No description provided for @syncNotificationChannel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get syncNotificationChannel;
+
   /// No description provided for @conflictSheetTitle.
   ///
   /// In en, this message translates to:

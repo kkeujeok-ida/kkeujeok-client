@@ -23,6 +23,11 @@ class FakeNotifier implements ConflictNotifier {
   @override
   Future<bool> isGranted() async => granted;
 
+  final syncs = <bool>[];
+
+  @override
+  Future<void> syncing(bool on) async => syncs.add(on);
+
   @override
   Future<bool> requestPermission() async {
     requests++;

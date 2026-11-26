@@ -9,6 +9,7 @@ import 'note_uploader.dart';
 import 'open_note.dart';
 import 'sync_log.dart';
 import 'sync_rules.dart';
+import 'unsent.dart';
 
 /// A per-note `upload.lease` file (`<owner token>:<milliseconds>:<pid>`), so the
 /// app and the WorkManager task never upload one note together.
@@ -167,6 +168,7 @@ class UploadCoordinator {
     required this.online,
     required this.schedule,
     this.receive,
+    this.syncNotice,
   });
 
   final NoteStore store;
@@ -183,6 +185,25 @@ class UploadCoordinator {
 
   /// Asks Drive for remote changes (`changes.list`), for [syncNow].
   final Future<void> Function()? receive;
+
+  /// Shows (true) or removes the "syncing" notification.
+  final Future<void> Function(bool)? syncNotice;
+  var _uploading = 0;
+
+  Future<void> _notice(bool on) async {
+    try {
+      await syncNotice?.call(on);
+    } catch (_) {}
+  }
+
+  Future<T> _noticed<T>(Future<T> Function() body) async {
+    if (_uploading++ == 0) await _notice(true);
+    try {
+      return await body();
+    } finally {
+      if (--_uploading == 0) await _notice(false);
+    }
+  }
 
   /// Set by the open editor: waits until its save queue is on disk.
   Future<void> Function()? flushOpen;
@@ -277,9 +298,9 @@ class UploadCoordinator {
         return;
       }
       try {
-        final o = recover
-            ? await uploader.resume(noteId)
-            : await uploader.upload(noteId);
+        final o = await _noticed(
+          () => recover ? uploader.resume(noteId) : uploader.upload(noteId),
+        );
         if (o == UploadOutcome.failed &&
             (await store.readSync(noteId)).info.lastError?['class'] ==
                 'backoff') {
@@ -364,6 +385,13 @@ class UploadCoordinator {
   /// The app went to the background: the open note's queue is flushed, then
   /// every unsent note, the open one too, is uploaded.
   Future<void> appBackgrounded() async {
+    // First, so a task is waiting even if the process dies during the upload.
+    // The open note counts without a look: its last strokes may be unsaved.
+    // The await also lets the editor's own lifecycle observer commit typed
+    // text before the flush below.
+    if (flushOpen != null || (await unsentNoteIds(store))?.isEmpty != true) {
+      await _schedule();
+    }
     try {
       await flushOpen?.call();
     } catch (_) {}
@@ -420,7 +448,7 @@ class UploadCoordinator {
       if (!await allowed() || !await online()) return null;
       if (!await lease.acquire(noteId)) return null;
       try {
-        return await uploader.uploadVerified(noteId);
+        return await _noticed(() => uploader.uploadVerified(noteId));
       } finally {
         await lease.release(noteId);
       }

@@ -855,6 +855,7 @@ final uploadCoordinatorProvider = Provider<UploadCoordinator>(
     online: ref.read(networkProbeProvider),
     schedule: ref.read(backgroundSchedulerProvider),
     receive: () => ref.read(noteReceiverProvider).check(),
+    syncNotice: ref.read(conflictNotifierProvider).syncing,
   ),
 );
 

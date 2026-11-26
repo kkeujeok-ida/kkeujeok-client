@@ -305,6 +305,8 @@
   "conflictPageSemantics": "Read-only, page edited on both devices",
   "conflictNotificationTitle": "A page was edited on both devices",
   "conflictNotificationChannel": "Conflicts",
+  "syncNotificationTitle": "Syncing",
+  "syncNotificationChannel": "Sync",
   "conflictSheetTitle": "Pages edited on both devices",
   "conflictSheetProgress": "Page {page} · {i}/{total}",
   "@conflictSheetProgress": {

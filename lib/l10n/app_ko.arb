@@ -258,6 +258,8 @@
   "conflictPageSemantics": "읽기 전용, 두 기기에서 고친 페이지",
   "conflictNotificationTitle": "두 기기에서 고친 페이지가 있어요",
   "conflictNotificationChannel": "충돌",
+  "syncNotificationTitle": "동기화 중",
+  "syncNotificationChannel": "동기화",
   "conflictSheetTitle": "두 기기에서 고친 페이지가 있어요",
   "conflictSheetProgress": "{page}페이지 · {i}/{total}",
   "@conflictSheetProgress": {

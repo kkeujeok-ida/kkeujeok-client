@@ -96,6 +96,33 @@ void main() {
     },
   );
 
+  test(
+    'the task is registered before the upload; the notice follows',
+    () async {
+      await env.save(makeNote());
+      final events = <String>[];
+      final c = UploadCoordinator(
+        store: env.store,
+        uploader: env.uploader(),
+        openNote: open,
+        lease: UploadLease(env.data, () => now),
+        log: env.log,
+        allowed: () async => true,
+        online: () async => true,
+        schedule: () async =>
+            events.add('schedule:${env.drive.uploads.length}'),
+        syncNotice: (on) async => events.add('notice:$on'),
+      );
+      await c.appBackgrounded();
+      expect(events, ['schedule:0', 'notice:true', 'notice:false']);
+    },
+  );
+
+  test('the open mark of a dead process does not count', () async {
+    await OpenNote(env.data.rootDir, processId: -1).set(noteId);
+    expect(await open.read(), isNull);
+  });
+
   test('a note with no changes does not schedule anything', () async {
     env.online = false;
     await coordinator.appBackgrounded();
@@ -319,13 +346,16 @@ void main() {
     });
   });
 
-  test('a deleted note is sent, trashed on Drive and removed locally', () async {
-    await env.save(makeNote());
-    await coordinator.deleteNote(noteId);
-    expect(env.drive.uploads, hasLength(1));
-    expect(env.drive.calls.last, contains('update'));
-    expect(await env.store.read(noteId), isNull);
-  });
+  test(
+    'a deleted note is sent, trashed on Drive and removed locally',
+    () async {
+      await env.save(makeNote());
+      await coordinator.deleteNote(noteId);
+      expect(env.drive.uploads, hasLength(1));
+      expect(env.drive.calls.last, contains('update'));
+      expect(await env.store.read(noteId), isNull);
+    },
+  );
 
   test('a note deleted offline is hidden and trashed when connected', () async {
     await env.save(makeNote());

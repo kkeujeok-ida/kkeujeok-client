@@ -12,6 +12,7 @@ import '../storage/note_data.dart';
 import '../storage/asset_store.dart';
 import '../storage/note_store.dart';
 import '../storage/session_hint.dart';
+import '../storage/sync_info.dart';
 import '../storage/sync_device_store.dart';
 import 'conflict_notifier.dart';
 import 'merge_step.dart';
@@ -42,11 +43,11 @@ Future<bool> deviceOnline() async {
 void backgroundUploadDispatcher() {
   Workmanager().executeTask((task, input) async {
     try {
-      await runBackgroundUpload();
+      // False: WorkManager runs it again, with backoff.
+      return await runBackgroundUpload();
     } catch (_) {
-      // Notes keep their state on disk; the next trigger repeats.
+      return false;
     }
-    return true;
   });
 }
 
@@ -56,15 +57,15 @@ Future<void> initBackgroundUpload() async {
   await Workmanager().initialize(backgroundUploadDispatcher);
 }
 
-/// One unique task that waits for a network; asking again while one is
-/// pending changes nothing.
+/// One unique task that waits for a network; asking again replaces it, so a
+/// long retry backoff starts over.
 Future<void> scheduleBackgroundUpload() async {
   if (!Platform.isAndroid) return;
   await Workmanager().registerOneOffTask(
     _uniqueName,
     _taskName,
     constraints: Constraints(networkType: NetworkType.connected),
-    existingWorkPolicy: ExistingWorkPolicy.keep,
+    existingWorkPolicy: ExistingWorkPolicy.replace,
   );
 }
 
@@ -74,7 +75,9 @@ Future<void> scheduleBackgroundUpload() async {
 /// The gate: this device is signed in, the local data is that account's, the
 /// root folder is known and still alive on Drive (a trashed or deleted root
 /// is left to the app, which asks the person).
-Future<void> runBackgroundUpload({
+///
+/// False when a note that can still be sent is left, so the task is retried.
+Future<bool> runBackgroundUpload({
   SharedPreferences? prefs,
   NoteData? data,
   DriveClient? drive,
@@ -83,13 +86,13 @@ Future<void> runBackgroundUpload({
 }) async {
   final hint = SessionHint(prefs ?? await SharedPreferences.getInstance());
   final saved = hint.account;
-  if (!hint.signedIn || saved == null) return;
+  if (!hint.signedIn || saved == null) return true;
 
   final noteData = data ?? NoteData();
   final device = SyncDeviceStore(noteData);
   final d = await device.read();
   final rootId = d.rootFolderId;
-  if (rootId == null || d.sub != saved.sub) return;
+  if (rootId == null || d.sub != saved.sub) return true;
 
   final store = NoteStore(noteData);
   final log = SyncLog(noteData.rootDir, DateTime.now);
@@ -101,13 +104,16 @@ Future<void> runBackgroundUpload({
       );
 
   bool? alive;
+  var rootGone = false;
   Future<bool> rootAlive() async {
     if (alive != null) return alive!;
     try {
       alive = !(await client.get(rootId, fields: 'id,trashed')).trashed;
+      rootGone = !alive!;
     } on DriveError catch (e) {
       alive = false;
       if (e.kind == 'http' && e.status == 404) {
+        rootGone = true;
         await log.append('error', {
           'class': 'deleted',
           'status': 404,
@@ -123,6 +129,7 @@ Future<void> runBackgroundUpload({
 
   final probe = online ?? deviceOnline;
   final lease = UploadLease(noteData, DateTime.now);
+  final tell = notifier ?? LocalConflictNotifier();
   final uploader = NoteUploader(
     store: store,
     drive: client,
@@ -147,14 +154,34 @@ Future<void> runBackgroundUpload({
     allowed: rootAlive,
     online: probe,
     schedule: () async {}, // already running
+    syncNotice: tell.syncing,
   );
   final before = await _unresolved(store);
   try {
     await coordinator.uploadUnsent();
   } finally {
     // A conflict recorded before a failure is still told.
-    await _notifyConflicts(before, store, notifier ?? LocalConflictNotifier());
+    await _notifyConflicts(before, store, tell);
   }
+  return rootGone || !await _sendable(store);
+}
+
+/// Whether a note is left that a later run could send: also the open one this
+/// run skipped. An `error` other than a lost network waits for the app.
+Future<bool> _sendable(NoteStore store) async {
+  for (final id in await store.ids()) {
+    try {
+      final s = await store.readSync(id);
+      if ((s.hasUnsent ||
+              s.info.pendingVerify != null ||
+              s.info.pendingTrash) &&
+          (s.info.state != SyncState.error ||
+              s.info.lastError?['class'] == 'backoff')) {
+        return true;
+      }
+    } catch (_) {}
+  }
+  return false;
 }
 
 /// Unresolved conflict count of every note; a note that cannot be read is

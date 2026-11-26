@@ -18,6 +18,10 @@ abstract interface class ConflictNotifier {
   /// saved ([askConflictPermissionOnce]).
   Future<void> show(String noteId);
 
+  /// Shows or removes the "syncing" notification of a running upload; only
+  /// when the permission is already there.
+  Future<void> syncing(bool on);
+
   /// Note ids of notifications the person tapped while the app runs.
   Stream<String> get taps;
 
@@ -28,21 +32,28 @@ abstract interface class ConflictNotifier {
 const _askedKey = 'conflictNotifyAsked';
 const _titleKey = 'conflictNotifyTitle';
 const _channelKey = 'conflictNotifyChannel';
+const _syncTitleKey = 'syncNotifyTitle';
+const _syncChannelKey = 'syncNotifyChannel';
+const _syncId = 0x5359; // one for all uploads
 
-/// Asks for the permission once: the first time a conflict is shown in the
-/// foreground. The answer is not kept; a refusal is final (the person can
-/// change it in the system settings). Also keeps the texts the background
-/// notification uses, as it has no UI language of its own. Never throws.
+/// Asks for the permission once: the first time the upload gate opens or a
+/// conflict is shown in the foreground. The answer is not kept; a refusal is final (the person can
+/// change it in the system settings). Also keeps the texts the notifications
+/// use, as the background has no UI language of its own. Never throws.
 Future<void> askConflictPermissionOnce(
   ConflictNotifier notifier, {
   required String title,
   required String channel,
+  String? syncTitle,
+  String? syncChannel,
   SharedPreferences? prefs,
 }) async {
   try {
     final p = prefs ?? await SharedPreferences.getInstance();
     await p.setString(_titleKey, title);
     await p.setString(_channelKey, channel);
+    if (syncTitle != null) await p.setString(_syncTitleKey, syncTitle);
+    if (syncChannel != null) await p.setString(_syncChannelKey, syncChannel);
     if (p.getBool(_askedKey) ?? false) return;
     await p.setBool(_askedKey, true);
     await notifier.requestPermission();
@@ -111,6 +122,34 @@ class LocalConflictNotifier implements ConflictNotifier {
         ),
       ),
       payload: noteId,
+    );
+  }
+
+  @override
+  Future<void> syncing(bool on) async {
+    if (!Platform.isAndroid) return;
+    await _init();
+    if (!on) return _plugin.cancel(id: _syncId);
+    if (!await isGranted()) return;
+    final p = await SharedPreferences.getInstance();
+    await _plugin.show(
+      id: _syncId,
+      title: p.getString(_syncTitleKey) ?? 'Syncing',
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          'sync',
+          p.getString(_syncChannelKey) ?? 'Sync',
+          importance: Importance.low,
+          priority: Priority.low,
+          ongoing: true,
+          showProgress: true,
+          indeterminate: true,
+          onlyAlertOnce: true,
+          // shortcut: a killed process cannot remove it, so it expires; an
+          // upload over 10 min loses it. A foreground service if that matters.
+          timeoutAfter: 10 * 60 * 1000,
+        ),
+      ),
     );
   }
 

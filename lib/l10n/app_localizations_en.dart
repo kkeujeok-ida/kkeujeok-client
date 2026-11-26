@@ -677,6 +677,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conflictNotificationChannel => 'Conflicts';
 
   @override
+  String get syncNotificationTitle => 'Syncing';
+
+  @override
+  String get syncNotificationChannel => 'Sync';
+
+  @override
   String get conflictSheetTitle => 'Pages edited on both devices';
 
   @override

@@ -133,6 +133,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         // `ref.listen` does not fire for a value that is already there: a
         // root that is ready at the first build opens the upload gate here.
         if (status == RootStatus.ready) {
+          _askNotifyPermission();
           unawaited(ref.read(uploadCoordinatorProvider).rootReady());
           _receive.kick(force: true);
         }
@@ -741,8 +742,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     unawaited(notifier.reload());
   }
 
-  /// The first conflict shown in the foreground asks for the permission of
-  /// the background notification, once (UX-DR66).
+  /// Asks for the notification permission once, when the upload gate opens or
+  /// a conflict is first shown, and keeps the notification texts (UX-DR66).
   void _askNotifyPermission() {
     final state = WidgetsBinding.instance.lifecycleState;
     if (state != null && state != AppLifecycleState.resumed) return;
@@ -752,6 +753,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         ref.read(conflictNotifierProvider),
         title: l.conflictNotificationTitle,
         channel: l.conflictNotificationChannel,
+        syncTitle: l.syncNotificationTitle,
+        syncChannel: l.syncNotificationChannel,
       ),
     );
   }
@@ -787,6 +790,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       if (next.status == RootStatus.missing) _askMissing();
       if (next.status == RootStatus.ready && prev?.status != RootStatus.ready) {
         // The upload gate just opened: app start recovery, then what waited.
+        _askNotifyPermission();
         unawaited(ref.read(uploadCoordinatorProvider).rootReady());
         _receive.kick(force: true);
       }

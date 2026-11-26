@@ -549,7 +549,7 @@ void main() {
   });
 
   group('runBackgroundUpload gate', () {
-    Future<void> run({
+    Future<bool> run({
       Map<String, Object> prefs = const {
         'signedIn': true,
         'accountSub': 's',
@@ -557,7 +557,7 @@ void main() {
       },
     }) async {
       SharedPreferences.setMockInitialValues(prefs);
-      await runBackgroundUpload(
+      return runBackgroundUpload(
         prefs: await SharedPreferences.getInstance(),
         data: env.data,
         drive: env.drive,
@@ -570,7 +570,7 @@ void main() {
     });
 
     test('uploads an unsent note for the signed-in account', () async {
-      await run();
+      expect(await run(), isTrue); // nothing left: no retry
       expect(env.info.state, SyncState.synced);
       expect(env.drive.uploads, hasLength(1));
     });
@@ -603,7 +603,7 @@ void main() {
 
     test('the note the editor has open is skipped', () async {
       await OpenNote(env.data.rootDir).set(noteId);
-      await run();
+      expect(await run(), isFalse); // retried: the app may die with it open
       expect(env.drive.uploads, isEmpty);
     });
   });

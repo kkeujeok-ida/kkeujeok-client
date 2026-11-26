@@ -26,6 +26,11 @@ class _Notifier implements ConflictNotifier {
   @override
   Future<bool> isGranted() async => true;
 
+  final syncs = <bool>[];
+
+  @override
+  Future<void> syncing(bool on) async => syncs.add(on);
+
   @override
   Future<bool> requestPermission() async {
     requests++;

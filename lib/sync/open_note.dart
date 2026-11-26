@@ -8,12 +8,14 @@ const openNoteFileName = 'open-note.txt';
 /// WorkManager task (maybe another isolate) never uploads it (spec `sync`
 /// "Triggers": no upload while a note is open).
 ///
-/// ponytail: a crash leaves the marker; `appStarted` clears it. Between the
-/// crash and the next launch the background task skips that one note.
+/// The file is `<note id> <process id>`: a mark left by a dead process (the
+/// app was killed with the editor open) does not count, so the background
+/// task uploads that note. `main` also clears it.
 class OpenNote {
-  OpenNote(this._dir);
+  OpenNote(this._dir, {int? processId}) : _pid = processId ?? pid;
 
   final Future<Directory> Function() _dir;
+  final int _pid;
   Future<void> _tail = Future<void>.value();
 
   Future<T> _locked<T>(Future<T> Function() body) {
@@ -31,7 +33,7 @@ class OpenNote {
   /// be uploaded by the background task.
   Future<void> set(String noteId) => _locked(() async {
     try {
-      await writeFileAtomic(await _file(), noteId.codeUnits);
+      await writeFileAtomic(await _file(), '$noteId $_pid'.codeUnits);
     } catch (_) {}
   });
 
@@ -40,7 +42,10 @@ class OpenNote {
     try {
       final f = await _file();
       if (!await f.exists()) return;
-      if (noteId == null || await f.readAsString() == noteId) await f.delete();
+      if (noteId == null ||
+          (await f.readAsString()).split(' ').first == noteId) {
+        await f.delete();
+      }
     } catch (_) {}
   });
 
@@ -48,8 +53,8 @@ class OpenNote {
     try {
       final f = await _file();
       if (!await f.exists()) return null;
-      final s = (await f.readAsString()).trim();
-      return s.isEmpty ? null : s;
+      final s = (await f.readAsString()).trim().split(' ');
+      return s.length == 2 && s[1] == '$_pid' ? s[0] : null;
     } catch (_) {
       return null;
     }
