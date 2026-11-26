@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.os.Build
 import android.os.LocaleList
+import android.view.KeyEvent
+import android.view.MotionEvent
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -17,6 +19,47 @@ class MainActivity : FlutterActivity() {
     // A PDF another app opened or shared with us; Dart takes it once it is ready
     // (after sign-in), so it is kept here until then.
     private var pendingPdf: Uri? = null
+
+    // The pen input diagnostic screen: raw events, before Flutter converts them.
+    private var penDiag: MethodChannel? = null
+    private var penDiagOn = false
+    private var penDiagLast = ""
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        diagMotion("touch", event)
+        val fixed = withStylusButtons(event) ?: return super.dispatchTouchEvent(event)
+        return try {
+            super.dispatchTouchEvent(fixed)
+        } finally {
+            fixed.recycle()
+        }
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        diagMotion("generic", event)
+        return super.dispatchGenericMotionEvent(event)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (penDiagOn) {
+            diag("key action=${event.action} code=${KeyEvent.keyCodeToString(event.keyCode)} " +
+                "scan=${event.scanCode} device=${event.device?.name}")
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun diagMotion(from: String, event: MotionEvent) {
+        if (!penDiagOn || event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) return
+        diag("$from action=${event.actionMasked} tool=${event.getToolType(0)} " +
+            "buttonState=0x${Integer.toHexString(event.buttonState)} device=${event.device?.name}")
+    }
+
+    // Repeats (a move or hover stream) are sent once.
+    private fun diag(line: String) {
+        if (line == penDiagLast) return
+        penDiagLast = line
+        penDiag?.invokeMethod("event", line)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +115,17 @@ class MainActivity : FlutterActivity() {
                 }
                 result.success(null)
             }
+
+        penDiag = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok_ida.app/penDiag")
+        penDiag?.setMethodCallHandler { call, result ->
+            if (call.method != "setEnabled") {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            penDiagOn = call.arguments == true
+            penDiagLast = ""
+            result.success(null)
+        }
 
         // Keeps the system back gesture off the given screen-pixel rects
         // (an empty list lifts it).

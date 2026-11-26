@@ -20,6 +20,9 @@ String describeButtons(int b) {
   return out.join('+');
 }
 
+/// Raw Android events (action, buttonState, key codes) from MainActivity.
+const penDiagChannel = MethodChannel('com.kkeujeok_ida.app/penDiag');
+
 /// Shows what the pen sends. Nothing is stored or sent anywhere.
 class PenInputDiagnosticScreen extends StatefulWidget {
   const PenInputDiagnosticScreen({super.key});
@@ -30,6 +33,33 @@ class PenInputDiagnosticScreen extends StatefulWidget {
 
 class _State extends State<PenInputDiagnosticScreen> {
   final _events = <String>[]; // newest first
+
+  // Kept apart so a stream of move events cannot push the raw ones out.
+  final _raw = <String>[]; // newest first
+
+  @override
+  void initState() {
+    super.initState();
+    penDiagChannel.setMethodCallHandler((call) async {
+      if (!mounted || call.method != 'event') return;
+      setState(() {
+        _raw.insert(0, 'raw ${call.arguments}');
+        if (_raw.length > penDiagMaxEvents) _raw.removeLast();
+      });
+    });
+    _enable(true);
+  }
+
+  @override
+  void dispose() {
+    penDiagChannel.setMethodCallHandler(null);
+    _enable(false);
+    super.dispose();
+  }
+
+  void _enable(bool on) => penDiagChannel
+      .invokeMethod<void>('setEnabled', on)
+      .catchError((_) {}, test: (e) => e is MissingPluginException);
 
   void _add(String phase, PointerEvent e) {
     final line =
@@ -60,7 +90,7 @@ class _State extends State<PenInputDiagnosticScreen> {
             icon: const Icon(Icons.copy),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () {
-              Clipboard.setData(ClipboardData(text: _events.join('\n')));
+              Clipboard.setData(ClipboardData(text: [..._raw, ..._events].join('\n')));
               ScaffoldMessenger.of(context)
                   .showSnackBar(appSnackBar(content: Text(l10n.penDiagCopied)));
             },
@@ -90,12 +120,12 @@ class _State extends State<PenInputDiagnosticScreen> {
             ),
           ),
           Expanded(
-            child: _events.isEmpty
+            child: _events.isEmpty && _raw.isEmpty
                 ? Center(child: Text(l10n.penDiagEmpty))
                 : ListView(
                     padding: const EdgeInsets.all(KkjTokens.spacing4),
                     children: [
-                      for (final s in _events)
+                      for (final s in [..._raw, ..._events])
                         Text(s, style: theme.textTheme.bodySmall),
                     ],
                   ),
