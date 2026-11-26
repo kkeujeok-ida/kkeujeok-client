@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'frame_log.dart';
 import 'snack.dart';
 
 import 'package:flutter/material.dart';
@@ -30,6 +31,7 @@ Future<void> exportSyncLog(WidgetRef ref, BuildContext context) async {
       now: DateTime.now(),
       into: await exportDir(),
     );
+    await file.writeAsString(frameLogLines(), mode: FileMode.append);
     await share(file);
   } catch (_) {
     messenger.showSnackBar(appSnackBar(content: Text(failed)));

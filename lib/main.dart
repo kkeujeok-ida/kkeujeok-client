@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -24,10 +25,12 @@ import 'sync/background_upload.dart';
 import 'ui/account_gate.dart' show cleanStaleExports;
 import 'render/tool_icons.dart';
 import 'ui/app.dart';
+import 'ui/frame_log.dart';
 import 'ui/providers.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  SchedulerBinding.instance.addTimingsCallback(recordFrames);
   await TextMetrics.load(); // advance widths for the text box layout
   await ToolIcons.load(); // the tool icon files (spec/tool-icon-svg.md)
   // Full screen by default: no status bar or navigation bar over the page. A

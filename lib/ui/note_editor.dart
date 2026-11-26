@@ -24,6 +24,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'snack.dart';
 
+import 'frame_log.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/element_clipboard.dart';
@@ -2838,6 +2839,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   @override
   void initState() {
     super.initState();
+    markScreen('editor');
     _tick.addListener(_forwardTick);
     _tick.addListener(_layerSettle);
     WidgetsBinding.instance.addObserver(this);
