@@ -64,7 +64,7 @@ void main() {
   testWidgets('left-handed: the eraser options open as a speech bubble', (
     t,
   ) async {
-    t.view.physicalSize = const Size(800, 600);
+    t.view.physicalSize = const Size(800, 640);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     SharedPreferences.setMockInitialValues({'leftHanded': true});

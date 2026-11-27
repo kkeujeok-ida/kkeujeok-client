@@ -305,6 +305,9 @@ void main() {
     expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
     await t.tap(find.text('Partial'));
     await settle(t);
+    await t.tap(find.byTooltip('Increase size'));
+    await settle(t);
+    expect(find.text('12.1'), findsOneWidget);
     await t.tap(find.byType(Switch));
     await settle(t);
     final p = await SharedPreferences.getInstance();

@@ -1814,6 +1814,24 @@ abstract class AppLocalizations {
   /// **'Eraser options'**
   String get eraserOptionsTitle;
 
+  /// No description provided for @eraserSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get eraserSize;
+
+  /// No description provided for @eraserSizeDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Decrease size'**
+  String get eraserSizeDecrease;
+
+  /// No description provided for @eraserSizeIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase size'**
+  String get eraserSizeIncrease;
+
   /// No description provided for @eraserModeStroke.
   ///
   /// In en, this message translates to:

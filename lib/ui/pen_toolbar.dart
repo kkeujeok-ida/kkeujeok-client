@@ -897,15 +897,95 @@ class _EraserIcon extends StatelessWidget {
     final color = IconTheme.of(context).color ?? Colors.black;
     return CustomPaint(
       size: const Size.square(_icon),
-      painter: ToolIconPainter(
-        partial ? 'eraser-partial' : 'eraser',
-        color,
-      ),
+      painter: ToolIconPainter(partial ? 'eraser-partial' : 'eraser', color),
     );
   }
 }
 
 const _cell = 48.0;
+
+/// One line: label | value | slider | < > (spec/brush.md "Basic settings
+/// rows"); the values line up in one column. Also the eraser's size row.
+class PenSliderRow extends StatelessWidget {
+  const PenSliderRow({
+    super.key,
+    required this.name,
+    required this.valueText,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.onChanged,
+    required this.onStep,
+    this.decTip,
+    this.incTip,
+  });
+
+  final String name;
+  final String valueText;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+  final void Function(int) onStep;
+  final String? decTip;
+  final String? incTip;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget stepper(IconData icon, String tip, bool enabled, VoidCallback f) =>
+        IconButton(
+          tooltip: tip,
+          // Narrow and short: the slider gets the width (hit area 32 x 40).
+          constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
+          padding: EdgeInsets.zero,
+          iconSize: 22,
+          icon: Icon(icon),
+          disabledColor: Kk.colorInkDisabled,
+          onPressed: enabled ? f : null,
+        );
+
+    return Row(
+      children: [
+        SizedBox(
+          width: 56,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(name),
+          ),
+        ),
+        SizedBox(width: 40, child: Text(valueText, textAlign: TextAlign.end)),
+        Expanded(
+          child: SizedBox(
+            height: 40,
+            child: Slider(
+              value: value,
+              min: min,
+              max: max,
+              divisions: divisions,
+              semanticFormatterCallback: (_) => valueText,
+              onChanged: onChanged,
+            ),
+          ),
+        ),
+        stepper(
+          Icons.chevron_left,
+          decTip ?? '$name -',
+          value > min + 1e-9,
+          () => onStep(-1),
+        ),
+        stepper(
+          Icons.chevron_right,
+          incTip ?? '$name +',
+          value < max - 1e-9,
+          () => onStep(1),
+        ),
+      ],
+    );
+  }
+}
 
 /// The pen edit popover (UX-DR18): tool switch, name, palette, recent colors,
 /// thickness, pressure, preview, delete. Reads and writes slot [index]
@@ -1079,70 +1159,6 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
       ),
     );
 
-    Widget stepper(IconData icon, String tip, bool enabled, VoidCallback f) =>
-        IconButton(
-          tooltip: tip,
-          // Narrow and short: the slider gets the width (hit area 32 x 40).
-          constraints: const BoxConstraints(minWidth: 32, minHeight: 40),
-          padding: EdgeInsets.zero,
-          iconSize: 22,
-          icon: Icon(icon),
-          disabledColor: Kk.colorInkDisabled,
-          onPressed: enabled ? f : null,
-        );
-
-    // One line: label | value | slider | < > (spec/brush.md "Basic settings
-    // rows"); the values line up in one column.
-    Widget sliderRow({
-      required String name,
-      required String valueText,
-      required double value,
-      required double min,
-      required double max,
-      required int divisions,
-      required ValueChanged<double> onChanged,
-      required void Function(int) onStep,
-      String? decTip,
-      String? incTip,
-    }) => Row(
-      children: [
-        SizedBox(
-          width: 56,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(name),
-          ),
-        ),
-        SizedBox(width: 40, child: Text(valueText, textAlign: TextAlign.end)),
-        Expanded(
-          child: SizedBox(
-            height: 40,
-            child: Slider(
-              value: value,
-              min: min,
-              max: max,
-              divisions: divisions,
-              semanticFormatterCallback: (_) => valueText,
-              onChanged: onChanged,
-            ),
-          ),
-        ),
-        stepper(
-          Icons.chevron_left,
-          decTip ?? '$name -',
-          value > min + 1e-9,
-          () => onStep(-1),
-        ),
-        stepper(
-          Icons.chevron_right,
-          incTip ?? '$name +',
-          value < max - 1e-9,
-          () => onStep(1),
-        ),
-      ],
-    );
-
     final tex = brushResolve(pen.tool, pen.brush);
     void setBrush(Map<String, Object?> patch) {
       final b = patchBrush(pen.tool, pen.brush, patch);
@@ -1243,7 +1259,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                       ),
                     ),
                   ),
-                sliderRow(
+                PenSliderRow(
                   name: l10n.brushWidth,
                   valueText: widthText,
                   value: width,
@@ -1256,7 +1272,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                   incTip: l10n.widthIncrease,
                 ),
                 if (pen.tool != 'highlighter' && pen.tool != 'tape')
-                  sliderRow(
+                  PenSliderRow(
                     name: l10n.brushOpacity,
                     valueText: '${(tex.opacity * 100).round()}%',
                     value: tex.opacity.clamp(0.05, 1.0),
@@ -1920,10 +1936,7 @@ Widget puckGlyph(String tool, Color color) {
     'text' => Icon(Icons.text_fields, size: 24, color: color),
     _ => CustomPaint(
       size: const Size(24 * 24 / 36, 24),
-      painter: ToolIconPainter(
-        penIcon(tool, '#000000', 1).silhouette,
-        color,
-      ),
+      painter: ToolIconPainter(penIcon(tool, '#000000', 1).silhouette, color),
     ),
   };
 }

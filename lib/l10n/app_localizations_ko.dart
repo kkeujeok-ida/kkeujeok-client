@@ -929,6 +929,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get eraserOptionsTitle => '지우개 설정';
 
   @override
+  String get eraserSize => '크기';
+
+  @override
+  String get eraserSizeDecrease => '크기 줄이기';
+
+  @override
+  String get eraserSizeIncrease => '크기 늘리기';
+
+  @override
   String get eraserModeStroke => '획 단위';
 
   @override

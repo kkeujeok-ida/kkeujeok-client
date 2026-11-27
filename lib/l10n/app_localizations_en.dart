@@ -989,6 +989,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eraserOptionsTitle => 'Eraser options';
 
   @override
+  String get eraserSize => 'Size';
+
+  @override
+  String get eraserSizeDecrease => 'Decrease size';
+
+  @override
+  String get eraserSizeIncrease => 'Increase size';
+
+  @override
   String get eraserModeStroke => 'Stroke';
 
   @override

@@ -11,7 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/eraser.dart';
-import 'pen_toolbar.dart' show PenBubble, PenBubbleAnchor;
+import 'pen_toolbar.dart' show PenBubble, PenBubbleAnchor, PenSliderRow;
 import 'providers.dart';
 
 /// Eraser options popover (a speech bubble like the pen's; left-handed mirrors it): stroke / partial and return-to-pen. Every change
@@ -28,6 +28,12 @@ class EraserDialog extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final s = ref.watch(eraserSettingsProvider);
     final notifier = ref.read(eraserSettingsProvider.notifier);
+
+    final width = ref.watch(eraserWidthProvider);
+    void setWidth(double v) {
+      final w = roundEraserWidth(v.clamp(2, 40));
+      if (w != null) ref.read(eraserWidthProvider.notifier).set(w);
+    }
 
     void setMode(EraserMode m) {
       if (m == s.mode) return;
@@ -108,6 +114,18 @@ class EraserDialog extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: KkjTokens.spacing2),
+                PenSliderRow(
+                  name: l10n.eraserSize,
+                  valueText: width.toStringAsFixed(1),
+                  value: width,
+                  min: 2,
+                  max: 40,
+                  divisions: 380,
+                  onChanged: setWidth,
+                  onStep: (d) => setWidth(width + d / 10),
+                  decTip: l10n.eraserSizeDecrease,
+                  incTip: l10n.eraserSizeIncrease,
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(l10n.eraserReturnToPen),
