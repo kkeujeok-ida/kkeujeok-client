@@ -13,7 +13,6 @@ import 'package:intl/intl.dart';
 
 import 'snack.dart';
 
-import 'frame_log.dart';
 import '../design_tokens/build/tokens.dart';
 import '../drive/root_folder.dart' show RootStatus;
 import '../library/folder_service.dart' show FolderView, LibraryFolder;
@@ -110,7 +109,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   @override
   void initState() {
     super.initState();
-    markScreen('library');
     WidgetsBinding.instance.addObserver(this);
     _receive.resume();
     // A tap on the notification of a conflict opens that note (Story 3.19).
@@ -163,7 +161,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   /// editor) was popped.
   @override
   void didPopNext() {
-    markScreen('library (back)');
     if (!_missingWaiting) return;
     _missingWaiting = false;
     // The navigator is locked while it notifies: ask after this frame.

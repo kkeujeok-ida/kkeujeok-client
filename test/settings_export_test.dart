@@ -106,11 +106,7 @@ void main() {
       shared!.uri.pathSegments.last,
       matches(RegExp(r'^kkeujeok-sync-log-\d{4}-\d{2}-\d{2}\.jsonl$')),
     );
-    // Frame diagnostic lines (frame_log.dart) follow the log entries.
-    final lines = const LineSplitter()
-        .convert(text!)
-        .where((l) => !l.startsWith('{"t":'))
-        .toList();
+    final lines = const LineSplitter().convert(text!);
     expect(lines.length, 3);
     expect(jsonDecode(lines[0])['appVersion'], '9.9.9');
     expect(jsonDecode(lines[2])['class'], 'fatal');

@@ -5,7 +5,6 @@ import 'kk.dart';
 
 import 'snack.dart';
 
-import 'frame_log.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/gestures.dart';
@@ -145,12 +144,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _searchOpen = false; // the search is one icon until opened
   String _query = '';
   double? _savedOffset; // scroll position from before the search began
-
-  @override
-  void initState() {
-    super.initState();
-    markScreen('settings');
-  }
 
   @override
   void dispose() {
