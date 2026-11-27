@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/ops/ops.dart';
 import 'package:kkeujeok/storage/note_data.dart';
@@ -42,6 +43,20 @@ void main() {
     working = File('${dir.path}/working.kkj');
     tmp = File('${dir.path}/working.kkj.tmp');
     addTearDown(() => docs.deleteSync(recursive: true));
+  });
+
+  test('an unchanged file is decoded once, a changed one again', () async {
+    final note = _note();
+    await store.write(note);
+    final first = (await store.read(note.noteId))!.note;
+    expect(identical((await store.read(note.noteId))!.note, first), isTrue);
+    final j = note.copyJson();
+    (j['meta'] as Map<String, dynamic>)['title'] = 'b';
+    // Written behind the store's back, as the background isolate does.
+    final f = File('${docs.path}/$noteDataDirName/${note.noteId}/working.kkj');
+    f.writeAsBytesSync(encodeKkj(Note.trusted(j)));
+    expect((await store.read(note.noteId))!.note!.title, 'b');
+    expect((await store.readInfo(note.noteId)).pendingTrash, isFalse);
   });
 
   test('write then read, only working.kkj is left', () async {

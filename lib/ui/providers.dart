@@ -1357,7 +1357,7 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     ];
     final trashed = await Future.wait([
       for (final r in shown)
-        store.readSync(r.noteId).then((s) => s.info.pendingTrash),
+        store.readInfo(r.noteId).then((i) => i.pendingTrash),
     ]);
     return [
       for (var i = 0; i < shown.length; i++)

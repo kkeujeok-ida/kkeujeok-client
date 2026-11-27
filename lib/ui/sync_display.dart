@@ -307,8 +307,7 @@ class SyncProblemsNotifier extends Notifier<SyncProblems> {
   @override
   SyncProblems build() {
     final store = ref.read(noteStoreProvider);
-    // ponytail: reads every note on a sync commit; keep a per-note cache if
-    // libraries get large.
+    // Reads every note's sync.json (not the note) on a sync commit.
     final sub = store.changes.listen((e) {
       if (e.sync) unawaited(_scan());
     });
@@ -325,10 +324,10 @@ class SyncProblemsNotifier extends Notifier<SyncProblems> {
     var reauth = false, quota = false, conflict = false;
     try {
       for (final id in await store.ids()) {
-        final s = await store.readSync(id);
-        conflict |= s.info.unresolvedConflicts.isNotEmpty;
-        if (s.state != SyncState.error) continue;
-        final c = s.info.lastError?['class'];
+        final info = await store.readInfo(id);
+        conflict |= info.unresolvedConflicts.isNotEmpty;
+        if (info.state != SyncState.error) continue;
+        final c = info.lastError?['class'];
         reauth |= c == 'reauth';
         quota |= c == 'quota';
       }

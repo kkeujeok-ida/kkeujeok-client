@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import '../model/kkj_codec.dart';
 import '../model/note.dart';
@@ -98,6 +99,56 @@ class NoteStore {
     try {
       await onWrite?.call();
     } catch (_) {}
+  }
+
+  /// Decoded files by path. A file is parsed again only when its bytes
+  /// changed, so a write from any isolate is seen. [Note] is immutable.
+  // shortcut: never evicted, bounded by the library's size; add an LRU when
+  // memory shows it.
+  final _decoded = <String, (Uint8List, NoteReadResult)>{};
+  static const _offMainBytes = 16 * 1024; // gzip size: a few ms to decode
+  Future<void> _decodeTail = Future<void>.value();
+
+  /// Gunzip and JSON of every note on the UI isolate froze the app after
+  /// start: a big file is decoded elsewhere, one at a time (isolates share
+  /// the heap, so many at once mean GC pauses).
+  Future<NoteReadResult> _decode(File file) async {
+    final bytes = await file.readAsBytes();
+    final hit = _decoded[file.path];
+    if (hit != null && _sameBytes(hit.$1, bytes)) return hit.$2;
+    final NoteReadResult r;
+    if (bytes.length < _offMainBytes) {
+      r = decodeKkj(bytes);
+    } else {
+      final run = _decodeTail.then((_) => _decodeAway(bytes));
+      _decodeTail = run.then<void>((_) {}, onError: (Object _) {});
+      r = await run;
+    }
+    _decoded[file.path] = (bytes, r);
+    return r;
+  }
+
+  // Static: the closure sent to the isolate must hold nothing but the bytes.
+  static Future<NoteReadResult> _decodeAway(Uint8List bytes) =>
+      Isolate.run(() => decodeKkj(bytes));
+
+  static bool _sameBytes(Uint8List a, Uint8List b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Only `sync.json`, for loops over the whole library: no note is decoded
+  /// and nothing is cleaned up. Never throws; missing or broken is "none".
+  Future<SyncInfo> readInfo(String noteId) async {
+    try {
+      final dir = (await _working(noteId)).parent;
+      return await _locked(noteId, () => _loadSyncStrict(dir));
+    } catch (_) {
+      return const SyncInfo();
+    }
   }
 
   Future<File> _working(String noteId) async {
@@ -850,9 +901,9 @@ class NoteStore {
         }
         info ??= const SyncInfo();
 
-        Note? readNote(String name) {
+        Future<Note?> readNote(String name) async {
           try {
-            final r = decodeKkj(File(_in(dir, name)).readAsBytesSync());
+            final r = await _decode(File(_in(dir, name)));
             return r.note?.noteId == noteId ? r.note : null;
           } catch (_) {
             return null;
@@ -860,8 +911,8 @@ class NoteStore {
         }
 
         final id = info.baseHeadRevisionId;
-        final base = id == null ? null : readNote('base.$id.kkj');
-        final working = readNote(workingFileName);
+        final base = id == null ? null : await readNote('base.$id.kkj');
+        final working = await readNote(workingFileName);
         Map<String, Object?> s(Note n) => {
           'orderRev': n.orderRev,
           'metaRev': n.metaRev,
@@ -895,17 +946,14 @@ class NoteStore {
   /// Null when there is no working copy for [noteId]. Removes a leftover temp
   /// file from an interrupted save. A file that cannot be read, or whose
   /// inner noteId is not the folder name, is `unreadable`.
-  Future<NoteReadResult?> read(String noteId, {bool offMain = false}) async {
+  Future<NoteReadResult?> read(String noteId) async {
     final file = await _working(noteId);
     return _locked(noteId, () async {
       try {
         final tmp = File('${file.path}.tmp');
         if (await tmp.exists()) await tmp.delete();
         if (!await file.exists()) return null;
-        final bytes = await file.readAsBytes();
-        final r = offMain
-            ? await Isolate.run(() => decodeKkj(bytes))
-            : decodeKkj(bytes);
+        final r = await _decode(file);
         if (r.note != null && r.note!.noteId != noteId) {
           return const NoteReadResult(ReadStatus.unreadable);
         }
@@ -950,7 +998,7 @@ class NoteStore {
         if (e is Directory && _uuid.hasMatch(e.path.split(_pathSep).last))
           e.path.split(_pathSep).last,
     ];
-    final results = await Future.wait(ids.map((id) => read(id, offMain: true)));
+    final results = await Future.wait(ids.map(read));
     return [
       for (var i = 0; i < ids.length; i++)
         if (results[i] != null) (noteId: ids[i], result: results[i]!),

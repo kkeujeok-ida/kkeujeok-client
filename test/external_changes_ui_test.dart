@@ -56,6 +56,10 @@ class _Store extends NoteStore {
   }
 
   @override
+  Future<SyncInfo> readInfo(String noteId) async =>
+      (await readSync(noteId)).info;
+
+  @override
   Future<List<String>> ids() async => states.keys.toList();
 }
 
