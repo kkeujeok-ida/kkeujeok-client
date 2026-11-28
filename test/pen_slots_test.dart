@@ -59,9 +59,7 @@ Future<ProviderContainer> _pump(
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         locale: const Locale('en'),
-        home: Scaffold(
-          body: _Harness(maxSlotsWidth: maxSlotsWidth),
-        ),
+        home: Scaffold(body: _Harness(maxSlotsWidth: maxSlotsWidth)),
       ),
     ),
   );
@@ -80,10 +78,7 @@ void main() {
     final h = t.ensureSemantics();
     final c = await _pump(t);
     final ruler = find.byWidgetPredicate(
-      (w) =>
-          w is CustomPaint &&
-          w.size.width > 19.2 &&
-          w.size.height == 28.8,
+      (w) => w is CustomPaint && w.size.width > 19.2 && w.size.height == 28.8,
     );
     expect(find.byIcon(Icons.straighten), findsNothing);
     expect(ruler, findsNothing);
@@ -109,10 +104,28 @@ void main() {
         .getSemantics(_slot('Pen, Black, width 2.0'))
         .getSemanticsData();
     expect(sel.flagsCollection.isSelected.name, 'isTrue');
-    expect(t.getSize(_slot('Pen, Blue, width 2.0')).width, PenToolbar.slotAlong);
+    expect(
+      t.getSize(_slot('Pen, Blue, width 2.0')).width,
+      PenToolbar.slotAlong,
+    );
     expect(find.text('2.0'), findsNWidgets(2));
     expect(find.text('14.0'), findsOneWidget);
     h.dispose();
+  });
+
+  testWidgets('picking a slot slides the number with the nib', (t) async {
+    await _pump(t);
+    double y(int i) => t.getTopLeft(find.text('2.0').at(i)).dy;
+    final out = y(0), tucked = y(1);
+    expect(out - tucked, 4);
+    await t.tapAt(t.getCenter(find.text('2.0').at(1)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 75));
+    expect(y(0), allOf(lessThan(out), greaterThan(tucked)));
+    expect(y(1), allOf(greaterThan(tucked), lessThan(out)));
+    await t.pumpAndSettle();
+    expect(y(0), tucked);
+    expect(y(1), out);
   });
 
   testWidgets('tap switches the selected slot', (t) async {

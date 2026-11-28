@@ -734,6 +734,7 @@ class _PenSlot extends StatelessWidget {
   static const _nibW = 19.2;
   static const _nibH = 28.8;
   static const _rulerW = 6.4; // 8 units of the 24 x 36 glyph box at 0.8
+  static const _edge = -3.0; // an unselected nib's start past the dock edge
 
   @override
   Widget build(BuildContext context) {
@@ -787,7 +788,13 @@ class _PenSlot extends StatelessWidget {
         color: Theme.of(context).colorScheme.onSurface,
       ),
     );
-    final lift = selected ? KkjLight.componentsPenSlotSelectedOffset : 0.0;
+    const offset = KkjLight.componentsPenSlotSelectedOffset;
+    final lift = selected ? offset : 0.0;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : KkjLight.componentsPenSlotSelectedDuration;
+    const e = KkjLight.componentsPenSlotSelectedEasing;
+    final curve = Cubic(e[0], e[1], e[2], e[3]);
     final indicator = DecoratedBox(
       decoration: BoxDecoration(
         color: Kk.componentsPenSlotSelectedIndicator,
@@ -807,24 +814,27 @@ class _PenSlot extends StatelessWidget {
     if (vertical) {
       // Docked at a side: the nib lies on its side and comes in from the
       // edge, tip toward the screen center.
-      const edge = -8.0;
-      const gap = _nibH + edge + 1;
+      const gap = _nibH + _edge + 1;
       return SizedBox(
         width: _w,
         height: _hit,
         child: ClipRect(
           child: Stack(
             children: [
-              PositionedDirectional(
-                start: fromRight ? null : edge + lift,
-                end: fromRight ? edge + lift : null,
+              AnimatedPositionedDirectional(
+                duration: duration,
+                curve: curve,
+                start: fromRight ? null : _edge + lift,
+                end: fromRight ? _edge + lift : null,
                 top: (_hit - nibBox) / 2 - 3,
                 child: RotatedBox(
                   quarterTurns: fromRight ? 1 : 3,
                   child: nibWithRuler,
                 ),
               ),
-              Positioned(
+              AnimatedPositioned(
+                duration: duration,
+                curve: curve,
                 left: fromRight ? null : gap + lift,
                 right: fromRight ? gap + lift : null,
                 bottom: 4,
@@ -851,10 +861,22 @@ class _PenSlot extends StatelessWidget {
       child: ClipRect(
         child: Stack(
           children: [
-            // The nib hangs from the toolbar's top edge: its top is cut off,
-            // and the selected pen sits `selected-offset` lower.
-            Positioned(left: left, top: -8 + lift, child: nibWithRuler),
-            Positioned(left: left + nibBox + 1, bottom: 3, child: number),
+            // The nib hangs from the toolbar's top edge; the selected pen and
+            // its number sit `selected-offset` lower.
+            AnimatedPositioned(
+              duration: duration,
+              curve: curve,
+              left: left,
+              top: _edge + lift,
+              child: nibWithRuler,
+            ),
+            AnimatedPositioned(
+              duration: duration,
+              curve: curve,
+              left: left + nibBox + 1,
+              bottom: 3 + offset - lift,
+              child: number,
+            ),
             if (selected)
               Positioned(
                 left: (along - KkjLight.componentsPenSlotSelectedWidth) / 2,
