@@ -2,6 +2,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect;
 
+import 'eraser.dart' show Pt, eraseTargets;
 import 'note.dart' show isValidSticky, stickyMinSize;
 
 const stickySize = 160.0;
@@ -65,9 +66,125 @@ Offset stickyMoreCenter(Rect r) => Offset(r.right - 18, r.top + 12);
   return null;
 }
 
+/// The topmost well-formed sticky at page point [p], or null.
+Map<String, dynamic>? stickyUnder(List elements, Offset p) {
+  for (final e in elements.reversed) {
+    if (isValidSticky(e) && stickyRect(e as Map).contains(p)) {
+      return e as Map<String, dynamic>;
+    }
+  }
+  return null;
+}
+
 /// True when page point [p] is on a note: what is under it gets no touch.
-bool stickyCovers(List elements, Offset p) =>
-    elements.any((e) => isValidSticky(e) && stickyRect(e as Map).contains(p));
+bool stickyCovers(List elements, Offset p) => stickyUnder(elements, p) != null;
+
+/// New text box in a note [stickyW] wide, tapped at [x]: left edge and width
+/// that keep it inside, at most [widest], at least 80.
+(double, double) stickyTextBox(double x, double stickyW, double widest) {
+  final w = math.max(stickyMinSize * 1.0, math.min(widest, stickyW - x));
+  return (math.max(0, math.min(x, stickyW - w)), w);
+}
+
+// The part of a->b inside [r] as a (from, to) fraction, or null.
+(double, double)? _span(Pt a, Pt b, Rect r) {
+  var from = 0.0, to = 1.0;
+  for (final (p, d, lo, hi) in [
+    (a.$1, b.$1 - a.$1, r.left, r.right),
+    (a.$2, b.$2 - a.$2, r.top, r.bottom),
+  ]) {
+    if (d == 0) {
+      if (p < lo || p >= hi) return null;
+      continue;
+    }
+    final t1 = (lo - p) / d, t2 = (hi - p) / d;
+    from = math.max(from, math.min(t1, t2));
+    to = math.min(to, math.max(t1, t2));
+  }
+  return from < to ? (from, to) : null;
+}
+
+/// The runs of [path] outside every rect of [rects]: a page eraser does
+/// nothing while over a note. [path] itself, alone, when nothing is cut.
+List<List<Pt>> outsideRuns(List<Pt> path, List<Rect> rects) {
+  if (path.length == 1) {
+    final p = Offset(path[0].$1, path[0].$2);
+    return rects.any((r) => r.contains(p)) ? [] : [path];
+  }
+  final out = <List<Pt>>[];
+  var open = false, cut = false;
+  for (var i = 0; i + 1 < path.length; i++) {
+    final a = path[i], b = path[i + 1];
+    Pt at(double t) => t == 0
+        ? a
+        : t == 1
+        ? b
+        : (a.$1 + (b.$1 - a.$1) * t, a.$2 + (b.$2 - a.$2) * t);
+    final inside = [for (final r in rects) ?_span(a, b, r)]
+      ..sort((x, y) => x.$1.compareTo(y.$1));
+    cut = cut || inside.isNotEmpty;
+    final joined = open;
+    open = false;
+    var from = 0.0;
+    for (final (s, e) in [...inside, (1.0, 1.0)]) {
+      if (s > from) {
+        if (from == 0 && joined) {
+          out.last.add(at(s));
+        } else {
+          out.add([at(from), at(s)]);
+        }
+        open = s == 1;
+      }
+      from = math.max(from, e);
+    }
+  }
+  return cut ? out : [path];
+}
+
+/// A page erase along several [runs] as one `insertElements` (one undo step),
+/// since an eraser op takes one path only; null when nothing is struck.
+Map<String, dynamic>? eraseRunsOp(
+  String pageId,
+  List elements,
+  List<List<Pt>> runs,
+  double r,
+  bool partial,
+  String Function() newId, {
+  Set<String> skip = const {},
+}) {
+  if (runs.isEmpty) return null;
+  final t = eraseTargets(
+    elements,
+    runs.first,
+    r,
+    partial,
+    skip: skip,
+    also: runs.sublist(1),
+  );
+  if (t.fade.isEmpty) return null;
+  final left = [
+    for (final e in t.elements)
+      if (!t.fade.contains((e as Map)['id'])) e,
+  ];
+  bool piece(String id) {
+    final i = id.lastIndexOf('~');
+    return i > 0 && t.fade.contains(id.substring(0, i));
+  }
+
+  return {
+    'op': 'insertElements',
+    'pageId': pageId,
+    'removeIds': t.fade.toList(),
+    'items': [
+      for (var i = 0; i < left.length; i++)
+        if (piece(left[i]['id'] as String))
+          {
+            'index': i,
+            'element': {...left[i], 'id': newId()},
+          },
+    ],
+  };
+}
 
 double _clamp(double v, double lo, double hi) => math.max(lo, math.min(v, hi));
 

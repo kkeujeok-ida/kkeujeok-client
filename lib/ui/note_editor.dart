@@ -183,6 +183,7 @@ const _minScale = 0.05;
 class _TextEdit {
   _TextEdit({
     required this.pageId,
+    this.stickyId,
     required this.element,
     required this.base,
     required this.x,
@@ -193,6 +194,9 @@ class _TextEdit {
   });
 
   final String pageId;
+
+  /// The sticky the box is in; [x], [y] are then relative to it.
+  final String? stickyId;
   final Map<String, dynamic>? element;
   final Map<String, dynamic> base;
   final double x, y, rotation;
@@ -695,6 +699,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   _StickyDrag? _sd;
 
+  /// The sticky the stroke or erase in progress is in, and the one a text
+  /// tool press landed on; null: the page.
+  String? _inSticky, _textTapSticky;
+
   /// The sticky part under a document point, with its page.
   ({int page, Map<String, dynamic> sticky, StickyPart part})? _stickyAt(
     Offset doc,
@@ -895,7 +903,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     'runs': te.ctl.runs,
   };
 
-  void _beginText(String pageId, Offset at, [Map<String, dynamic>? el]) {
+  /// Where the edit's coordinates start on its page; null: its sticky is gone.
+  Offset? _teOrigin(String pageId, String? stickyId) {
+    if (stickyId == null) return Offset.zero;
+    final s = _storedSticky(pageId, stickyId);
+    return s == null ? null : stickyRect(s).topLeft;
+  }
+
+  void _beginText(
+    String pageId,
+    Offset at, [
+    Map<String, dynamic>? el,
+    String? stickyId,
+  ]) {
     _commitText();
     if (!_canEditPage(pageId) || !_pages.any((p) => p['id'] == pageId)) return;
     final page = _pages.firstWhere((p) => p['id'] == pageId);
@@ -915,15 +935,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       scale: _vp?.scale ?? 1,
     )..hideGlyphs = true;
     ctl.selection = TextSelection.collapsed(offset: text.length);
+    var x = at.dx, width = (page['width'] as num).toDouble() / 2;
+    final sticky = stickyId == null ? null : _storedSticky(pageId, stickyId);
+    if (sticky != null) {
+      (x, width) = stickyTextBox(x, stickyRect(sticky).width, width);
+    }
     final te = _TextEdit(
       pageId: pageId,
+      stickyId: stickyId,
       element: el,
       base: base,
-      x: el == null ? at.dx : (el['x'] as num).toDouble(),
+      x: el == null ? x : (el['x'] as num).toDouble(),
       y: el == null ? at.dy : (el['y'] as num).toDouble(),
-      width: el == null
-          ? (page['width'] as num).toDouble() / 2
-          : (el['width'] as num).toDouble(),
+      width: el == null ? width : (el['width'] as num).toDouble(),
       rotation: ((el?['rotation'] as num?) ?? 0).toDouble(),
       ctl: ctl,
     );
@@ -983,7 +1007,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         'width': te.width,
         'text': text,
         'runs': _runsAtDefaultSize(runs, cpLen(text)),
-        'layerId': ?_layerIdFor(te.pageId),
+        if (te.stickyId == null) 'layerId': ?_layerIdFor(te.pageId),
       };
     } else if (text != el['text'] ||
         !jsonEqual(
@@ -1007,12 +1031,21 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
             'width': te.width,
           }
         : null;
+    // A sticky that went away takes the edit with it: nothing goes on the page.
+    final gone = _teOrigin(te.pageId, te.stickyId) == null;
+    final can = !gone && _canEditPage(te.pageId);
     String? err;
-    if (op != null && _canEditPage(te.pageId)) {
-      err = _history.doOp(op, _ctx(ids: ids));
+    if (op != null && can) {
+      err = _history.doOp(
+        _onTarget(te.pageId, te.stickyId, op),
+        _ctx(ids: ids),
+      );
     }
-    if (err == null && widthOp != null && _canEditPage(te.pageId)) {
-      err = _history.doOp(widthOp, _ctx(ids: ids));
+    if (err == null && widthOp != null && can) {
+      err = _history.doOp(
+        _onTarget(te.pageId, te.stickyId, widthOp),
+        _ctx(ids: ids),
+      );
       op ??= widthOp;
     }
     if (err == 'pageReadOnly') {
@@ -1024,8 +1057,22 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_vp != null && _fit == _Fit.free) _vp = _clamp(_vp!);
     setState(() {});
     _tick.value++;
-    if (op != null && err == null) _commit();
+    if (!gone && op != null && err == null) _commit();
   }
+
+  /// [inner] as it applies to the page, or into the sticky [stickyId].
+  Map<String, dynamic> _onTarget(
+    String pageId,
+    String? stickyId,
+    Map<String, dynamic> inner,
+  ) => stickyId == null
+      ? inner
+      : {
+          'op': 'inSticky',
+          'pageId': pageId,
+          'stickyId': stickyId,
+          'inner': inner,
+        };
 
   /// The text box under [p] (document space), topmost, with its page.
   (String, Map<String, dynamic>)? _textAtDoc(Offset p) {
@@ -1050,7 +1097,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final te = _te, vp = _vp;
     if (te == null || vp == null || keyboard <= 0) return;
     final i = _pages.indexWhere((p) => p['id'] == te.pageId);
-    if (i < 0) return;
+    final from = _teOrigin(te.pageId, te.stickyId);
+    if (i < 0 || from == null) return;
     final lay = layoutText(_teElement(te));
     final cp = te.ctl.caretCp;
     final line = lay.lines.firstWhere(
@@ -1059,6 +1107,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     );
     final doc =
         _geometry().rects[i].topLeft +
+        from +
         Offset(te.x, te.y + line.top + line.height);
     final y = vp.offset.dy + doc.dy * vp.scale;
     final over = y - (_size.height - keyboard - _caretGap);
@@ -1113,8 +1162,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   List<Widget> _editOverlay(EdgeInsets pad, double keyboard) {
     final te = _te!, vp = _vp!;
     final i = _pages.indexWhere((p) => p['id'] == te.pageId);
-    if (i < 0) {
-      // A merge took the page away: the edit is gone with it.
+    final from = _teOrigin(te.pageId, te.stickyId);
+    if (i < 0 || from == null) {
+      // The page or the sticky went away: the edit is gone with it.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _te == te) {
           _te = null;
@@ -1131,7 +1181,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final s = vp.scale;
     te.ctl.scale = s;
     final tl =
-        vp.offset + (_geometry().rects[i].topLeft + Offset(te.x, te.y)) * s;
+        vp.offset +
+        (_geometry().rects[i].topLeft + from + Offset(te.x, te.y)) * s;
+    final boxMax = te.stickyId == null
+        ? _pages[i]['width']
+        : _storedSticky(te.pageId, te.stickyId!)!['width'];
     final h = layoutText(_teElement(te)).height * s;
     final bar = textFormatBarSize;
     final minTop = _padding.top;
@@ -1179,13 +1233,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                     ),
                   ),
                 ),
-                _widthHandle(
-                  te,
-                  s,
-                  right: false,
-                  pageWidth: _pages[i]['width'],
-                ),
-                _widthHandle(te, s, right: true, pageWidth: _pages[i]['width']),
+                _widthHandle(te, s, right: false, pageWidth: boxMax),
+                _widthHandle(te, s, right: true, pageWidth: boxMax),
               ],
             ),
           ),
@@ -4038,13 +4087,29 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         _epPartial == partial) {
       return _epMemo;
     }
-    final t = eraseTargets(
-      page['elements'] as List,
-      [for (final p in _points) (p[0].toDouble(), p[1].toDouble())],
-      ref.read(eraserWidthProvider) / 2,
-      partial,
-      skip: hiddenLayerIds(page),
-    );
+    final els = page['elements'] as List;
+    final path = [for (final p in _points) (p[0].toDouble(), p[1].toDouble())];
+    final r = ref.read(eraserWidthProvider) / 2;
+    final ({List<Object?> elements, Set<String> fade}) t;
+    if (_inSticky != null) {
+      final s = els
+          .where((e) => (e as Map)['id'] == _inSticky && isValidSticky(e))
+          .firstOrNull;
+      if (s == null) return null;
+      t = eraseTargets((s as Map)['elements'] as List, path, r, partial);
+    } else {
+      final runs = outsideRuns(path, _stickyRects(els));
+      t = runs.isEmpty
+          ? (elements: List<Object?>.of(els), fade: <String>{})
+          : eraseTargets(
+              els,
+              runs.first,
+              r,
+              partial,
+              skip: hiddenLayerIds(page),
+              also: runs.sublist(1),
+            );
+    }
     _epLen = _points.length;
     _epFirst = _points.first;
     _epPage = page;
@@ -5056,12 +5121,20 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         e.kind == PointerDeviceKind.invertedStylus ||
         (e.kind == PointerDeviceKind.stylus &&
             e.buttons & (kPrimaryStylusButton | kSecondaryStylusButton) != 0);
+    // A press on a sticky's body writes into it (the band was taken before).
+    final on = _tool == _Tool.lasso
+        ? null
+        : stickyUnder(
+            target['elements'] as List,
+            doc - _geometry().rects[index].topLeft,
+          );
     if (_tool == _Tool.text ||
         _tool == _Tool.sticky ||
         (_tool == _Tool.fill && !stylusErase)) {
       // A tap on a blank spot makes a box or a sticky (or fills) when the
-      // press ends. On a sticky it does nothing.
-      if (!_stickyCovered(doc)) {
+      // press ends. On a sticky only the text tool acts.
+      if (on == null || _tool == _Tool.text) {
+        _textTapSticky = on?['id'] as String?;
         _textTap = (
           pointer: e.pointer,
           pageId: target['id'] as String,
@@ -5071,9 +5144,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       if (_mode == _Mode.touchStroke) _mode = _Mode.touchIdle;
       return;
     }
+    if (on != null && _tool == _Tool.shape) {
+      if (_mode == _Mode.touchStroke) _mode = _Mode.touchIdle;
+      return;
+    }
     _pointer = e.pointer;
     _strokePageId = target['id'] as String;
-    _origin = _geometry().rects[index].topLeft;
+    _inSticky = on?['id'] as String?;
+    _origin =
+        _geometry().rects[index].topLeft +
+        (on == null ? Offset.zero : stickyRect(on).topLeft);
     // The way is fixed at the press: a later button change does not switch it.
     _erasing =
         _tool == _Tool.eraser ||
@@ -5700,6 +5780,21 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// A text-tool tap: edits the text box under it, else starts a new box there.
   void _textTapped(({int pointer, String pageId, Offset page}) tt) {
     if (!_pages.any((p) => p['id'] == tt.pageId)) return;
+    final sid = _textTapSticky;
+    if (sid != null) {
+      final s = _storedSticky(tt.pageId, sid);
+      if (s == null) return;
+      final p = tt.page - _pageOrigin(tt.pageId) - stickyRect(s).topLeft;
+      final texts = [
+        for (final e in s['elements'] as List)
+          if ((e as Map)['type'] == 'text' && e['text'] is String)
+            e.cast<String, dynamic>(),
+      ];
+      final id = selectTap(texts, (p.dx, p.dy), 0);
+      final el = texts.where((e) => e['id'] == id).firstOrNull;
+      _beginText(tt.pageId, p, el, sid);
+      return;
+    }
     final hit = _textAtDoc(tt.page);
     if (hit != null && hit.$1 == tt.pageId) {
       _beginText(hit.$1, Offset.zero, hit.$2);
@@ -5778,6 +5873,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _finishLasso(pageId);
       return;
     }
+    final sid = _inSticky;
+    if (sid != null && _storedSticky(pageId, sid) == null) {
+      _discardStroke(); // the sticky went away: nothing goes on the page
+      return;
+    }
     if (_erasing) {
       _finishErase(pageId);
       return;
@@ -5798,12 +5898,15 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_mode == _Mode.pen || _mode == _Mode.touchStroke) _mode = _Mode.none;
     // The saved stroke keeps the shape it had live: no rebuild at pen up.
     _caches[pageId]?.adopt(stroke);
-    final lid = _layerIdFor(pageId);
-    final err = _history.doOp({
-      'op': 'addStroke',
-      'pageId': pageId,
-      'stroke': lid == null ? stroke : {...stroke, 'layerId': lid},
-    }, _ctx());
+    final lid = sid == null ? _layerIdFor(pageId) : null;
+    final err = _history.doOp(
+      _onTarget(pageId, sid, {
+        'op': 'addStroke',
+        'pageId': pageId,
+        'stroke': lid == null ? stroke : {...stroke, 'layerId': lid},
+      }),
+      _ctx(),
+    );
     setState(() {});
     _tick.value++;
     _strokeEnded(pageId);
@@ -5813,6 +5916,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _snack(AppLocalizations.of(context).strokeNotAdded);
     }
   }
+
+  List<Rect> _stickyRects(List elements) => [
+    for (final e in elements)
+      if (isValidSticky(e)) stickyRect(e as Map),
+  ];
 
   /// The eraser path ends: one op for the whole stroke, one undo step.
   void _finishErase(String pageId) {
@@ -5825,11 +5933,14 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_mode == _Mode.pen || _mode == _Mode.touchStroke) _mode = _Mode.none;
     final partial = ref.read(eraserSettingsProvider).mode == EraserMode.partial;
     var ids = const <String>[];
+    final sid = _inSticky;
+    final page = _pages.firstWhere((p) => p['id'] == pageId);
+    final els =
+        (sid == null ? page : _storedSticky(pageId, sid)!)['elements'] as List;
     if (partial) {
       // Pieces have 2+ points, so a page of n points has at most n ~/ 2.
       var n = 0;
-      for (final e
-          in _pages.firstWhere((p) => p['id'] == pageId)['elements'] as List) {
+      for (final e in els) {
         if ((e as Map)['type'] == 'stroke') {
           n += (denseOf(e) as List?)?.length ?? 0;
         }
@@ -5837,12 +5948,32 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       ids = [for (var i = 0; i < n ~/ 2 + 1; i++) newId()];
     }
     final before = _history.note;
-    final err = _history.doOp({
+    final width = ref.read(eraserWidthProvider);
+    Map<String, dynamic>? op = {
       'op': partial ? 'erasePartial' : 'eraseStrokes',
       'pageId': pageId,
       'path': path,
-      'width': ref.read(eraserWidthProvider),
-    }, _ctx(ids: ids));
+      'width': width,
+    };
+    if (sid == null) {
+      final pts = [for (final p in path) (p[0].toDouble(), p[1].toDouble())];
+      final runs = outsideRuns(pts, _stickyRects(els));
+      // The path crossed a sticky: what it covers there stays.
+      if (runs.length != 1 || !identical(runs.first, pts)) {
+        op = eraseRunsOp(
+          pageId,
+          els,
+          runs,
+          width / 2,
+          partial,
+          newId,
+          skip: hiddenLayerIds(page),
+        );
+      }
+    }
+    final err = op == null
+        ? null
+        : _history.doOp(_onTarget(pageId, sid, op), _ctx(ids: ids));
     setState(() {});
     _tick.value++;
     _strokeEnded(pageId);
@@ -6160,6 +6291,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                                 open: l10n.tapeOpenSemantics,
                               ),
                               onTapeTap: _toggleTape,
+                              strokeSticky: () =>
+                                  id == _strokePageId ? _inSticky : null,
+                              draftSticky: () => _te?.stickyId,
                               stickyDraft: () =>
                                   _sd?.pageId == id ? _sd!.shown : null,
                               stickyMenuLabel: l10n.stickyOptions,
@@ -6209,6 +6343,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                                   open: l10n.tapeOpenSemantics,
                                 ),
                                 onTapeTap: _toggleTape,
+                                strokeSticky: () =>
+                                    id == _strokePageId ? _inSticky : null,
+                                draftSticky: () => _te?.stickyId,
                                 stickyDraft: () =>
                                     _sd?.pageId == id ? _sd!.shown : null,
                                 stickyMenuLabel: l10n.stickyOptions,
@@ -6255,6 +6392,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                             open: l10n.tapeOpenSemantics,
                           ),
                           onTapeTap: _toggleTape,
+                          strokeSticky: () =>
+                              id == _strokePageId ? _inSticky : null,
+                          draftSticky: () => _te?.stickyId,
                           stickyDraft: () =>
                               _sd?.pageId == id ? _sd!.shown : null,
                           stickyMenuLabel: l10n.stickyOptions,

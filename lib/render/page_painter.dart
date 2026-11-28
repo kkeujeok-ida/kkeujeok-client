@@ -1163,6 +1163,8 @@ class PagePainter extends CustomPainter {
     this.tapeLabels,
     this.onTapeTap,
     this.stickyDraft,
+    this.strokeSticky,
+    this.draftSticky,
     this.stickyMenuLabel,
     this.onStickyMenu,
     bool? invert,
@@ -1225,6 +1227,13 @@ class PagePainter extends CustomPainter {
   /// The sticky being moved or resized as it reads now: drawn in its place.
   final Map<String, dynamic>? Function()? stickyDraft;
 
+  /// The sticky that [live] and [erasePreview] are in, or null for the page.
+  /// With it, their elements are relative to the sticky.
+  final String? Function()? strokeSticky;
+
+  /// The sticky that [draft] is in, or null for the page.
+  final String? Function()? draftSticky;
+
   /// Semantics of a sticky's ⋯ button; null gives it no node.
   final String? stickyMenuLabel;
   final void Function(String id)? onStickyMenu;
@@ -1254,8 +1263,7 @@ class PagePainter extends CustomPainter {
         !isCustomBackground(page['background']) &&
         effectivePaper(page['paper']) == 'black';
     if (part == PaintPart.live) {
-      _clipOffStickies(canvas);
-      _paintLive(canvas, inv);
+      _paintLiveClipped(canvas, inv);
       canvas.restore();
       return;
     }
@@ -1351,11 +1359,14 @@ class PagePainter extends CustomPainter {
     final ids = <String>{};
     final skip = hidden?.call();
     final ep = erasePreview?.call();
-    final els = ep?.elements ?? page['elements'] as List;
+    final epSticky = ep == null ? null : strokeSticky?.call();
+    final els = ep == null || epSticky != null
+        ? page['elements'] as List
+        : ep.elements;
     // Partial erase: the pieces of a faded stroke, so its faded copy skips them.
     final pieces = <String, List<Map<String, dynamic>>>{};
     if (ep != null) {
-      for (final e in els) {
+      for (final e in ep.elements) {
         if (!drawableStroke(e)) continue;
         final id = (e as Map)['id'] as String;
         final i = id.lastIndexOf('~');
@@ -1497,7 +1508,10 @@ class PagePainter extends CustomPainter {
       }
     }
     final d = draft?.call();
-    if (d != null && drawableText(d)) paintTextBox(canvas, d, invert: inv);
+    final dSticky = d == null ? null : draftSticky?.call();
+    if (d != null && dSticky == null && drawableText(d)) {
+      paintTextBox(canvas, d, invert: inv);
+    }
     // Above every layer, in array order. A sticky is never inverted, so its
     // content is not either.
     final pageInv = inv, pageDark = _darkPaper;
@@ -1510,8 +1524,12 @@ class PagePainter extends CustomPainter {
         ..save()
         ..clipRect(r)
         ..translate(r.left, r.top);
-      for (final k in s['elements'] as List) {
+      for (final k
+          in s['id'] == epSticky ? ep!.elements : s['elements'] as List) {
         if (drawableStroke(k) || drawableText(k)) paintOne(k);
+      }
+      if (d != null && s['id'] == dSticky && drawableText(d)) {
+        paintTextBox(canvas, d, invert: false);
       }
       canvas.restore();
       _paintStickyControls(canvas, r);
@@ -1519,10 +1537,7 @@ class PagePainter extends CustomPainter {
     inv = pageInv;
     _darkPaper = pageDark;
     cache.keepOnly(ids);
-    if (part != PaintPart.base) {
-      _clipOffStickies(canvas);
-      _paintLive(canvas, inv);
-    }
+    if (part != PaintPart.base) _paintLiveClipped(canvas, inv);
     canvas.restore();
   }
 
@@ -1538,11 +1553,28 @@ class PagePainter extends CustomPainter {
     ];
   }
 
-  // The stroke being drawn goes under the stickies, like the stored one.
-  void _clipOffStickies(Canvas canvas) {
-    for (final s in _stickies()) {
+  // The stroke being drawn lies as the stored one will: a page stroke under
+  // every sticky, a sticky's stroke inside it and under those above it.
+  void _paintLiveClipped(Canvas canvas, bool inv) {
+    final id = strokeSticky?.call();
+    final all = _stickies();
+    final at = id == null ? -1 : all.indexWhere((s) => s['id'] == id);
+    if (id != null && at < 0) return cache.live.clear();
+    canvas.save();
+    for (final s in all.skip(at + 1)) {
       canvas.clipRect(stickyRect(s), clipOp: ui.ClipOp.difference);
     }
+    final dark = _darkPaper;
+    if (at >= 0) {
+      final r = stickyRect(all[at]);
+      canvas
+        ..clipRect(r)
+        ..translate(r.left, r.top);
+      _darkPaper = false;
+    }
+    _paintLive(canvas, at < 0 && inv);
+    _darkPaper = dark;
+    canvas.restore();
   }
 
   static void _paintStickyBase(Canvas c, Rect r, Color color) {
@@ -1659,7 +1691,33 @@ class PagePainter extends CustomPainter {
           final h = (page['height'] as num).toDouble();
           if (!(w.isFinite && h.isFinite && w > 0 && h > 0)) return const [];
           final vp = viewport ?? PageViewport.fit(size, w, h, EdgeInsets.zero);
+          CustomPainterSemantics textNode(
+            Map<String, dynamic> t, [
+            Offset at = Offset.zero,
+          ]) {
+            final r = textBounds(t).shift(at);
+            return CustomPainterSemantics(
+              key: ValueKey(t['id']),
+              rect: Rect.fromPoints(
+                vp.offset + r.topLeft * vp.scale,
+                vp.offset + r.bottomRight * vp.scale,
+              ),
+              properties: SemanticsProperties(
+                label: t['text'] as String,
+                textDirection: TextDirection.ltr,
+              ),
+            );
+          }
+
           return [
+            for (final s in _stickies())
+              for (final k in s['elements'] as List)
+                if (drawableText(k) &&
+                    (k as Map)['text'].toString().trim().isNotEmpty)
+                  textNode(
+                    k as Map<String, dynamic>,
+                    stickyRect(s).topLeft,
+                  ),
             if (onStickyMenu != null)
               for (final s in _stickies())
                 CustomPainterSemantics(
@@ -1706,21 +1764,7 @@ class PagePainter extends CustomPainter {
                 }()
               else if (drawableText(e) &&
                   (e as Map)['text'].toString().trim().isNotEmpty)
-                () {
-                  final t = e as Map<String, dynamic>;
-                  final r = textBounds(t);
-                  return CustomPainterSemantics(
-                    key: ValueKey(t['id']),
-                    rect: Rect.fromPoints(
-                      vp.offset + r.topLeft * vp.scale,
-                      vp.offset + r.bottomRight * vp.scale,
-                    ),
-                    properties: SemanticsProperties(
-                      label: t['text'] as String,
-                      textDirection: TextDirection.ltr,
-                    ),
-                  );
-                }()
+                textNode(e as Map<String, dynamic>)
               else if (tapeLabels != null &&
                   drawableStroke(e) &&
                   (e as Map)['tool'] == 'tape')

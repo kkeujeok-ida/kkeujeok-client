@@ -158,9 +158,24 @@ List<bool> touchedSegments(List<Pt> pts, List<Pt> path, double r) => [
 ];
 
 /// Index lists of the pieces left after erasing; pieces of one point are dropped.
-List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
+/// [also] are further paths of the same erase, not joined to [path].
+List<List<int>> splitPieces(
+  List<Pt> pts,
+  List<Pt> path,
+  double r, [
+  List<List<Pt>> also = const [],
+]) {
   final tp = touchedPoints(pts, path, r);
   final ts = touchedSegments(pts, path, r);
+  for (final more in also) {
+    final p = touchedPoints(pts, more, r), s = touchedSegments(pts, more, r);
+    for (var i = 0; i < tp.length; i++) {
+      tp[i] = tp[i] || p[i];
+    }
+    for (var i = 0; i < ts.length; i++) {
+      ts[i] = ts[i] || s[i];
+    }
+  }
   final out = <List<int>>[];
   var cur = <int>[];
   void flush() {
@@ -190,13 +205,15 @@ List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
   double r,
   bool partial, {
   Set<String> skip = const {}, // elements on hidden layers
+  List<List<Pt>> also = const [], // further paths, not joined to [path]
 }) {
   final out = <Object?>[];
   final fade = <String>{};
   if (path.isEmpty) return (elements: List.of(elements), fade: fade);
   var x0 = double.infinity, x1 = -double.infinity;
   var y0 = double.infinity, y1 = -double.infinity;
-  for (final p in path) {
+  final paths = [path, ...also];
+  for (final p in paths.expand((p) => p)) {
     if (p.$1 < x0) x0 = p.$1;
     if (p.$1 > x1) x1 = p.$1;
     if (p.$2 < y0) y0 = p.$2;
@@ -215,7 +232,9 @@ List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
     final tw = e is Map && e['tool'] == 'tape'
         ? ((e['width'] as num?)?.toDouble() ?? 0) / 2
         : 0.0;
-    if (e is Map && e['type'] == 'fill' && fillTouched(e, path)) {
+    if (e is Map &&
+        e['type'] == 'fill' &&
+        paths.any((p) => fillTouched(e, p))) {
       fade.add(e['id'] as String);
       out.add(e);
       continue;
@@ -230,8 +249,7 @@ List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
     final er = pts != null && e is Map && e['tool'] == 'tape'
         ? r + ((e['width'] as num?)?.toDouble() ?? 0) / 2
         : r;
-    if (pts == null ||
-        !touchesStroke(pts, path, er)) {
+    if (pts == null || !paths.any((p) => touchesStroke(pts, p, er))) {
       out.add(e);
       continue;
     }
@@ -241,7 +259,7 @@ List<List<int>> splitPieces(List<Pt> pts, List<Pt> path, double r) {
     if (!partial || m['tool'] == 'tape') continue;
     final entries = denseOf(m) as List;
     var j = 0;
-    for (final piece in splitPieces(pts, path, r)) {
+    for (final piece in splitPieces(pts, path, r, also)) {
       // Typed: the painter's drawableStroke needs Map<String, dynamic>.
       out.add(<String, dynamic>{
         for (final en in m.entries)
