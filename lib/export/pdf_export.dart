@@ -30,7 +30,9 @@ Future<File> exportNotePdf({
   required Directory dir,
   void Function(int done, int total)? onProgress,
   bool Function()? cancelled,
+  bool stickies = true,
 }) async {
+  if (!stickies) note = withoutStickies(note);
   try {
     final hashes = {
       for (final p in note.pages)
@@ -82,6 +84,7 @@ Future<File> exportNotePdf({
           return b == null ? null : Uint8List.fromList(b);
         },
         pdfPath: (bg) => pdfPaths[bg['asset']],
+        stickyMarks: false,
       ),
       onProgress: onProgress,
       cancelled: cancelled,

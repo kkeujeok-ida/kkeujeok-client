@@ -878,6 +878,7 @@
   "exportErrFormat": "페이지 번호나 3-7처럼 범위로 입력해 주세요.",
   "exportErrReversed": "시작 페이지가 끝 페이지보다 뒤에 있어요.",
   "exportErrOutOfRange": "페이지는 1부터 {count} 사이여야 해요.",
+  "exportStickies": "스티커 메모 포함",
   "exportStart": "내보내기",
   "exportProgress": "PDF 만드는 중 · {done}/{total}페이지",
   "exportFailed": "PDF를 만들지 못했어요.",

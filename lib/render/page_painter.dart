@@ -1167,6 +1167,7 @@ class PagePainter extends CustomPainter {
     this.draftSticky,
     this.stickyMenuLabel,
     this.onStickyMenu,
+    this.stickyMarks = true,
     bool? invert,
     Listenable? repaint,
   }) : invert = invert ?? Kk.allDark,
@@ -1237,6 +1238,9 @@ class PagePainter extends CustomPainter {
   /// Semantics of a sticky's ⋯ button; null gives it no node.
   final String? stickyMenuLabel;
   final void Function(String id)? onStickyMenu;
+
+  /// False leaves out a sticky's ⋯ button and resize marks (exported files).
+  final bool stickyMarks;
 
   Map<String, dynamic>? _bg; // page is fixed for this painter
 
@@ -1532,7 +1536,7 @@ class PagePainter extends CustomPainter {
         paintTextBox(canvas, d, invert: false);
       }
       canvas.restore();
-      _paintStickyControls(canvas, r);
+      _paintStickyControls(canvas, r, stickyMarks);
     }
     inv = pageInv;
     _darkPaper = pageDark;
@@ -1599,7 +1603,16 @@ class PagePainter extends CustomPainter {
       );
   }
 
-  static void _paintStickyControls(Canvas c, Rect r) {
+  static void _paintStickyEdge(Canvas c, Rect r) => c.drawRect(
+    r,
+    Paint()
+      ..color = const Color(0x33000000)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1,
+  );
+
+  static void _paintStickyControls(Canvas c, Rect r, bool marks) {
+    if (!marks) return _paintStickyEdge(c, r);
     final more = stickyMoreCenter(r);
     c.drawCircle(more, 8, Paint()..color = const Color(0x1A000000));
     final dot = Paint()..color = const Color(0x8C000000);
@@ -1625,13 +1638,7 @@ class PagePainter extends CustomPainter {
         mark,
       );
     }
-    c.drawRect(
-      r,
-      Paint()
-        ..color = const Color(0x33000000)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
+    _paintStickyEdge(c, r);
   }
 
   /// The stroke being drawn, built from [LiveCache]; clears the cache when

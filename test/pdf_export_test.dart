@@ -409,6 +409,8 @@ void main() {
     );
     FilledButton button() => t.widget<FilledButton>(find.byType(FilledButton));
     expect(button().onPressed, isNotNull);
+    // Sticky notes: on at every open.
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
     await t.tap(find.text('페이지 범위'));
     await t.pump();
     expect(button().onPressed, isNull); // empty

@@ -6,6 +6,7 @@ import 'package:pdf/pdf.dart';
 
 import '../model/note.dart';
 import '../model/pressure_curve.dart';
+import '../model/sticky.dart' show stickyBand;
 import '../model/pdf_rules.dart' show patternOf;
 import '../model/shape.dart' show shapeRings;
 import '../model/text_layout.dart';
@@ -134,42 +135,73 @@ Future<Uint8List> buildPdf({
       g.fillPath();
       _background(g, src, w, h);
     }
-    final byId = {
-      for (final e in (src['elements'] as List).cast<Map<String, dynamic>>())
-        e['id'] as String: e,
-    };
-    for (final entry in (pp['elements'] as List).cast<Map<String, dynamic>>()) {
-      final e = byId[entry['id']]!;
-      switch (entry['kind']) {
-        case 'pen' || 'fountain':
-          _pen(g, e);
-        case 'pencil':
-          _pen(
-            g,
-            e,
-            alpha: pencilDensity(
-              meanPressure(
-                e['usePressure'] as bool,
-                e['points'] as List,
-                PressureCurve.normal, // as the outline: no device setting
-              ),
-            ).density,
-          );
-        case 'highlighter':
-          _highlighter(g, e);
-        case 'text':
-          _text(g, e, fonts);
-        case 'image':
-          final hash = entry['asset'] as String;
-          var img = images[hash];
-          if (img == null) {
-            final bytes = await readAsset(hash);
-            if (bytes == null) throw ExportAssetMissing([hash]);
-            img = images[hash] = PdfImage.file(doc, bytes: bytes);
-          }
-          _image(g, e, img);
+    // Draws the entries of [list] with the elements of [from] (page or sticky).
+    Future<void> draw(List list, List from) async {
+      final byId = {
+        for (final e in from.cast<Map<String, dynamic>>()) e['id'] as String: e,
+      };
+      for (final entry in list.cast<Map<String, dynamic>>()) {
+        final e = byId[entry['id']]!;
+        switch (entry['kind']) {
+          case 'pen' || 'fountain':
+            _pen(g, e);
+          case 'pencil':
+            _pen(
+              g,
+              e,
+              alpha: pencilDensity(
+                meanPressure(
+                  e['usePressure'] as bool,
+                  e['points'] as List,
+                  PressureCurve.normal, // as the outline: no device setting
+                ),
+              ).density,
+            );
+          case 'highlighter':
+            _highlighter(g, e);
+          case 'text':
+            _text(g, e, fonts);
+          case 'image':
+            final hash = entry['asset'] as String;
+            var img = images[hash];
+            if (img == null) {
+              final bytes = await readAsset(hash);
+              if (bytes == null) throw ExportAssetMissing([hash]);
+              img = images[hash] = PdfImage.file(doc, bytes: bytes);
+            }
+            _image(g, e, img);
+          case 'sticky':
+            final x = (entry['x'] as num).toDouble();
+            final y = (entry['y'] as num).toDouble();
+            final sw = (entry['width'] as num).toDouble();
+            final sh = (entry['height'] as num).toDouble();
+            g.saveContext();
+            g.setFillColor(_color(entry['color']));
+            g.drawRect(x, y, sw, sh);
+            g.fillPath();
+            g.saveContext();
+            g.setGraphicState(const PdfGraphicState(opacity: 0.08));
+            g.setFillColor(PdfColors.black);
+            g.drawRect(x, y, sw, stickyBand);
+            g.fillPath();
+            g.restoreContext();
+            g.saveContext();
+            g.drawRect(x, y, sw, sh);
+            g.clipPath();
+            g.setTransform(Matrix4.translationValues(x, y, 0));
+            await draw(entry['elements'] as List, e['elements'] as List);
+            g.restoreContext();
+            g.setGraphicState(const PdfGraphicState(opacity: 0.2));
+            g.setStrokeColor(PdfColors.black);
+            g.setLineWidth(1);
+            g.drawRect(x, y, sw, sh);
+            g.strokePath();
+            g.restoreContext();
+        }
       }
     }
+
+    await draw(pp['elements'] as List, src['elements'] as List);
     g.restoreContext();
     onProgress?.call(n + 1, pages.length);
     await Future<void>.delayed(Duration.zero);

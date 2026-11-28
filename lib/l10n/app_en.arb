@@ -939,6 +939,7 @@
       }
     }
   },
+  "exportStickies": "Include sticky notes",
   "exportStart": "Export",
   "exportProgress": "Making PDF · {done}/{total} pages",
   "@exportProgress": {

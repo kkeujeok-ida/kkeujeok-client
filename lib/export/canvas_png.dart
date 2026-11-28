@@ -50,6 +50,7 @@ Future<File> exportCanvasPng(
     readAsset: readAsset,
     scale: scale.toDouble(),
     png: true,
+    stickyMarks: false,
   );
   if (bytes == null) throw CanvasExportTooLarge();
   await dir.create(recursive: true);

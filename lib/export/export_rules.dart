@@ -185,6 +185,21 @@ Map<String, dynamic> exportPaper(Map<String, dynamic> input) {
   };
 }
 
+/// The note without its sticky notes: an export with the switch off.
+Note withoutStickies(Note note) => Note.trusted({
+  ...note.json,
+  'pages': [
+    for (final p in note.pages)
+      {
+        ...p,
+        'elements': [
+          for (final e in p['elements'] as List)
+            if (!(e is Map && e['type'] == 'sticky')) e,
+        ],
+      },
+  ],
+});
+
 /// `export.plan`: the PDF content, or `{error}` (range error, or
 /// `assetMissing` with the missing hashes).
 Map<String, dynamic> exportPlan(
@@ -205,7 +220,11 @@ Map<String, dynamic> exportPlan(
     // elements, fonts, assets and PDF are not exported as objects.
     final raster =
         !layersTrivial(p) || // layers compose as one raster (spec/layers.md)
-        (p['elements'] as List).any(
+        // a sticky's strokes count like the page's
+        [
+          for (final e in p['elements'] as List)
+            if (isValidSticky(e)) ...(e as Map)['elements'] as List else e,
+        ].any(
           (e) =>
               e is Map &&
               (e['type'] == 'fill' || // a fill is raster like the Epic 35 kinds
@@ -224,13 +243,8 @@ Map<String, dynamic> exportPlan(
     final bare = isPdf || isCustom;
     var min = bare ? 0 : 1 + (nLines + nDots > 0 ? 1 : 0);
     var max = bare ? 0 : 1 + nLines + nDots, images = 0;
-    for (final e in (p['elements'] as List).cast<Map<String, dynamic>>()) {
-      if (e['type'] == 'sticky') continue; // not exported yet
-      if (!_visible(e, w, h)) {
-        omitted.add(e['id'] as String);
-        continue;
-      }
-      if (raster) continue;
+    // One element of the page or of a sticky: counted and listed in [out].
+    void add(Map<String, dynamic> e, List<Map<String, dynamic>> out) {
       switch (e['type']) {
         case 'stroke':
           final hl = e['tool'] == 'highlighter';
@@ -248,7 +262,7 @@ Map<String, dynamic> exportPlan(
               : 1;
           min += 1;
           max += polys;
-          elements.add(
+          out.add(
             hl
                 ? {
                     'id': e['id'],
@@ -267,11 +281,11 @@ Map<String, dynamic> exportPlan(
                   },
           );
         case 'text':
-          elements.add(_textEntry(e, fonts));
+          out.add(_textEntry(e, fonts));
         case 'image':
           images++;
           assets.add(e['asset'] as String);
-          elements.add({
+          out.add({
             'id': e['id'],
             'kind': 'image',
             'x': e['x'],
@@ -283,6 +297,42 @@ Map<String, dynamic> exportPlan(
             'ext': e['ext'],
           });
       }
+    }
+
+    final stickies = <Map<String, dynamic>>[];
+    for (final e in (p['elements'] as List).cast<Map<String, dynamic>>()) {
+      final sticky = e['type'] == 'sticky';
+      if (sticky && !isValidSticky(e)) continue; // not drawn, as on screen
+      if (!_visible(e, w, h)) {
+        omitted.add(e['id'] as String);
+        continue;
+      }
+      if (raster) continue;
+      sticky ? stickies.add(e) : add(e, elements);
+    }
+    // Stickies are above every other element (spec/sticky.md); none on a
+    // raster page, where the picture has them.
+    for (final s in stickies) {
+      min += 3; // ground, band, edge
+      max += 3;
+      final children = <Map<String, dynamic>>[];
+      for (final k in (s['elements'] as List).cast<Map<String, dynamic>>()) {
+        // strokes and text boxes only; one wholly outside the note is left out
+        if ((k['type'] == 'stroke' || k['type'] == 'text') &&
+            _visible(k, s['width'] as num, s['height'] as num)) {
+          add(k, children);
+        }
+      }
+      elements.add({
+        'id': s['id'],
+        'kind': 'sticky',
+        'x': s['x'],
+        'y': s['y'],
+        'width': s['width'],
+        'height': s['height'],
+        'color': s['color'],
+        'elements': children,
+      });
     }
     if (raster) {
       min = max = 0;

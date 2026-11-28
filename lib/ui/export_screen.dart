@@ -44,6 +44,7 @@ class ExportScreen extends ConsumerStatefulWidget {
 
 class _ExportScreenState extends ConsumerState<ExportScreen> {
   var _mode = 'all';
+  var _stickies = true; // not saved: on every time the dialog opens
   final _text = TextEditingController();
   var _phase = _Phase.choose;
   var _done = 0, _total = 0;
@@ -94,6 +95,7 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
       file = await exportNotePdf(
         note: widget.note,
         range: _range,
+        stickies: _stickies,
         store: store,
         dir: await dirOf(),
         onProgress: (d, t) {
@@ -191,6 +193,11 @@ class _ExportScreenState extends ConsumerState<ExportScreen> {
               onChanged: (_) => setState(() {}),
             ),
           ),
+        SwitchListTile(
+          title: Text(l10n.exportStickies),
+          value: _stickies,
+          onChanged: (v) => setState(() => _stickies = v),
+        ),
         const SizedBox(height: KkjTokens.spacing4),
         Row(
           mainAxisAlignment: MainAxisAlignment.end,

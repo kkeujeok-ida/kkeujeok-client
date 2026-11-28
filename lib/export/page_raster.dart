@@ -53,6 +53,7 @@ Future<Uint8List?> renderPageRaster(
   double scale = 2.5,
   bool png = false, // PNG file bytes with alpha kept (canvas export)
   bool keepAlpha = false, // raw RGBA with the paper's alpha (paint bucket)
+  bool stickyMarks = true, // false: a file has no ⋯ button or resize marks
 }) async {
   final owned = <ui.Image>[];
   final cache = StrokePathCache();
@@ -116,6 +117,7 @@ Future<Uint8List?> renderPageRaster(
         images: _Images(images),
         pdfImage: ground,
         invert: false,
+        stickyMarks: stickyMarks,
       ).paint(canvas, size);
       return rec.endRecording();
     }

@@ -1661,6 +1661,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get exportStickies => 'Include sticky notes';
+
+  @override
   String get exportStart => 'Export';
 
   @override

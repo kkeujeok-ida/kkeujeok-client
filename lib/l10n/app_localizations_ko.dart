@@ -1586,6 +1586,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get exportStickies => '스티커 메모 포함';
+
+  @override
   String get exportStart => '내보내기';
 
   @override

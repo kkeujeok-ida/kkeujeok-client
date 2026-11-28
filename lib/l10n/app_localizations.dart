@@ -2966,6 +2966,12 @@ abstract class AppLocalizations {
   /// **'Pages must be between 1 and {count}.'**
   String exportErrOutOfRange(int count);
 
+  /// No description provided for @exportStickies.
+  ///
+  /// In en, this message translates to:
+  /// **'Include sticky notes'**
+  String get exportStickies;
+
   /// No description provided for @exportStart.
   ///
   /// In en, this message translates to:
