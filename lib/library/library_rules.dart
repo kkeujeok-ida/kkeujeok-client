@@ -306,7 +306,7 @@ RuleJson librarySetCover(RuleJson i) {
 }
 
 final _coverIdRe = RegExp(r'^[a-z][a-z0-9-]{0,31}$');
-final _coverFileRe = RegExp(r'^[a-z0-9][a-z0-9-]*\.svg$');
+final _coverFileRe = RegExp(r'^[a-z0-9][a-z0-9-]*\.(svg|webp)$');
 
 bool _nonEmptyStr(Object? v) => v is String && v.isNotEmpty;
 

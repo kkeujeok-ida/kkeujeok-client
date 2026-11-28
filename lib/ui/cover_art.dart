@@ -39,11 +39,17 @@ class CoverArt extends StatelessWidget {
   final String file;
 
   @override
-  Widget build(BuildContext context) => SvgPicture.asset(
-    '$_coverDir$file',
-    fit: BoxFit.cover,
-    excludeFromSemantics: true,
-  );
+  Widget build(BuildContext context) => file.endsWith('.svg')
+      ? SvgPicture.asset(
+          '$_coverDir$file',
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+        )
+      : Image.asset(
+          '$_coverDir$file',
+          fit: BoxFit.cover,
+          excludeFromSemantics: true,
+        );
 }
 
 /// "표지 없음" plus the index covers as one-choice tiles. [selected] is a
