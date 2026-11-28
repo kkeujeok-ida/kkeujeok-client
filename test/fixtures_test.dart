@@ -22,6 +22,7 @@ import 'package:kkeujeok/model/image_rules.dart';
 import 'package:kkeujeok/model/invert.dart';
 import 'package:kkeujeok/model/gestures.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
+import 'package:kkeujeok/market/validation.dart';
 import 'package:kkeujeok/model/layers.dart';
 import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/model/note_title.dart';
@@ -200,6 +201,19 @@ void _penKinds(Case c) {
     'usePressureDefault': d.usePressure,
   }, c['expected']);
 }
+
+Map<String, BrushAssetFacts?> _brushFacts(Object? facts) => {
+  for (final e in (facts as Map).entries)
+    e.key as String: e.value == null
+        ? null
+        : (
+            sha256: e.value['sha256'] as String,
+            head: e.value['head'] as String,
+            size: e.value['size'] as int,
+            width: e.value['width'] as int,
+            height: e.value['height'] as int,
+          ),
+};
 
 void _toolIconValidate(Case c) {
   final code = validateToolIcon((c['input'] as Map)['svg'] as String);
@@ -1298,27 +1312,46 @@ final Map<String, void Function(Case)> runners = {
       );
       return;
     }
-    final facts = <String, BrushAssetFacts?>{
-      for (final e in (i['facts'] as Map).entries)
-        e.key as String: e.value == null
-            ? null
-            : (
-                sha256: e.value['sha256'] as String,
-                head: e.value['head'] as String,
-                size: e.value['size'] as int,
-                width: e.value['width'] as int,
-                height: e.value['height'] as int,
-              ),
-    };
     _same(
       brushPackageCheck(
         container: i['container'] as String,
         gzipSize: i['gzipSize'] as int,
         json: i['json'],
-        facts: facts,
+        facts: _brushFacts(i['facts']),
       ),
       c['expected'],
     );
+  },
+  'market.brush': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      marketBrush(
+        container: i['container'] as String,
+        gzipSize: i['gzipSize'] as int,
+        unpackedSize: i['unpackedSize'] as int,
+        json: i['json'],
+        facts: _brushFacts(i['facts']),
+      ),
+      c['expected'],
+    );
+  },
+  'market.image': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      i['fn'] == 'photos'
+          ? marketPhotos(i['count'] as int)
+          : marketImage(
+              i['head'] as String,
+              i['size'] as int,
+              i['width'] as int,
+              i['height'] as int,
+            ),
+      c['expected'],
+    );
+  },
+  'market.text': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(marketText(i['fn'] as String, i['value']), c['expected']);
   },
   'brush.advanced.asset': (c) {
     final i = c['input'] as Map<String, dynamic>;

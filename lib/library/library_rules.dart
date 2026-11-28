@@ -393,6 +393,9 @@ List<int> _nfc(List<int> r) {
   return out;
 }
 
+/// The NFC form, as far as [_nfc] composes.
+String nfcText(String text) => String.fromCharCodes(_nfc(text.runes.toList()));
+
 /// `library.normalize`: NFC, then each code point lower-cased on its own.
 String libraryKey(String text) => [
   for (final c in _nfc(text.runes.toList()))

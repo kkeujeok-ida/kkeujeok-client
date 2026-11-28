@@ -68,6 +68,9 @@ final _number = RegExp(r'^-?(\d+(\.\d*)?|\.\d+)$');
 final _numberAt = RegExp(r'-?(\d+(\.\d*)?|\.\d+)');
 final _idRe = RegExp(r'^[A-Za-z0-9_-]{1,32}$');
 final _letter = RegExp(r'[A-Za-z]');
+// XML white space only: String.trim() differs between the languages.
+final _notXmlSpace = RegExp(r'[^ \t\r\n]');
+final _edgeXmlSpace = RegExp(r'^[ \t\r\n]+|[ \t\r\n]+$');
 final _doctype = RegExp(r'<!doctype|<!entity', caseSensitive: false);
 final _badValue = RegExp(r'url\(|javascript:|data:', caseSensitive: false);
 
@@ -223,7 +226,7 @@ ToolIcon _read(String svg) {
         final t = node.value ?? '';
         if (isText) {
           if (t.length > 200) titleLong = true;
-        } else if (t.trim().isNotEmpty) {
+        } else if (_notXmlSpace.hasMatch(t)) {
           throw const _Fail('forbiddenElement');
         }
       }
@@ -232,7 +235,7 @@ ToolIcon _read(String svg) {
 
   walk(root, 1, ToolIconRole.outline);
 
-  final vb = (root.getAttribute('viewBox') ?? '').trim();
+  final vb = (root.getAttribute('viewBox') ?? '').replaceAll(_edgeXmlSpace, '');
   if (!_viewBoxes.contains(vb)) throw const _Fail('badViewBox');
   final name = root.getAttribute('data-kk-name');
   if (name != null && (name.length > 40 || _isControl(name))) {
