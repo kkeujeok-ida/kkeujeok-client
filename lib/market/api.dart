@@ -37,6 +37,64 @@ const marketUploadTimeout = Duration(minutes: 5);
 
 typedef IdTokenSource = Future<IdToken?> Function({bool interactive});
 
+/// The owner's view of a product (spec/market.md). Photo URLs are signed:
+/// never stored or logged.
+class MarketProduct {
+  const MarketProduct({
+    required this.productId,
+    required this.kind,
+    required this.title,
+    required this.description,
+    required this.hidden,
+    required this.downloads,
+    required this.likes,
+    required this.photos,
+  });
+
+  final String productId, kind, title, description;
+  final bool hidden;
+  final int downloads, likes;
+  final List<({String id, String url})> photos;
+
+  static MarketProduct parse(Object? json) {
+    if (json case {
+      'productId': final String id,
+      'kind': final String kind,
+      'title': final String title,
+      'description': final String description,
+      'status': final String status,
+      'downloads': final int downloads,
+      'likes': final int likes,
+      'photos': final List<Object?> photos,
+    }) {
+      return MarketProduct(
+        productId: id,
+        kind: kind,
+        title: title,
+        description: description,
+        hidden: status == 'hidden',
+        downloads: downloads,
+        likes: likes,
+        photos: [
+          for (final p in photos)
+            if (p case {'photoId': final String id, 'url': final String url})
+              (id: id, url: url)
+            else
+              throw const MarketException('server'),
+        ],
+      );
+    }
+    throw const MarketException('server');
+  }
+}
+
+http.MultipartFile _photoPart(int i, Uint8List p) =>
+    http.MultipartFile.fromBytes(
+      'photos',
+      p,
+      filename: 'photo${i + 1}.${p.first == 0x89 ? 'png' : 'jpg'}',
+    );
+
 /// One market visit: the ID token lives in this object only.
 class MarketApi {
   MarketApi({
@@ -68,10 +126,17 @@ class MarketApi {
       _send('POST', '/v1/terms/consent', body: {'version': version});
 
   /// `GET /v1/me`; the nickname is null when none is set.
-  Future<({String? nickname, bool blocked})> me() async {
+  Future<({String? nickname, bool blocked, int usedBytes, int quotaBytes})>
+  me() async {
     final j = (await _send('GET', '/v1/me')).json;
     if (j case {'nickname': final String? n}) {
-      return (nickname: n, blocked: (j as Map)['blocked'] == true);
+      final used = (j as Map)['usedBytes'], quota = j['quotaBytes'];
+      return (
+        nickname: n,
+        blocked: j['blocked'] == true,
+        usedBytes: used is int ? used : 0,
+        quotaBytes: quota is int ? quota : 209715200,
+      );
     }
     throw const MarketException('server');
   }
@@ -91,17 +156,60 @@ class MarketApi {
         ..fields['meta'] = jsonEncode(meta)
         ..files.addAll([
           http.MultipartFile.fromBytes('file', file.bytes, filename: file.name),
-          for (final (i, p) in photos.indexed)
-            http.MultipartFile.fromBytes(
-              'photos',
-              p,
-              filename: 'photo${i + 1}.${p.first == 0x89 ? 'png' : 'jpg'}',
-            ),
+          for (final (i, p) in photos.indexed) _photoPart(i, p),
         ]),
     );
     if (r.json case {'productId': String _}) return r.status == 200;
     throw const MarketException('server');
   }
+
+  /// Own products, newest first; [cursor] is the previous page's `nextCursor`.
+  Future<({List<MarketProduct> items, String? nextCursor})> myProducts([
+    String? cursor,
+  ]) async {
+    final j = (await _send(
+      'GET',
+      '/v1/me/products',
+      query: cursor == null ? null : {'cursor': cursor},
+    )).json;
+    if (j case {
+      'items': final List<Object?> items,
+      'nextCursor': final String? next,
+    }) {
+      return (
+        items: [for (final p in items) MarketProduct.parse(p)],
+        nextCursor: next,
+      );
+    }
+    throw const MarketException('server');
+  }
+
+  /// `PATCH`: only what changed. [photos] is the whole new list, each entry a
+  /// kept `photoId` or the bytes of a new photo.
+  Future<MarketProduct> update(
+    String productId, {
+    String? title,
+    String? description,
+    List<({String? keep, Uint8List? bytes})>? photos,
+  }) async {
+    final meta = {
+      'title': ?title,
+      'description': ?description,
+      if (photos != null) 'photos': [for (final p in photos) p.keep],
+    };
+    final added = [for (final p in photos ?? const []) ?p.bytes];
+    final r = await _send(
+      'PATCH',
+      '/v1/products/$productId',
+      multipart: (uri) => http.MultipartRequest('PATCH', uri)
+        ..fields['meta'] = jsonEncode(meta)
+        ..files.addAll([for (final (i, p) in added.indexed) _photoPart(i, p)]),
+    );
+    return MarketProduct.parse(r.json);
+  }
+
+  Future<void> remove(String productId) =>
+      _send('DELETE', '/v1/products/$productId');
 
   /// The stored form of [value].
   Future<String> setNickname(String value) async {
@@ -135,6 +243,7 @@ class MarketApi {
     String method,
     String path, {
     Map<String, String>? body,
+    Map<String, String>? query,
     bool auth = true,
     http.BaseRequest Function(Uri)? multipart,
   }) async {
@@ -145,7 +254,7 @@ class MarketApi {
         !(base.scheme == 'https' || (!kReleaseMode && base.scheme == 'http'))) {
       throw const MarketException('server');
     }
-    final uri = base.replace(path: '${base.path}$path');
+    final uri = base.replace(path: '${base.path}$path', queryParameters: query);
     for (var retried = false; ; retried = true) {
       final request = multipart?.call(uri) ?? http.Request(method, uri);
       request.followRedirects = false; // the token goes to this host only
@@ -174,6 +283,7 @@ class MarketApi {
         if (auth && !retried) continue;
         throw const MarketException('unauthorized');
       }
+      if (response.statusCode == 204) return (status: 204, json: null);
       Object? json;
       try {
         json = jsonDecode(utf8.decode(response.bodyBytes));

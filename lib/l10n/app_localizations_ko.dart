@@ -2477,7 +2477,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get marketNicknameTaken => '이미 쓰는 닉네임이에요.';
 
   @override
-  String get marketRateLimited => '너무 자주 바꿨어요. 잠시 뒤 다시 시도해 주세요.';
+  String get marketRateLimited => '너무 자주 바꿨어요. 잠시 후 다시 시도해 주세요.';
 
   @override
   String get marketSave => '저장';
@@ -2535,7 +2535,7 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String marketUploadPhotoAlt(Object m, Object n, Object title) {
+  String marketUploadPhotoAlt(Object title, Object n, Object m) {
     return '$title 사진 $n/$m';
   }
 
@@ -2630,4 +2630,69 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get marketSignInAgain => '다시 로그인해 주세요.';
+
+  @override
+  String get marketMine => '내 상품';
+
+  @override
+  String get marketMineEmpty => '아직 올린 상품이 없어요.';
+
+  @override
+  String marketMineUsage(Object used, Object quota) {
+    return '${used}MB / ${quota}MB 사용 중';
+  }
+
+  @override
+  String marketMineDownloads(Object n) {
+    return '다운로드 $n';
+  }
+
+  @override
+  String marketMineLikes(Object n) {
+    return '좋아요 $n';
+  }
+
+  @override
+  String get marketMineHidden => '숨김';
+
+  @override
+  String get marketMineMore => '더 보기';
+
+  @override
+  String get marketMinePhotoFailed => '사진을 불러오지 못했어요.';
+
+  @override
+  String marketMineShowPhoto(Object n) {
+    return '사진 $n 보기';
+  }
+
+  @override
+  String get marketMineEdit => '수정';
+
+  @override
+  String get marketMineDelete => '삭제';
+
+  @override
+  String get marketMineDeleteBody => '이 상품을 삭제할까요? 이미 받은 파일은 남아요.';
+
+  @override
+  String get marketMineDeleted => '삭제했어요';
+
+  @override
+  String get marketMineSaved => '저장했어요';
+
+  @override
+  String get marketMineSaving => '저장하는 중이에요';
+
+  @override
+  String get marketMineDiscardBusy => '저장하는 중이에요. 닫아도 저장될 수 있어요. 닫을까요?';
+
+  @override
+  String get marketMineBlocked => '차단되어 수정할 수 없어요. 삭제는 할 수 있어요.';
+
+  @override
+  String get marketErrorNotFound => '더 이상 볼 수 없는 상품이에요';
+
+  @override
+  String get marketLoading => '불러오는 중이에요';
 }

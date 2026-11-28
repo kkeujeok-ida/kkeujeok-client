@@ -2585,7 +2585,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marketNicknameTaken => 'That nickname is taken.';
 
   @override
-  String get marketRateLimited => 'Too many changes. Try again later.';
+  String get marketRateLimited => 'Too many changes. Please try again later.';
 
   @override
   String get marketSave => 'Save';
@@ -2643,7 +2643,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String marketUploadPhotoAlt(Object m, Object n, Object title) {
+  String marketUploadPhotoAlt(Object title, Object n, Object m) {
     return '$title photo $n/$m';
   }
 
@@ -2753,4 +2753,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketSignInAgain => 'Please sign in again.';
+
+  @override
+  String get marketMine => 'My products';
+
+  @override
+  String get marketMineEmpty => 'You have not uploaded anything yet.';
+
+  @override
+  String marketMineUsage(Object used, Object quota) {
+    return '$used MB of $quota MB used';
+  }
+
+  @override
+  String marketMineDownloads(Object n) {
+    return 'Downloads $n';
+  }
+
+  @override
+  String marketMineLikes(Object n) {
+    return 'Likes $n';
+  }
+
+  @override
+  String get marketMineHidden => 'Hidden';
+
+  @override
+  String get marketMineMore => 'Show more';
+
+  @override
+  String get marketMinePhotoFailed => 'Some photos could not be loaded.';
+
+  @override
+  String marketMineShowPhoto(Object n) {
+    return 'Show photo $n';
+  }
+
+  @override
+  String get marketMineEdit => 'Edit';
+
+  @override
+  String get marketMineDelete => 'Delete';
+
+  @override
+  String get marketMineDeleteBody =>
+      'Delete this product? Files people already received remain.';
+
+  @override
+  String get marketMineDeleted => 'Deleted';
+
+  @override
+  String get marketMineSaved => 'Saved';
+
+  @override
+  String get marketMineSaving => 'Saving';
+
+  @override
+  String get marketMineDiscardBusy =>
+      'Still saving. The changes may be saved even if you close. Close?';
+
+  @override
+  String get marketMineBlocked =>
+      'You are blocked from editing. You can still delete.';
+
+  @override
+  String get marketErrorNotFound => 'This product is no longer available';
+
+  @override
+  String get marketLoading => 'Loading';
 }

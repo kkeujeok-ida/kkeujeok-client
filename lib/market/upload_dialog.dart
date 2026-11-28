@@ -1,6 +1,8 @@
 // Story 64.9: the upload popup (spec/market.md `POST /v1/products`).
 // Everything entered stays through a failure, and one popup keeps one
 // `productId`, so a retry cannot make a second product.
+// Story 64.11: with `edit`, the same popup changes title, description and
+// photos (`PATCH`).
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show compute, listEquals;
@@ -15,13 +17,16 @@ import '../storage/user_assets.dart';
 import '../ui/custom_assets.dart';
 import '../ui/providers.dart';
 import 'api.dart';
+import 'my_products.dart' show MarketPhoto;
 import 'upload_photos.dart';
 import 'upload_sources.dart';
 import 'validation.dart';
 
 /// How the popup closed. [unapplied]: an earlier send had been published, so
 /// the later changes are not in it. [stale]: the screen behind must load again.
-enum UploadResult { done, unapplied, stale }
+/// [gone]: the edited product is no longer there. A saved edit pops the new
+/// [MarketProduct] instead.
+enum UploadResult { done, unapplied, stale, gone }
 
 const _maxPhotos = 5;
 const _maxDescription = 1000;
@@ -89,15 +94,24 @@ String _itemErrorText(AppLocalizations l, MarketItem item) {
 }
 
 class UploadDialog extends ConsumerStatefulWidget {
-  const UploadDialog({super.key, required this.api});
+  const UploadDialog({super.key, required this.api, this.edit, this.reload});
 
   final MarketApi api;
+
+  /// The product to change; null for a new upload.
+  final MarketProduct? edit;
+
+  /// Loads the list behind an edit again; the edited product in it, null when
+  /// it is gone.
+  final Future<MarketProduct?> Function()? reload;
 
   @override
   ConsumerState<UploadDialog> createState() => _UploadDialogState();
 }
 
 class _UploadDialogState extends ConsumerState<UploadDialog> {
+  /// What an edit is compared with; a `badRequest` reads it again.
+  late MarketProduct? _before = widget.edit;
   String _productId = newId();
 
   /// What the first send under [_productId] carried.
@@ -112,9 +126,15 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
   String _choice = '';
   MarketItem? _item;
   int _pick = 0; // only the newest choice counts
-  final _title = TextEditingController();
-  final _description = TextEditingController();
-  final _photos = <({String id, Uint8List bytes})>[];
+  late final _title = TextEditingController(text: widget.edit?.title);
+  late final _description = TextEditingController(
+    text: widget.edit?.description,
+  );
+
+  /// A photo without bytes is one the server has: `id` is its `photoId`.
+  late final _photos = <({String id, Uint8List? bytes})>[
+    for (final p in widget.edit?.photos ?? const []) (id: p.id, bytes: null),
+  ];
   String? _photoError;
   int _shrinking = 0;
   bool _rights = false;
@@ -130,20 +150,31 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     super.dispose();
   }
 
-  bool get _dirty =>
+  bool get _photosChanged => !listEquals(
+    [for (final p in _photos) p.id],
+    [for (final p in _before!.photos) p.id],
+  );
+
+  bool get _dirty => switch (_before) {
+    final before? =>
+      _title.text != before.title ||
+          _description.text != before.description ||
+          _photosChanged ||
+          _shrinking > 0,
+    null =>
       _choice.isNotEmpty ||
-      _title.text.isNotEmpty ||
-      _description.text.isNotEmpty ||
-      _photos.isNotEmpty ||
-      _shrinking > 0 ||
-      _rights;
+          _title.text.isNotEmpty ||
+          _description.text.isNotEmpty ||
+          _photos.isNotEmpty ||
+          _shrinking > 0 ||
+          _rights,
+  };
 
   bool get _ready =>
-      _item?.file != null &&
       _title.text.trim().isNotEmpty &&
       _photos.isNotEmpty &&
       _shrinking == 0 &&
-      _rights;
+      (widget.edit != null ? _dirty : _item?.file != null && _rights);
 
   void _edit(VoidCallback change) => setState(() {
     change();
@@ -163,7 +194,11 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
         builder: (ctx) => AlertDialog(
           scrollable: true,
           content: Text(
-            _busy ? l.marketUploadDiscardBusy : l.marketUploadDiscard,
+            !_busy
+                ? l.marketUploadDiscard
+                : widget.edit != null
+                ? l.marketMineDiscardBusy
+                : l.marketUploadDiscardBusy,
           ),
           actions: [
             TextButton(
@@ -180,6 +215,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       _asking = false;
       if (close != true || !route.isActive) return;
     }
+    // The edit on the way may already be stored.
+    if (_busy) unawaited(widget.reload?.call());
     navigator.pop(_stale ? UploadResult.stale : null);
   }
 
@@ -252,8 +289,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
   }
 
   Future<void> _publish() async {
-    final file = _item?.file;
-    if (!_ready || _busy || file == null) return;
+    if (!_ready || _busy) return;
     final title = marketText('title', _title.text);
     final description = marketText('description', _description.text);
     for (final check in [title, description]) {
@@ -262,6 +298,16 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
         return;
       }
     }
+    final edit = _before;
+    if (edit != null) {
+      return _save(
+        edit,
+        title['value'] as String,
+        description['value'] as String,
+      );
+    }
+    final file = _item?.file;
+    if (file == null) return;
     // Byte lists compare by identity: another file or photo is a change.
     final sending = [
       _kind,
@@ -287,7 +333,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
           'rightsConfirmed': _rights,
         },
         file: file,
-        photos: [for (final p in _photos) p.bytes],
+        photos: [for (final p in _photos) p.bytes!],
       );
       if (!mounted || !route.isActive) return;
       navigator.popUntil((r) => r == route); // an open "close?" goes too
@@ -311,6 +357,89 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
         _busy = false;
       });
     }
+  }
+
+  Future<void> _save(
+    MarketProduct before,
+    String title,
+    String description,
+  ) async {
+    final newTitle = title == before.title ? null : title;
+    final newDescription = description == before.description
+        ? null
+        : description;
+    final photos = _photosChanged
+        ? [
+            for (final p in _photos)
+              (keep: p.bytes == null ? p.id : null, bytes: p.bytes),
+          ]
+        : null;
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context)!;
+    final reload = widget.reload;
+    void close(Object? result) {
+      // Closed while sending: the list reads what this answer changed.
+      if (!mounted || !route.isActive) {
+        unawaited(reload?.call());
+        return;
+      }
+      navigator.popUntil((r) => r == route); // an open "close?" goes too
+      navigator.pop(result);
+    }
+
+    // Only spaces around the title.
+    if (newTitle == null && newDescription == null && photos == null) {
+      return close(null);
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      close(
+        await widget.api.update(
+          before.productId,
+          title: newTitle,
+          description: newDescription,
+          photos: photos,
+        ),
+      );
+    } on MarketException catch (e) {
+      if (!mounted || !route.isActive) return close(null);
+      if (e.code == 'notFound' || e.code == 'notOwner') {
+        return close(UploadResult.gone);
+      }
+      // The product may have changed since it was read (a stale `photoId`).
+      if (e.code == 'badRequest' && reload != null) {
+        final fresh = await reload();
+        if (!mounted || !route.isActive) return;
+        if (fresh == null) return close(UploadResult.gone);
+        _rebase(fresh);
+      }
+      if (_staleCodes.contains(e.code)) _stale = true;
+      setState(() {
+        _error = (code: e.code, field: e.field);
+        _busy = false;
+      });
+    }
+  }
+
+  /// What was not touched follows [fresh]; what was entered stays.
+  void _rebase(MarketProduct fresh) {
+    final old = _before!;
+    if (_title.text == old.title) _title.text = fresh.title;
+    if (_description.text == old.description) {
+      _description.text = fresh.description;
+    }
+    final kept = {for (final p in fresh.photos) p.id};
+    if (_photosChanged) {
+      _photos.removeWhere((p) => p.bytes == null && !kept.contains(p.id));
+    } else {
+      _photos
+        ..clear()
+        ..addAll([for (final id in kept) (id: id, bytes: null)]);
+    }
+    _before = fresh;
   }
 
   Future<void> _signIn() async {
@@ -369,8 +498,11 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
 
     final store = ref.read(assetStoreProvider);
     final kind = _kind;
+    final edit = _before;
     final List<Widget> appItems;
-    if (kind == MarketKind.brush) {
+    if (edit != null) {
+      appItems = const [];
+    } else if (kind == MarketKind.brush) {
       appItems = [
         for (final p in _presets)
           choice(
@@ -397,6 +529,15 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     }
     final error = _error;
     final item = _item;
+    final busyText = edit != null
+        ? l.marketMineSaving
+        : l.marketUploadPublishing;
+    String errorText(({String code, String? field}) e) {
+      final text = edit != null && e.code == 'rateLimited'
+          ? l.marketRateLimited
+          : uploadErrorText(l, e.code);
+      return e.field == 'photos' ? l.marketUploadPhotoError(text) : text;
+    }
 
     return PopScope(
       canPop: false,
@@ -422,7 +563,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                       child: Semantics(
                         header: true,
                         child: Text(
-                          l.marketUpload,
+                          edit != null ? l.marketMineEdit : l.marketUpload,
                           style: theme.textTheme.titleLarge,
                         ),
                       ),
@@ -439,44 +580,46 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        section(l.marketUploadKind, [
-                          chips([
-                            for (final k in MarketKind.values)
-                              choice(
-                                switch (k) {
-                                  MarketKind.brush => l.marketUploadKindBrush,
-                                  MarketKind.paper => l.marketUploadKindPaper,
-                                  MarketKind.cover => l.marketUploadKindCover,
-                                },
-                                _kind == k,
-                                () {
-                                  if (_kind == k) return;
-                                  _edit(() {
-                                    _pick++;
-                                    _kind = k;
-                                    _choice = '';
-                                    _item = null;
-                                  });
-                                },
+                        if (edit == null) ...[
+                          section(l.marketUploadKind, [
+                            chips([
+                              for (final k in MarketKind.values)
+                                choice(
+                                  switch (k) {
+                                    MarketKind.brush => l.marketUploadKindBrush,
+                                    MarketKind.paper => l.marketUploadKindPaper,
+                                    MarketKind.cover => l.marketUploadKindCover,
+                                  },
+                                  _kind == k,
+                                  () {
+                                    if (_kind == k) return;
+                                    _edit(() {
+                                      _pick++;
+                                      _kind = k;
+                                      _choice = '';
+                                      _item = null;
+                                    });
+                                  },
+                                ),
+                            ]),
+                          ]),
+                          gap,
+                          section(l.marketUploadItem, [
+                            chips([
+                              ...appItems,
+                              if (appItems.isEmpty) Text(l.marketUploadNoItems),
+                              OutlinedButton(
+                                onPressed: _busy ? null : _pickFile,
+                                child: Text(l.marketUploadPickFile),
                               ),
+                            ]),
+                            if (_choice == 'file' && item?.file != null)
+                              Text(l.marketUploadPicked(item!.file!.name)),
+                            if (item?.error != null)
+                              alert(_itemErrorText(l, item!)),
                           ]),
-                        ]),
-                        gap,
-                        section(l.marketUploadItem, [
-                          chips([
-                            ...appItems,
-                            if (appItems.isEmpty) Text(l.marketUploadNoItems),
-                            OutlinedButton(
-                              onPressed: _busy ? null : _pickFile,
-                              child: Text(l.marketUploadPickFile),
-                            ),
-                          ]),
-                          if (_choice == 'file' && item?.file != null)
-                            Text(l.marketUploadPicked(item!.file!.name)),
-                          if (item?.error != null)
-                            alert(_itemErrorText(l, item!)),
-                        ]),
-                        gap,
+                          gap,
+                        ],
                         TextField(
                           controller: _title,
                           enabled: !_busy,
@@ -513,18 +656,34 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                                 key: ValueKey(p.id),
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Image.memory(
-                                    p.bytes,
-                                    width: KkjTokens.spacing7,
-                                    height: KkjTokens.spacing7,
-                                    cacheWidth: 200,
-                                    fit: BoxFit.cover,
-                                    semanticLabel: l.marketUploadPhotoAlt(
-                                      _title.text,
-                                      i + 1,
-                                      _photos.length,
+                                  if (p.bytes case final bytes?)
+                                    Image.memory(
+                                      bytes,
+                                      width: KkjTokens.spacing7,
+                                      height: KkjTokens.spacing7,
+                                      cacheWidth: 200,
+                                      fit: BoxFit.cover,
+                                      semanticLabel: l.marketUploadPhotoAlt(
+                                        _title.text,
+                                        i + 1,
+                                        _photos.length,
+                                      ),
+                                    )
+                                  else
+                                    SizedBox.square(
+                                      dimension: KkjTokens.spacing7,
+                                      child: MarketPhoto(
+                                        edit!.photos
+                                            .firstWhere((x) => x.id == p.id)
+                                            .url,
+                                        label: l.marketUploadPhotoAlt(
+                                          _title.text,
+                                          i + 1,
+                                          _photos.length,
+                                        ),
+                                        cacheWidth: 200,
+                                      ),
                                     ),
-                                  ),
                                   IconButton(
                                     tooltip: l.marketUploadRemovePhoto(i + 1),
                                     icon: const Icon(Icons.close),
@@ -547,29 +706,24 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                           if (_photoError != null)
                             alert(uploadErrorText(l, _photoError!)),
                         ]),
-                        gap,
-                        CheckboxListTile(
-                          value: _rights,
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(l.marketUploadRights),
-                          onChanged: _busy
-                              ? null
-                              : (v) => _edit(() => _rights = v ?? false),
-                        ),
+                        if (edit == null) ...[
+                          gap,
+                          CheckboxListTile(
+                            value: _rights,
+                            contentPadding: EdgeInsets.zero,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: Text(l.marketUploadRights),
+                            onChanged: _busy
+                                ? null
+                                : (v) => _edit(() => _rights = v ?? false),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ),
                 // Outside the scroll: always in sight after [게시하기].
-                if (error != null)
-                  alert(
-                    error.field == 'photos'
-                        ? l.marketUploadPhotoError(
-                            uploadErrorText(l, error.code),
-                          )
-                        : uploadErrorText(l, error.code),
-                  ),
+                if (error != null) alert(errorText(error)),
                 if (error?.code == 'unauthorized')
                   Align(
                     alignment: Alignment.centerLeft,
@@ -579,10 +733,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                     ),
                   ),
                 if (_busy) ...[
-                  live(l.marketUploadPublishing),
-                  LinearProgressIndicator(
-                    semanticsLabel: l.marketUploadPublishing,
-                  ),
+                  live(busyText),
+                  LinearProgressIndicator(semanticsLabel: busyText),
                 ],
                 const SizedBox(height: KkjTokens.spacing3),
                 Align(
@@ -595,7 +747,9 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                       ),
                     ),
                     onPressed: _ready && !_busy ? _publish : null,
-                    child: Text(l.marketUploadPublish),
+                    child: Text(
+                      edit != null ? l.marketSave : l.marketUploadPublish,
+                    ),
                   ),
                 ),
               ],

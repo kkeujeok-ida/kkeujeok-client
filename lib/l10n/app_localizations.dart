@@ -4607,7 +4607,7 @@ abstract class AppLocalizations {
   /// No description provided for @marketRateLimited.
   ///
   /// In en, this message translates to:
-  /// **'Too many changes. Try again later.'**
+  /// **'Too many changes. Please try again later.'**
   String get marketRateLimited;
 
   /// No description provided for @marketSave.
@@ -4716,7 +4716,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{title} photo {n}/{m}'**
-  String marketUploadPhotoAlt(Object m, Object n, Object title);
+  String marketUploadPhotoAlt(Object title, Object n, Object m);
 
   /// No description provided for @marketUploadPreparing.
   ///
@@ -4897,6 +4897,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please sign in again.'**
   String get marketSignInAgain;
+
+  /// No description provided for @marketMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My products'**
+  String get marketMine;
+
+  /// No description provided for @marketMineEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not uploaded anything yet.'**
+  String get marketMineEmpty;
+
+  /// No description provided for @marketMineUsage.
+  ///
+  /// In en, this message translates to:
+  /// **'{used} MB of {quota} MB used'**
+  String marketMineUsage(Object used, Object quota);
+
+  /// No description provided for @marketMineDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads {n}'**
+  String marketMineDownloads(Object n);
+
+  /// No description provided for @marketMineLikes.
+  ///
+  /// In en, this message translates to:
+  /// **'Likes {n}'**
+  String marketMineLikes(Object n);
+
+  /// No description provided for @marketMineHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get marketMineHidden;
+
+  /// No description provided for @marketMineMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Show more'**
+  String get marketMineMore;
+
+  /// No description provided for @marketMinePhotoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Some photos could not be loaded.'**
+  String get marketMinePhotoFailed;
+
+  /// No description provided for @marketMineShowPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Show photo {n}'**
+  String marketMineShowPhoto(Object n);
+
+  /// No description provided for @marketMineEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get marketMineEdit;
+
+  /// No description provided for @marketMineDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get marketMineDelete;
+
+  /// No description provided for @marketMineDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this product? Files people already received remain.'**
+  String get marketMineDeleteBody;
+
+  /// No description provided for @marketMineDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get marketMineDeleted;
+
+  /// No description provided for @marketMineSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get marketMineSaved;
+
+  /// No description provided for @marketMineSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving'**
+  String get marketMineSaving;
+
+  /// No description provided for @marketMineDiscardBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Still saving. The changes may be saved even if you close. Close?'**
+  String get marketMineDiscardBusy;
+
+  /// No description provided for @marketMineBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You are blocked from editing. You can still delete.'**
+  String get marketMineBlocked;
+
+  /// No description provided for @marketErrorNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'This product is no longer available'**
+  String get marketErrorNotFound;
+
+  /// No description provided for @marketLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get marketLoading;
 }
 
 class _AppLocalizationsDelegate

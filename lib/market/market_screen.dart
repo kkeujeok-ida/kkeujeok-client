@@ -1,4 +1,5 @@
-// Story 64.7: market entry (terms gate, top bar, profile menu); 64.9: [+] upload.
+// Story 64.7: market entry (terms gate, top bar, profile menu); 64.9: [+] upload;
+// 64.11: my products.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import '../ui/kk.dart';
 import '../ui/providers.dart';
 import '../ui/snack.dart';
 import 'api.dart';
+import 'my_products.dart';
 import 'nickname_dialog.dart';
 import 'upload_dialog.dart';
 
@@ -151,6 +153,16 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     return true;
   }
 
+  Future<void> _openMine() async {
+    final reload = await Navigator.of(context).push(
+      MaterialPageRoute<bool>(
+        builder: (_) => MyProductsScreen(api: _api, blocked: _blocked),
+      ),
+    );
+    // The sign-in or the terms changed under it.
+    if (reload == true && mounted) await _load();
+  }
+
   Future<void> _upload() async {
     if (_nickname == null && !await _changeNickname()) return;
     if (!mounted) return;
@@ -212,6 +224,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       tooltip: l.marketProfile,
       onSelected: (run) => run(),
       itemBuilder: (_) => [
+        PopupMenuItem(
+          value: () => unawaited(_openMine()),
+          child: Text(l.marketMine),
+        ),
         PopupMenuItem(
           value: () => unawaited(_changeNickname()),
           child: Text(l.marketChangeNickname),
