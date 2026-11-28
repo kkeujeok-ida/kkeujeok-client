@@ -905,6 +905,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get eyedropperTool => '스포이트';
 
   @override
+  String get laserTool => '레이저 포인터';
+
+  @override
+  String get laserOptionsTitle => '레이저 포인터 설정';
+
+  @override
+  String get laserModeTracker => '트래커';
+
+  @override
+  String get laserModePointer => '포인터';
+
+  @override
   String get eyedropperTransparent => '투명한 곳이라 색을 바꾸지 않았어요.';
 
   @override

@@ -963,6 +963,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eyedropperTool => 'Eyedropper';
 
   @override
+  String get laserTool => 'Laser pointer';
+
+  @override
+  String get laserOptionsTitle => 'Laser pointer settings';
+
+  @override
+  String get laserModeTracker => 'Trail';
+
+  @override
+  String get laserModePointer => 'Pointer';
+
+  @override
   String get eyedropperTransparent =>
       'That spot is transparent, so the color was not changed.';
 

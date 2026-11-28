@@ -18,6 +18,7 @@ import '../library/folder_service.dart';
 import '../library/trash_service.dart';
 import '../library/library_rules.dart' show libraryRenameNote, librarySetCover;
 import '../model/eraser.dart';
+import 'laser.dart' show LaserColor, LaserMode, LaserSettings;
 import '../model/gestures.dart';
 import '../model/library_view.dart';
 import '../model/page_view_mode.dart';
@@ -1177,6 +1178,26 @@ class EraserSettingsNotifier extends Notifier<EraserSettings> {
 final eraserSettingsProvider =
     NotifierProvider<EraserSettingsNotifier, EraserSettings>(
       EraserSettingsNotifier.new,
+    );
+
+/// Laser mode and color: a device setting, stored at once.
+class LaserSettingsNotifier extends Notifier<LaserSettings> {
+  @override
+  LaserSettings build() => ref.read(penSlotsStoreProvider).readLaser();
+
+  void _put(LaserSettings s) {
+    state = s;
+    ref.read(penSlotsStoreProvider).writeLaser(s);
+  }
+
+  void setMode(LaserMode m) => _put(state.copyWith(mode: m));
+
+  void setColor(LaserColor c) => _put(state.copyWith(color: c));
+}
+
+final laserSettingsProvider =
+    NotifierProvider<LaserSettingsNotifier, LaserSettings>(
+      LaserSettingsNotifier.new,
     );
 
 /// Where the pen toolbar sits: a device setting, stored at once.

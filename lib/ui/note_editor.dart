@@ -68,6 +68,7 @@ import 'conflict_sheet.dart';
 import 'page_overview.dart';
 import 'dock_dialog.dart';
 import 'eraser_dialog.dart';
+import 'laser.dart';
 import 'fill_dialog.dart';
 import 'layer_panel.dart';
 import 'note_order.dart';
@@ -132,7 +133,7 @@ bool _stylusSeen = false;
 @visibleForTesting
 void resetStylusSeen() => _stylusSeen = false;
 
-enum _Tool { pen, lasso, text, eraser, shape, fill, pick }
+enum _Tool { pen, lasso, text, eraser, shape, fill, pick, laser }
 
 enum _XKind { move, scale, rotate, width, reshape }
 
@@ -186,7 +187,7 @@ const _secondFinger = Duration(milliseconds: 150);
 const _zoomStep = 1.25;
 
 class _NoteEditorState extends ConsumerState<NoteEditor>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final History _history = _sessionHistory();
   late final _store = ref.read(noteStoreProvider);
   late final _openNote = ref.read(openNoteProvider);
@@ -291,6 +292,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   final _eraserBtn = GlobalKey();
   final _fillBtn = GlobalKey();
   final _pickBtn = GlobalKey();
+  final _laserBtn = GlobalKey();
   // Paint bucket options (spec/fill.md): a device choice, not stored in the note.
   int _fillTol = 16, _fillGap = 0;
   List<num>? _holdAnchor;
@@ -628,9 +630,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     ];
   }
 
+  // The laser overlay (spec/laser.md): never [_pointer], [_points] or an op.
+  late final _laser = LaserTrail(this);
+
   void _setTool(_Tool t) {
     if (t == _tool || _pointer != null) return;
     _commitText();
+    _laser.clear();
     setState(() => _tool = t);
     _select(null, {});
   }
@@ -1639,6 +1645,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _Tool.fill => ('fill', ref.watch(fillColorProvider), null),
       _Tool.lasso => ('lasso', pen.color, null),
       _Tool.pick => ('pick', pen.color, null),
+      // Not reachable with the puck: it has no laser item.
+      _Tool.laser => ('lasso', pen.color, null),
     };
     final opacity = _tool == _Tool.pen
         ? brushResolve(pen.tool, pen.brush).opacity
@@ -1873,6 +1881,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         context: context,
         useSafeArea: false, // the bubble is placed in window coordinates
         builder: (_) => EraserDialog(anchor: () => _toolAnchor(_eraserBtn)),
+      ),
+    );
+  }
+
+  /// Laser button: picks the tool; on the picked one, opens its settings.
+  void _laserTap() {
+    if (_pointer != null || _mode != _Mode.none || _leaving) return;
+    if (_tool != _Tool.laser) return _setTool(_Tool.laser);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        useSafeArea: false,
+        builder: (_) => LaserDialog(anchor: () => _toolAnchor(_laserBtn)),
       ),
     );
   }
@@ -2822,6 +2843,15 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     return pages.isEmpty ? null : pages[_activeIndex()];
   }
 
+  /// Screen place of a laser point; null when its page is gone.
+  Offset? _laserToScreen(String? pageId, Offset local) {
+    final vp = _vp;
+    final i = pageId == null ? -1 : _pages.indexWhere((p) => p['id'] == pageId);
+    if (vp == null || (pageId != null && i < 0)) return null;
+    final origin = i < 0 ? Offset.zero : _geometry().rects[i].topLeft;
+    return vp.offset + (origin + local) * vp.scale;
+  }
+
   /// Index of the page under a document point; -1 between or outside pages.
   int _pageAt(Offset doc) {
     final rects = _geometry().rects;
@@ -3704,6 +3734,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _latestTimer?.cancel();
     _saveNow(); // a stroke still waiting for its save goes to disk
     _lpTimer?.cancel();
+    _laser.dispose();
     _gvTimer?.cancel();
     _gvLabel.dispose();
     _chipTimer?.cancel();
@@ -4193,6 +4224,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final tid =
         _tool == _Tool.lasso ||
             _tool == _Tool.eraser ||
+            _tool == _Tool.laser ||
             !(e.kind == PointerDeviceKind.touch ||
                 e.kind == PointerDeviceKind.stylus ||
                 e.kind == PointerDeviceKind.mouse)
@@ -4259,8 +4291,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         if ((!penOnly ||
                 _tool == _Tool.text ||
                 _tool == _Tool.fill ||
-                _tool == _Tool.pick) &&
-            at >= 0) {
+                _tool == _Tool.pick ||
+                _tool == _Tool.laser) &&
+            // The laser points outside the pages too.
+            (at >= 0 || _tool == _Tool.laser)) {
           _mode = _Mode.touchStroke;
           _begin(e, p, at);
         } else {
@@ -4281,7 +4315,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         // whenever it lands.
         if (_touches.length == 2) _startGesture(_firstId, e.pointer);
       case _Mode.touchStroke:
-        if (_touches.length == 2 && e.timeStamp - _firstDown <= _secondFinger) {
+        // Pen only: the pointing finger is not ink, so a second finger pans
+        // or pinches whenever it lands, as without the laser.
+        if (_touches.length == 2 &&
+            (e.timeStamp - _firstDown <= _secondFinger ||
+                (_penOnly && _laser.pointer != null))) {
           _discardStroke();
           if (_pick != null) {
             _pick = null;
@@ -4757,7 +4795,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     final p = _vp!.toPage(e.localPosition);
     final at = _pageAt(p);
-    if (at < 0) {
+    if (at < 0 && _tool != _Tool.laser) {
       if (_tool == _Tool.lasso) _clearSelection(); // a tap in the margin
       return;
     }
@@ -4766,6 +4804,17 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   void _begin(PointerDownEvent e, Offset doc, int index) {
+    // Before the read-only and locked checks: pointing changes nothing.
+    if (_tool == _Tool.laser) {
+      _laser.down(
+        e.pointer,
+        index < 0 ? null : _pages[index]['id'] as String?,
+        index < 0 ? Offset.zero : _geometry().rects[index].topLeft,
+        doc,
+        ref.read(laserSettingsProvider).mode,
+      );
+      return;
+    }
     // A page with an unresolved conflict is read-only (Story 3.19): no
     // stroke; a finger may still pinch.
     final target = _pages[index];
@@ -4936,6 +4985,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   /// Drops the stroke in progress: no op, no save.
   void _discardStroke() {
+    _laser.cancel();
     if (_pointer == null) return;
     _pointer = null;
     _points.clear();
@@ -5241,6 +5291,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         return;
       }
     }
+    if (e.pointer == _laser.pointer) {
+      _laser.move(_vp!.toPage(e.localPosition));
+      return;
+    }
     if (e.pointer != _pointer) return;
     if (_xf != null) {
       _xf!.last = e.localPosition;
@@ -5334,6 +5388,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           _textTapped(tt);
         }
       }
+    }
+    if (e.pointer == _laser.pointer) {
+      if (vp != null) _laser.move(vp.toPage(e.localPosition));
+      _laser.up();
     }
     if (!_leaving && vp != null && e.pointer == _pointer) {
       if (_xf != null) {
@@ -5438,6 +5496,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _pointer = null;
       _tick.value++;
     }
+    if (e.pointer == _laser.pointer) _laser.cancel();
     if (e.pointer == _pointer) {
       e.kind == PointerDeviceKind.touch || _lassoing || _erasing || _xf != null
           ? _discardStroke() // a cancelled finger leaves no ink
@@ -5456,7 +5515,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _endPull();
     }
     // All contacts up and nothing drawing: clean slate.
-    if (_touches.isEmpty && _pointer == null) {
+    if (_touches.isEmpty && _pointer == null && _laser.pointer == null) {
       _mode = _Mode.none;
       _endPull();
       _turnSettle();
@@ -6089,6 +6148,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                                   IgnorePointer(
                                     child: CustomPaint(
                                       size: Size.infinite,
+                                      painter: LaserPainter(
+                                        _laser,
+                                        () => ref
+                                            .read(laserSettingsProvider)
+                                            .color
+                                            .value,
+                                        _laserToScreen,
+                                      ),
+                                    ),
+                                  ),
+                                  IgnorePointer(
+                                    child: CustomPaint(
+                                      size: Size.infinite,
                                       painter: _EraserCursorPainter(
                                         _eraserAt,
                                         () =>
@@ -6545,6 +6617,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       onImage: readOnly || receiving || locked
                           ? null
                           : _chooseImage,
+                      laserSelected: _tool == _Tool.laser,
+                      laserKey: _laserBtn,
+                      onLaser: _laserTap,
                       slotFocus: _slotFocus,
                       canUndo: !readOnly && !locked && _history.undoDepth > 0,
                       canRedo: !readOnly && !locked && _history.redoDepth > 0,

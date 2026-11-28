@@ -126,6 +126,7 @@ bool gestureDoubleTap({
       !fingerWrites &&
       tool != 'text' &&
       tool != 'lasso' &&
+      tool != 'laser' &&
       !onTarget &&
       gap >= 0 &&
       gap <= 300 &&

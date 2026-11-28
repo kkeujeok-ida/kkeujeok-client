@@ -89,15 +89,19 @@ class PenToolbar extends StatefulWidget {
     this.eyedropperSelected = false,
     this.eyedropperKey,
     this.onEyedropper,
+    this.laserSelected = false,
+    this.laserKey,
+    this.onLaser,
     this.onImage,
   });
 
   /// Width of everything but the slot list: padding, grip, [+], the divider,
-  /// undo, redo, eraser, lasso, text and image. These never shrink or fold away.
-  static const fixedWidth = 379.0;
+  /// undo, redo, eraser, lasso, text, laser and image. These never shrink or fold
+  /// away.
+  static const fixedWidth = 413.0;
 
   /// The same for the vertical bar (the [+] is 34 tall, not 48).
-  static const fixedHeight = 365.0;
+  static const fixedHeight = 399.0;
 
   /// Length of one slot along a horizontal bar (tighter than the 48 dp cell
   /// the vertical bar is wide).
@@ -164,6 +168,12 @@ class PenToolbar extends StatefulWidget {
   final bool eyedropperSelected;
   final GlobalKey? eyedropperKey;
   final VoidCallback? onEyedropper;
+
+  /// [레이저]: a tap picks the tool; on the picked one the editor opens its
+  /// settings. Never disabled: pointing changes nothing.
+  final bool laserSelected;
+  final GlobalKey? laserKey;
+  final VoidCallback? onLaser;
 
   /// [이미지]: opens the gallery / camera choice. Null disables it.
   final VoidCallback? onImage;
@@ -252,7 +262,8 @@ class _PenToolbarState extends State<PenToolbar> {
         !widget.lassoSelected &&
         !widget.textSelected &&
         !widget.shapeSelected &&
-        !widget.fillSelected;
+        !widget.fillSelected &&
+        !widget.laserSelected;
     final selected = active && i == widget.selectedSlot;
     final color = _colorName(l10n, pen);
     final width = pen.width.toStringAsFixed(1);
@@ -544,6 +555,23 @@ class _PenToolbarState extends State<PenToolbar> {
               iconSize: _icon,
               icon: const Icon(Icons.colorize),
               onPressed: widget.onEyedropper,
+            ),
+            IconButton(
+              key: widget.laserKey,
+              tooltip: l10n.laserTool,
+              isSelected: widget.laserSelected,
+              constraints: const BoxConstraints(
+                minWidth: _hit,
+                minHeight: _hit,
+              ),
+              style: _compact.copyWith(
+                backgroundColor: WidgetStatePropertyAll(
+                  widget.laserSelected ? Kk.colorAccentSoft : null,
+                ),
+              ),
+              iconSize: _icon,
+              icon: const Icon(Icons.flare),
+              onPressed: widget.onLaser,
             ),
             IconButton(
               tooltip: l10n.imageTool,

@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../model/brush_preset.dart';
 import '../model/eraser.dart';
+import '../ui/laser.dart' show LaserSettings;
 import '../model/library_view.dart';
 import '../model/page_view_mode.dart';
 import '../model/pen.dart';
@@ -223,6 +224,37 @@ class PenSlotsStore {
       try {
         await _prefs?.setString(_modeKey, s.mode.name);
         await _prefs?.setBool(_returnKey, s.returnToPen);
+      } catch (_) {
+        // Save failed: the setting still applies for this session.
+      }
+    });
+  }
+
+  static const _laserModeKey = 'laserMode';
+  static const _laserColorKey = 'laserColor';
+
+  LaserSettings? _laserSession;
+
+  /// Tracker and red for a missing or invalid stored value.
+  LaserSettings readLaser() {
+    final session = _laserSession;
+    if (session != null) return session;
+    try {
+      return LaserSettings.parse(
+        _prefs?.get(_laserModeKey),
+        _prefs?.get(_laserColorKey),
+      );
+    } catch (_) {
+      return const LaserSettings();
+    }
+  }
+
+  Future<void> writeLaser(LaserSettings s) {
+    _laserSession = s;
+    return _pending = _pending.then((_) async {
+      try {
+        await _prefs?.setString(_laserModeKey, s.mode.name);
+        await _prefs?.setString(_laserColorKey, s.color.name);
       } catch (_) {
         // Save failed: the setting still applies for this session.
       }

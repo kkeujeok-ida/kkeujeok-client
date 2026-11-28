@@ -1766,6 +1766,30 @@ abstract class AppLocalizations {
   /// **'Eyedropper'**
   String get eyedropperTool;
 
+  /// No description provided for @laserTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Laser pointer'**
+  String get laserTool;
+
+  /// No description provided for @laserOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Laser pointer settings'**
+  String get laserOptionsTitle;
+
+  /// No description provided for @laserModeTracker.
+  ///
+  /// In en, this message translates to:
+  /// **'Trail'**
+  String get laserModeTracker;
+
+  /// No description provided for @laserModePointer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pointer'**
+  String get laserModePointer;
+
   /// No description provided for @eyedropperTransparent.
   ///
   /// In en, this message translates to:
