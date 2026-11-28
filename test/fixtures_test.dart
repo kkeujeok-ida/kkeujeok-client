@@ -26,6 +26,7 @@ import 'package:kkeujeok/model/layers.dart';
 import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/model/note_title.dart';
 import 'package:kkeujeok/model/tool_rules.dart';
+import 'package:kkeujeok/model/tool_visibility.dart';
 import 'package:kkeujeok/model/number.dart';
 import 'package:kkeujeok/l10n/app_localizations_en.dart';
 import 'package:kkeujeok/l10n/app_localizations_ko.dart';
@@ -1657,6 +1658,35 @@ final Map<String, void Function(Case)> runners = {
         tool: i['tool'] as String,
         onTarget: i['onTarget'] as bool,
       ),
+    }, c['expected']);
+  },
+  'tools.offList': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    var off = readOffList(i['stored']);
+    final set = i['set'] as Map<String, dynamic>?;
+    bool? can;
+    if (set != null) {
+      final id = set['id'] as String, turnOff = set['off'] as bool;
+      if (turnOff) can = canDisable(off, id);
+      off = setToolOff(off, id, turnOff);
+    }
+    _same({
+      'off': off,
+      'enabledPens': enabledPens(off),
+      'canDisable': ?can,
+    }, c['expected']);
+  },
+  'tools.slots': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final r = toolSlots(
+      (i['slots'] as List).cast<String>(),
+      readOffList(i['off']),
+      i['selected'] as int,
+    );
+    _same({
+      'visible': r.visible,
+      'selected': r.selected,
+      'add': r.add,
     }, c['expected']);
   },
   'favorites.toggle': (c) {

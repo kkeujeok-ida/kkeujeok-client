@@ -1,0 +1,63 @@
+// tools.offList / tools.slots (spec/tool-visibility.md).
+import 'pen.dart';
+
+const _otherTools = {
+  'eraser',
+  'lasso',
+  'text',
+  'image',
+  'shape',
+  'fill',
+  'pick',
+  'laser',
+  'sticky',
+};
+
+bool _isKnown(String id) => penTools.contains(id) || _otherTools.contains(id);
+
+/// The stored value as a list of off ids; unknown ids are kept.
+List<String> readOffList(Object? stored) =>
+    stored is List ? stored.whereType<String>().toSet().toList() : [];
+
+/// The pen kinds that are on; never empty (`pen` when every kind is listed).
+List<String> enabledPens(List<String> off) {
+  final on = [
+    for (final t in penTools)
+      if (!off.contains(t)) t,
+  ];
+  return on.isEmpty ? ['pen'] : on;
+}
+
+/// False for an unknown id and for the only pen kind that is on.
+bool canDisable(List<String> off, String id) {
+  final on = enabledPens(off);
+  return _isKnown(id) && !(on.length == 1 && on.first == id);
+}
+
+/// The list after turning [id] off or on; unchanged when that is not allowed.
+List<String> setToolOff(List<String> off, String id, bool turnOff) {
+  if (turnOff) {
+    return canDisable(off, id) && !off.contains(id) ? [...off, id] : [...off];
+  }
+  return [
+    for (final v in off)
+      if (v != id || !_isKnown(v)) v,
+  ];
+}
+
+({List<int> visible, int? selected, String? add}) toolSlots(
+  List<String> slots,
+  List<String> off,
+  int selected,
+) {
+  final on = enabledPens(off);
+  final visible = [
+    for (final (i, kind) in slots.indexed)
+      if (!penTools.contains(kind) || on.contains(kind)) i,
+  ];
+  return (
+    visible: visible,
+    selected: visible.contains(selected) ? selected : visible.firstOrNull,
+    add: visible.isEmpty ? on.first : null,
+  );
+}
