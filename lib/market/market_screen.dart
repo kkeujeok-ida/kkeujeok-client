@@ -1,5 +1,5 @@
 // Story 64.7: market entry (terms gate, top bar, profile menu); 64.9: [+] upload;
-// 64.11: my products.
+// 64.11: my products; 65.4: browsing (browse.dart).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +11,7 @@ import '../ui/kk.dart';
 import '../ui/providers.dart';
 import '../ui/snack.dart';
 import 'api.dart';
+import 'browse.dart';
 import 'my_products.dart';
 import 'nickname_dialog.dart';
 import 'upload_dialog.dart';
@@ -52,6 +53,8 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
   String _termsVersion = '';
   String? _nickname;
   bool _blocked = false;
+  String? _query; // null: the search input is closed
+  int _published = 0; // an upload reads the browse lists again
 
   @override
   void initState() {
@@ -178,6 +181,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       _ => null,
     };
     if (notice != null) {
+      if (mounted) setState(() => _published++);
       messenger.showSnackBar(appSnackBar(content: Text(notice)));
     } else if (result == UploadResult.stale && mounted) {
       await _load();
@@ -190,9 +194,24 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     final termsUri = marketTermsUri(privacyUri(ref.watch(privacyUrlProvider)));
     return Scaffold(
       appBar: AppBar(
-        title: Text(l.market),
+        title: _view == _View.ready && _query != null
+            // A reload rebuilds the field; it keeps showing the query.
+            ? TextFormField(
+                initialValue: _query,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(hintText: l.marketSearchHint),
+                onFieldSubmitted: (v) => setState(() => _query = v),
+              )
+            : Text(l.market),
         actions: [
           if (_view == _View.ready) ...[
+            IconButton(
+              tooltip: _query == null ? l.searchOpen : l.marketSearchClose,
+              icon: Icon(_query == null ? Icons.search : Icons.close),
+              onPressed: () =>
+                  setState(() => _query = _query == null ? '' : null),
+            ),
             IconButton(
               tooltip: _blocked ? l.marketErrorBlocked : l.marketUpload,
               icon: const Icon(Icons.add),
@@ -203,17 +222,26 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(KkjTokens.spacing4),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: KkjTokens.spacing7 * 10,
+        child: _view == _View.ready
+            ? MarketBrowse(
+                key: ValueKey(_published),
+                api: _api,
+                blocked: _blocked,
+                query: _query,
+                // A 401 here goes straight to sign-in, so it cannot loop.
+                onLeave: (e) => e.code == 'unauthorized' ? _fail(e) : _load(),
+              )
+            : Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(KkjTokens.spacing4),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: KkjTokens.spacing7 * 10,
+                    ),
+                    child: _body(l, termsUri),
+                  ),
+                ),
               ),
-              child: _body(l, termsUri),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -356,16 +384,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
           ),
         ],
       ),
-      _View.ready => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_blocked) ...[
-            Text(l.marketErrorBlocked, textAlign: TextAlign.center),
-            const SizedBox(height: KkjTokens.spacing4),
-          ],
-          Text(l.marketEmpty, textAlign: TextAlign.center),
-        ],
-      ),
+      _View.ready => const SizedBox.shrink(), // MarketBrowse
     };
   }
 }

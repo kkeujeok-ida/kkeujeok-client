@@ -2564,7 +2564,50 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marketLinkFailed => 'Could not open the page. Try again.';
 
   @override
-  String get marketEmpty => 'Browsing products is not available yet.';
+  String get marketTabAll => 'All';
+
+  @override
+  String get marketRowPopular => 'Popular now';
+
+  @override
+  String get marketRowLatest => 'New uploads';
+
+  @override
+  String get marketRowBrushes => 'New brushes';
+
+  @override
+  String get marketRowPapers => 'New paper';
+
+  @override
+  String get marketSearchHint => 'Search titles and nicknames';
+
+  @override
+  String get marketSearchClose => 'Close search';
+
+  @override
+  String get marketSortNew => 'Newest';
+
+  @override
+  String get marketSortPopular => 'Popular';
+
+  @override
+  String get marketBrowseEmpty => 'No products yet.';
+
+  @override
+  String get marketNoResults => 'No results.';
+
+  @override
+  String get marketReceive => 'Get';
+
+  @override
+  String get marketLike => 'Like';
+
+  @override
+  String get marketLicense =>
+      'Personal use, and free use of what you make with it. Do not redistribute the file.';
+
+  @override
+  String get marketLikeBlocked => 'You are blocked from liking.';
 
   @override
   String get marketProfile => 'Profile menu';

@@ -1,0 +1,177 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:kkeujeok/l10n/app_localizations.dart';
+import 'package:kkeujeok/market/api.dart';
+import 'package:kkeujeok/market/market_screen.dart';
+import 'package:kkeujeok/ui/providers.dart';
+
+import 'fake_auth_gateway.dart';
+
+http.Response _json(Object body, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+
+http.Response _error(String code, int status) => _json({
+  'error': {'code': code},
+}, status);
+
+Map<String, Object> _card(String title) => {
+  'productId': 'id-$title',
+  'kind': 'brush',
+  'title': title,
+  'uploader': 'mina',
+  'version': 1,
+  'photoUrl': 'https://r2.test/$title',
+  'likes': 3,
+  'downloads': 5,
+};
+
+void main() {
+  late List<String> calls;
+  late bool blocked;
+  late http.Response Function() likeAnswer, detailAnswer;
+  Completer<void>? hold; // keeps the like answer back
+
+  setUp(() {
+    calls = [];
+    blocked = false;
+    hold = null;
+    likeAnswer = () => _error('server', 500);
+    detailAnswer = () => _json({
+      ..._card('Chalk'),
+      'description': 'dusty',
+      'photos': [
+        {'photoId': 'p1', 'url': 'https://r2.test/p1'},
+      ],
+      'liked': false,
+    });
+  });
+
+  final client = MockClient((r) async {
+    final q = r.url.query;
+    calls.add('${r.method} ${r.url.path}${q.isEmpty ? '' : '?$q'}');
+    if (r.url.path.endsWith('/like')) await hold?.future;
+    return switch (r.url.path) {
+      '/health' => _json({'status': 'ok'}),
+      '/v1/terms' => _json({'version': 'v1', 'accepted': true}),
+      '/v1/me' => _json({'nickname': 'jieun', 'blocked': blocked}),
+      '/v1/market' => _json({
+        'popular': [_card('Chalk')],
+        'latest': [_card('Grid')],
+        'brushes': [_card('Ink')],
+        'papers': <Object>[],
+      }),
+      '/v1/products' => _json({'items': <Object>[], 'nextCursor': null}),
+      '/v1/products/id-Chalk' => detailAnswer(),
+      '/v1/products/id-Chalk/like' => likeAnswer(),
+      _ => _error('notFound', 404),
+    };
+  });
+
+  Future<void> pump(WidgetTester t) async {
+    t.view.physicalSize = const Size(1280, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          marketApiUrlProvider.overrideWithValue('https://api.test'),
+          marketHttpProvider.overrideWithValue(client),
+          authGatewayProvider.overrideWithValue(FakeAuthGateway()),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MarketScreen(),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('main rows, then Show more, tab, sort and search', (t) async {
+    await pump(t);
+    for (final row in [
+      'Popular now',
+      'New uploads',
+      'New brushes',
+      'New paper',
+    ]) {
+      expect(find.text(row), findsOneWidget);
+    }
+    expect(find.text('Show more'), findsNWidgets(4));
+    expect(find.bySemanticsLabel('Chalk, Brush, mina'), findsOneWidget);
+
+    await tap(t, find.text('Show more').first);
+    expect(calls.last, 'GET /v1/products?sort=popular');
+    expect(find.text('No products yet.'), findsOneWidget);
+
+    await tap(t, find.text('Cover'));
+    expect(calls.last, 'GET /v1/products?kind=cover&sort=new');
+    await tap(t, find.text('Newest'));
+    await tap(t, find.text('Popular').last);
+    expect(calls.last, 'GET /v1/products?kind=cover&sort=popular');
+
+    await tap(t, find.byTooltip('Search'));
+    await t.enterText(find.byType(TextField), 'chalk');
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await t.pumpAndSettle();
+    expect(calls.last, 'GET /v1/products?kind=cover&q=chalk&sort=popular');
+    expect(find.text('No results.'), findsOneWidget);
+  });
+
+  testWidgets('popup shows info; a failed like is reverted', (t) async {
+    await pump(t);
+    await tap(t, find.text('Chalk'));
+    expect(find.text('dusty'), findsOneWidget);
+    expect(find.text('Likes 3 · Downloads 5'), findsOneWidget);
+    expect(find.bySemanticsLabel('Chalk photo 1/1'), findsWidgets);
+    final get = find.widgetWithText(FilledButton, 'Get');
+    expect(t.widget<FilledButton>(get).onPressed, isNull);
+
+    hold = Completer<void>();
+    await t.tap(find.text('Like'));
+    await t.pump(); // before the answer
+    expect(find.text('Likes 4 · Downloads 5'), findsOneWidget);
+    hold!.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Likes 3 · Downloads 5'), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+
+    likeAnswer = () => _json({'liked': true, 'likes': 9});
+    await tap(t, find.text('Like'));
+    expect(calls.last, 'PUT /v1/products/id-Chalk/like');
+    expect(find.text('Likes 9 · Downloads 5'), findsOneWidget);
+    await tap(t, find.byTooltip('Close'));
+    expect(find.text('dusty'), findsNothing);
+  });
+
+  testWidgets('a blocked user cannot like', (t) async {
+    blocked = true;
+    await pump(t);
+    await tap(t, find.text('Chalk'));
+    expect(find.text('You are blocked from liking.'), findsOneWidget);
+    await tap(t, find.text('Like'));
+    expect(calls.where((c) => c.endsWith('/like')), isEmpty);
+  });
+
+  testWidgets('a vanished product says so and reads the list again', (t) async {
+    detailAnswer = () => _error('notFound', 404);
+    await pump(t);
+    calls.clear();
+    await tap(t, find.text('Chalk'));
+    expect(find.text('This product is no longer available'), findsOneWidget);
+    expect(calls, ['GET /v1/products/id-Chalk', 'GET /v1/market']);
+  });
+}

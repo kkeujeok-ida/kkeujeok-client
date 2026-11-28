@@ -4562,11 +4562,95 @@ abstract class AppLocalizations {
   /// **'Could not open the page. Try again.'**
   String get marketLinkFailed;
 
-  /// No description provided for @marketEmpty.
+  /// No description provided for @marketTabAll.
   ///
   /// In en, this message translates to:
-  /// **'Browsing products is not available yet.'**
-  String get marketEmpty;
+  /// **'All'**
+  String get marketTabAll;
+
+  /// No description provided for @marketRowPopular.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular now'**
+  String get marketRowPopular;
+
+  /// No description provided for @marketRowLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'New uploads'**
+  String get marketRowLatest;
+
+  /// No description provided for @marketRowBrushes.
+  ///
+  /// In en, this message translates to:
+  /// **'New brushes'**
+  String get marketRowBrushes;
+
+  /// No description provided for @marketRowPapers.
+  ///
+  /// In en, this message translates to:
+  /// **'New paper'**
+  String get marketRowPapers;
+
+  /// No description provided for @marketSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search titles and nicknames'**
+  String get marketSearchHint;
+
+  /// No description provided for @marketSearchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get marketSearchClose;
+
+  /// No description provided for @marketSortNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get marketSortNew;
+
+  /// No description provided for @marketSortPopular.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular'**
+  String get marketSortPopular;
+
+  /// No description provided for @marketBrowseEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No products yet.'**
+  String get marketBrowseEmpty;
+
+  /// No description provided for @marketNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results.'**
+  String get marketNoResults;
+
+  /// No description provided for @marketReceive.
+  ///
+  /// In en, this message translates to:
+  /// **'Get'**
+  String get marketReceive;
+
+  /// No description provided for @marketLike.
+  ///
+  /// In en, this message translates to:
+  /// **'Like'**
+  String get marketLike;
+
+  /// No description provided for @marketLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal use, and free use of what you make with it. Do not redistribute the file.'**
+  String get marketLicense;
+
+  /// No description provided for @marketLikeBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You are blocked from liking.'**
+  String get marketLikeBlocked;
 
   /// No description provided for @marketProfile.
   ///

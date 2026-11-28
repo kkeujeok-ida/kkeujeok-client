@@ -107,7 +107,7 @@ void main() {
 
   /// Picks a cover, a title, a photo and confirms the rights.
   Future<void> fill(WidgetTester t) async {
-    await tap(t, find.text('Cover'));
+    await tap(t, find.text('Cover').last); // not the market tab
     await tap(t, find.text('Choose a file'));
     expect(find.text('Chosen file: a.png'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'Title'), 'My cover');

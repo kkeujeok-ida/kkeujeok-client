@@ -75,18 +75,73 @@ class MarketProduct {
         hidden: status == 'hidden',
         downloads: downloads,
         likes: likes,
-        photos: [
-          for (final p in photos)
-            if (p case {'photoId': final String id, 'url': final String url})
-              (id: id, url: url)
-            else
-              throw const MarketException('server'),
-        ],
+        photos: _photos(photos),
       );
     }
     throw const MarketException('server');
   }
 }
+
+/// A product in a list (spec/market.md Card). [photoUrl] is signed.
+class MarketCard {
+  const MarketCard({
+    required this.productId,
+    required this.kind,
+    required this.title,
+    required this.uploader,
+    required this.photoUrl,
+    required this.likes,
+    required this.downloads,
+  });
+
+  final String productId, kind, title, uploader, photoUrl;
+  final int likes, downloads;
+
+  static MarketCard parse(Object? json) {
+    if (json case {
+      'productId': final String id,
+      'kind': final String kind,
+      'title': final String title,
+      'uploader': final String uploader,
+      'photoUrl': final String photo,
+      'likes': final int likes,
+      'downloads': final int downloads,
+    }) {
+      return MarketCard(
+        productId: id,
+        kind: kind,
+        title: title,
+        uploader: uploader,
+        photoUrl: photo,
+        likes: likes,
+        downloads: downloads,
+      );
+    }
+    throw const MarketException('server');
+  }
+}
+
+typedef MarketDetail = ({
+  MarketCard card,
+  String description,
+  List<({String id, String url})> photos,
+  bool liked,
+});
+
+typedef MarketMain = ({
+  List<MarketCard> popular,
+  List<MarketCard> latest,
+  List<MarketCard> brushes,
+  List<MarketCard> papers,
+});
+
+List<({String id, String url})> _photos(List<Object?> photos) => [
+  for (final p in photos)
+    if (p case {'photoId': final String id, 'url': final String url})
+      (id: id, url: url)
+    else
+      throw const MarketException('server'),
+];
 
 http.MultipartFile _photoPart(int i, Uint8List p) =>
     http.MultipartFile.fromBytes(
@@ -180,6 +235,81 @@ class MarketApi {
         items: [for (final p in items) MarketProduct.parse(p)],
         nextCursor: next,
       );
+    }
+    throw const MarketException('server');
+  }
+
+  /// The main screen's four rows.
+  Future<MarketMain> market() async {
+    final j = (await _send('GET', '/v1/market')).json;
+    if (j case {
+      'popular': final List<Object?> popular,
+      'latest': final List<Object?> latest,
+      'brushes': final List<Object?> brushes,
+      'papers': final List<Object?> papers,
+    }) {
+      List<MarketCard> cards(List<Object?> l) => [
+        for (final c in l) MarketCard.parse(c),
+      ];
+      return (
+        popular: cards(popular),
+        latest: cards(latest),
+        brushes: cards(brushes),
+        papers: cards(papers),
+      );
+    }
+    throw const MarketException('server');
+  }
+
+  /// A page of visible products. A cursor belongs to its [kind], [q] and [sort].
+  Future<({List<MarketCard> items, String? nextCursor})> products({
+    String? kind,
+    String? q,
+    required String sort,
+    String? cursor,
+  }) async {
+    final j = (await _send(
+      'GET',
+      '/v1/products',
+      query: {'kind': ?kind, 'q': ?q, 'sort': sort, 'cursor': ?cursor},
+    )).json;
+    if (j case {
+      'items': final List<Object?> items,
+      'nextCursor': final String? next,
+    }) {
+      return (
+        items: [for (final c in items) MarketCard.parse(c)],
+        nextCursor: next,
+      );
+    }
+    throw const MarketException('server');
+  }
+
+  Future<MarketDetail> detail(String productId) async {
+    final j = (await _send('GET', '/v1/products/$productId')).json;
+    if (j case {
+      'description': final String description,
+      'photos': final List<Object?> photos,
+      'liked': final bool liked,
+    }) {
+      return (
+        card: MarketCard.parse(j),
+        description: description,
+        photos: _photos(photos),
+        liked: liked,
+      );
+    }
+    throw const MarketException('server');
+  }
+
+  /// The state after the request.
+  Future<({bool liked, int likes})> like(String productId, bool on) async {
+    final j = (await _send(
+      on ? 'PUT' : 'DELETE',
+      '/v1/products/$productId/like',
+    )).json;
+    if (j case {'liked': final bool liked, 'likes': final int likes}) {
+      return (liked: liked, likes: likes);
     }
     throw const MarketException('server');
   }

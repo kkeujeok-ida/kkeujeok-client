@@ -2456,7 +2456,49 @@ class AppLocalizationsKo extends AppLocalizations {
   String get marketLinkFailed => '페이지를 열지 못했어요. 다시 시도해 주세요.';
 
   @override
-  String get marketEmpty => '상품 둘러보기는 아직 준비 중이에요.';
+  String get marketTabAll => '전체';
+
+  @override
+  String get marketRowPopular => '최신 인기';
+
+  @override
+  String get marketRowLatest => '최신 업로드';
+
+  @override
+  String get marketRowBrushes => '최신 브러시';
+
+  @override
+  String get marketRowPapers => '최신 속지';
+
+  @override
+  String get marketSearchHint => '제목, 닉네임 검색';
+
+  @override
+  String get marketSearchClose => '검색 닫기';
+
+  @override
+  String get marketSortNew => '최신순';
+
+  @override
+  String get marketSortPopular => '인기순';
+
+  @override
+  String get marketBrowseEmpty => '아직 상품이 없어요.';
+
+  @override
+  String get marketNoResults => '검색 결과가 없어요.';
+
+  @override
+  String get marketReceive => '받기';
+
+  @override
+  String get marketLike => '좋아요';
+
+  @override
+  String get marketLicense => '개인 사용과 결과물의 자유 사용 가능. 파일 재배포 금지.';
+
+  @override
+  String get marketLikeBlocked => '차단되어 좋아요를 누를 수 없어요.';
 
   @override
   String get marketProfile => '프로필 메뉴';

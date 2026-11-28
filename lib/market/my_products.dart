@@ -24,6 +24,12 @@ const _leaveCodes = {'unauthorized', 'termsRequired'};
 /// How the detail popup closed.
 enum _Closed { edit, deleted, gone, leave }
 
+/// Grid columns for a content width of [inner].
+int marketColumns(double inner) =>
+    ((inner + KkjTokens.spacing5) / (_cardMinWidth + KkjTokens.spacing5))
+        .floor()
+        .clamp(1, _columnsMax);
+
 /// A product photo by its signed URL, or a plain box when it cannot be loaded.
 class MarketPhoto extends StatelessWidget {
   const MarketPhoto(
@@ -66,7 +72,7 @@ class MarketPhoto extends StatelessWidget {
 }
 
 /// The 4:3 frame of a card and of the detail's big photo.
-Widget _frame(Widget? child) => AspectRatio(
+Widget marketFrame(Widget? child) => AspectRatio(
   aspectRatio: 4 / 3,
   child: Container(
     clipBehavior: Clip.antiAlias,
@@ -88,7 +94,7 @@ List<String> _counts(AppLocalizations l, MarketProduct p) => [
   if (p.hidden) l.marketMineHidden,
 ];
 
-String _kindName(AppLocalizations l, String kind) => switch (kind) {
+String marketKindName(AppLocalizations l, String kind) => switch (kind) {
   'brush' => l.marketUploadKindBrush,
   'paper' => l.marketUploadKindPaper,
   'cover' => l.marketUploadKindCover,
@@ -100,7 +106,7 @@ String _megabytes(int bytes) {
   return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
 }
 
-Widget _photoFailed(AppLocalizations l, VoidCallback? onRetry) => Wrap(
+Widget marketPhotoFailed(AppLocalizations l, VoidCallback? onRetry) => Wrap(
   crossAxisAlignment: WrapCrossAlignment.center,
   spacing: KkjTokens.spacing3,
   children: [
@@ -304,10 +310,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   Widget _body(AppLocalizations l, double width) {
     const gap = KkjTokens.spacing5;
     final inner = width - 2 * KkjTokens.spacing4;
-    final columns = ((inner + gap) / (_cardMinWidth + gap)).floor().clamp(
-      1,
-      _columnsMax,
-    );
+    final columns = marketColumns(inner);
     final cacheWidth = math.max(
       1,
       (inner / columns * MediaQuery.devicePixelRatioOf(context)).round(),
@@ -346,7 +349,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
             l.marketMineUsage(_megabytes(u.used), _megabytes(u.quota)),
           ),
         ),
-      if (_broken) _photoFailed(l, _busy ? null : _load),
+      if (_broken) marketPhotoFailed(l, _busy ? null : _load),
       if (failed != null && !failed.more) ...[
         live(failedText!),
         Center(
@@ -363,7 +366,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
           label: l.marketLoading,
           liveRegion: true,
           container: true,
-          child: row([for (var i = 0; i < columns; i++) _frame(null)]),
+          child: row([for (var i = 0; i < columns; i++) marketFrame(null)]),
         ),
       if (items != null && items.isEmpty && _next == null)
         Text(l.marketMineEmpty, textAlign: TextAlign.center),
@@ -403,7 +406,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
       button: true,
       container: true,
       excludeSemantics: true,
-      label: [p.title, _kindName(l, p.kind), ...counts].join(', '),
+      label: [p.title, marketKindName(l, p.kind), ...counts].join(', '),
       onTap: () => _open(p),
       child: InkWell(
         borderRadius: BorderRadius.circular(KkjTokens.roundedMd),
@@ -411,7 +414,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _frame(
+            marketFrame(
               p.photos.isEmpty
                   ? null
                   : MarketPhoto(
@@ -445,7 +448,7 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
   }
 }
 
-/// Near full screen; ×, a tap outside and Android back close it.
+/// The owner's detail popup.
 class _Detail extends StatefulWidget {
   const _Detail({
     required this.api,
@@ -467,7 +470,6 @@ class _Detail extends StatefulWidget {
 
 class _DetailState extends State<_Detail> {
   late MarketProduct _product = widget.product;
-  int _shown = 0;
   bool _broken = false;
   bool _reloading = false;
 
@@ -504,75 +506,11 @@ class _DetailState extends State<_Detail> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final theme = Theme.of(context);
     final p = _product;
-    final shown = _shown < p.photos.length ? _shown : 0;
-    final cacheWidth = math.max(
-      1,
-      (MediaQuery.sizeOf(context).width *
-              MediaQuery.devicePixelRatioOf(context))
-          .round(),
-    );
-    String alt(int i) =>
-        l.marketUploadPhotoAlt(p.title, i + 1, p.photos.length);
-    final gallery = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _frame(
-          p.photos.isEmpty
-              ? null
-              : MarketPhoto(
-                  p.photos[shown].url,
-                  label: alt(shown),
-                  cacheWidth: cacheWidth,
-                  onError: _onBroken,
-                ),
-        ),
-        if (p.photos.length > 1) ...[
-          const SizedBox(height: KkjTokens.spacing3),
-          Wrap(
-            spacing: KkjTokens.spacing2,
-            runSpacing: KkjTokens.spacing2,
-            children: [
-              for (final (i, photo) in p.photos.indexed)
-                Semantics(
-                  button: true,
-                  container: true,
-                  excludeSemantics: true,
-                  selected: i == shown,
-                  label: l.marketMineShowPhoto(i + 1),
-                  onTap: () => setState(() => _shown = i),
-                  child: InkWell(
-                    onTap: () => setState(() => _shown = i),
-                    child: Container(
-                      width: KkjTokens.spacing7,
-                      height: KkjTokens.spacing7,
-                      foregroundDecoration: BoxDecoration(
-                        border: Border.all(
-                          color: i == shown
-                              ? theme.colorScheme.primary
-                              : Kk.colorBorderHairline,
-                          width: i == shown ? 2 : 1,
-                        ),
-                      ),
-                      child: MarketPhoto(
-                        photo.url,
-                        label: alt(i),
-                        cacheWidth: 200,
-                        onError: _onBroken,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ],
-    );
     final info = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(_kindName(l, p.kind)),
+        Text(marketKindName(l, p.kind)),
         Text(_counts(l, p).join(' · ')),
         if (p.description.isNotEmpty) ...[
           const SizedBox(height: KkjTokens.spacing3),
@@ -603,6 +541,129 @@ class _DetailState extends State<_Detail> {
         ),
       ],
     );
+    return MarketPopup(
+      title: p.title,
+      banner: _broken
+          ? marketPhotoFailed(l, _reloading ? null : _reload)
+          : null,
+      gallery: MarketGallery(
+        title: p.title,
+        photos: p.photos,
+        onError: _onBroken,
+      ),
+      info: info,
+    );
+  }
+}
+
+/// A big photo with a thumbnail row.
+class MarketGallery extends StatefulWidget {
+  const MarketGallery({
+    super.key,
+    required this.title,
+    required this.photos,
+    required this.onError,
+  });
+
+  final String title;
+  final List<({String id, String url})> photos;
+  final VoidCallback onError;
+
+  @override
+  State<MarketGallery> createState() => _MarketGalleryState();
+}
+
+class _MarketGalleryState extends State<MarketGallery> {
+  int _shown = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final photos = widget.photos;
+    final shown = _shown < photos.length ? _shown : 0;
+    final cacheWidth = math.max(
+      1,
+      (MediaQuery.sizeOf(context).width *
+              MediaQuery.devicePixelRatioOf(context))
+          .round(),
+    );
+    String alt(int i) =>
+        l.marketUploadPhotoAlt(widget.title, i + 1, photos.length);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        marketFrame(
+          photos.isEmpty
+              ? null
+              : MarketPhoto(
+                  photos[shown].url,
+                  label: alt(shown),
+                  cacheWidth: cacheWidth,
+                  onError: widget.onError,
+                ),
+        ),
+        if (photos.length > 1) ...[
+          const SizedBox(height: KkjTokens.spacing3),
+          Wrap(
+            spacing: KkjTokens.spacing2,
+            runSpacing: KkjTokens.spacing2,
+            children: [
+              for (final (i, photo) in photos.indexed)
+                Semantics(
+                  button: true,
+                  container: true,
+                  excludeSemantics: true,
+                  selected: i == shown,
+                  label: l.marketMineShowPhoto(i + 1),
+                  onTap: () => setState(() => _shown = i),
+                  child: InkWell(
+                    onTap: () => setState(() => _shown = i),
+                    child: Container(
+                      width: KkjTokens.spacing7,
+                      height: KkjTokens.spacing7,
+                      foregroundDecoration: BoxDecoration(
+                        border: Border.all(
+                          color: i == shown
+                              ? theme.colorScheme.primary
+                              : Kk.colorBorderHairline,
+                          width: i == shown ? 2 : 1,
+                        ),
+                      ),
+                      child: MarketPhoto(
+                        photo.url,
+                        label: alt(i),
+                        cacheWidth: 200,
+                        onError: widget.onError,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Near full screen; ×, a tap outside and Android back close it.
+class MarketPopup extends StatelessWidget {
+  const MarketPopup({
+    super.key,
+    required this.title,
+    this.banner,
+    required this.gallery,
+    required this.info,
+  });
+
+  final String title;
+  final Widget? banner;
+  final Widget gallery, info;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(
         horizontal: KkjTokens.spacing6,
@@ -621,7 +682,10 @@ class _DetailState extends State<_Detail> {
                   Expanded(
                     child: Semantics(
                       header: true,
-                      child: Text(p.title, style: theme.textTheme.titleLarge),
+                      child: Text(
+                        title,
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -631,7 +695,7 @@ class _DetailState extends State<_Detail> {
                   ),
                 ],
               ),
-              if (_broken) _photoFailed(l, _reloading ? null : _reload),
+              ?banner,
               Expanded(
                 child: SingleChildScrollView(
                   child: LayoutBuilder(
