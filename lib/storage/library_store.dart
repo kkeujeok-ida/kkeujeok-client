@@ -136,10 +136,16 @@ class LibraryStore {
     return true;
   });
 
-  /// Drive has [productId] now. Nothing when the data was cleared meanwhile.
-  Future<void> uploaded(String productId) => _locked(() async {
+  /// Drive has [version] of [productId] now. Nothing when the data was cleared
+  /// or another version was received meanwhile: that one stays pending.
+  Future<void> uploaded(String productId, num version) => _locked(() async {
     final l = await _load();
-    if (!l.pending.contains(productId)) return;
+    if (!l.pending.contains(productId) ||
+        !l.records.any(
+          (r) => r['productId'] == productId && r['version'] == version,
+        )) {
+      return;
+    }
     await _write((
       records: l.records,
       pending: [...l.pending.where((p) => p != productId)],

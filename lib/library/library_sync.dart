@@ -97,7 +97,7 @@ class LibrarySync {
         if (!await _pending(id)) continue; // removed while another was sent
         try {
           if (await _send(r, id, sub)) {
-            await store.uploaded(id);
+            await store.uploaded(id, r['version'] as num);
             sent.add(id);
           }
         } catch (_) {

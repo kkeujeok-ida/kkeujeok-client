@@ -393,10 +393,17 @@ void main() {
       expect((await store.read()).records, isEmpty);
     });
 
+    test('an old upload leaves a newer receive pending', () async {
+      final (_, store, _, _) = await device();
+      await store.add(record('a' * 64, 2));
+      await store.uploaded(_paperId, 1);
+      expect((await store.read()).pending, [_paperId]);
+    });
+
     test('a failed read keeps the cache', () async {
       final (env, store, sync, _) = await device();
       await store.add(record('a' * 64));
-      await store.uploaded(_paperId);
+      await store.uploaded(_paperId, 1);
       await put(env, record('b' * 64, 2));
       env.drive.failures['content'] = [const DriveError('network')];
       expect(await sync.pull(), isFalse);
