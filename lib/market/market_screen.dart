@@ -1,5 +1,5 @@
 // Story 64.7: market entry (terms gate, top bar, profile menu); 64.9: [+] upload;
-// 64.11: my products; 65.4: browsing (browse.dart).
+// 64.11: my products; 65.4: browsing (browse.dart); 65.7: received items.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -14,6 +14,7 @@ import 'api.dart';
 import 'browse.dart';
 import 'my_products.dart';
 import 'nickname_dialog.dart';
+import 'received_items.dart';
 import 'upload_dialog.dart';
 
 const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
@@ -217,8 +218,9 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
               icon: const Icon(Icons.add),
               onPressed: _blocked ? null : _upload,
             ),
-            _profile(l, termsUri),
           ],
+          // Also without the server: the received items are on the device.
+          if (_view != _View.terms) _profile(l, termsUri),
         ],
       ),
       body: SafeArea(
@@ -253,18 +255,30 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       onSelected: (run) => run(),
       itemBuilder: (_) => [
         PopupMenuItem(
-          value: () => unawaited(_openMine()),
-          child: Text(l.marketMine),
+          value: () => unawaited(
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ReceivedItemsScreen(),
+              ),
+            ),
+          ),
+          child: Text(l.marketReceivedItems),
         ),
-        PopupMenuItem(
-          value: () => unawaited(_changeNickname()),
-          child: Text(l.marketChangeNickname),
-        ),
-        PopupMenuItem(
-          enabled: termsUri != null,
-          value: () => unawaited(_open(termsUri!)),
-          child: Text(l.marketTermsLink),
-        ),
+        if (_view == _View.ready) ...[
+          PopupMenuItem(
+            value: () => unawaited(_openMine()),
+            child: Text(l.marketMine),
+          ),
+          PopupMenuItem(
+            value: () => unawaited(_changeNickname()),
+            child: Text(l.marketChangeNickname),
+          ),
+          PopupMenuItem(
+            enabled: termsUri != null,
+            value: () => unawaited(_open(termsUri!)),
+            child: Text(l.marketTermsLink),
+          ),
+        ],
       ],
       child: ConstrainedBox(
         constraints: const BoxConstraints(
@@ -290,17 +304,19 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                   color: Kk.colorInkSecondary,
                 ),
               ),
-              const SizedBox(width: KkjTokens.spacing2),
-              ConstrainedBox(
-                constraints: const BoxConstraints(
-                  maxWidth: KkjTokens.spacing7 * 3,
+              if (_view == _View.ready) ...[
+                const SizedBox(width: KkjTokens.spacing2),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: KkjTokens.spacing7 * 3,
+                  ),
+                  child: Text(
+                    _nickname ?? l.marketNoNickname,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium,
+                  ),
                 ),
-                child: Text(
-                  _nickname ?? l.marketNoNickname,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelMedium,
-                ),
-              ),
+              ],
             ],
           ),
         ),

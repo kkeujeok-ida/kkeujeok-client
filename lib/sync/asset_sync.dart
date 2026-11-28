@@ -96,6 +96,13 @@ class AssetSync extends ChangeNotifier {
     }
   }
 
+  /// Fetches the images of the received items; a failed one is asked again.
+  void want(Iterable<String> hashes) {
+    for (final h in hashes) {
+      _failed.contains(h) ? retry(h, '') : unawaited(ensure({h: ''}));
+    }
+  }
+
   /// [다시 시도]: forgets the failure and fetches again.
   void retry(String hash, String ext) {
     if (_busy.contains(hash) || _local.contains(hash)) return;
@@ -145,10 +152,15 @@ class AssetSync extends ChangeNotifier {
           if (found.isEmpty) throw const DriveError('network'); // not up yet
           final f = found.first;
           final bytes = await drive.downloadFile(f.id);
-          // A user cover or paper is named by hash only: the ext is the bytes'.
+          // A user cover, paper or received item is named by hash only: the ext
+          // is the bytes' (a brush image may be WebP, `RIFF`).
           final e = ext.isNotEmpty
               ? ext
-              : (bytes.isNotEmpty && bytes[0] == 0xff ? 'jpg' : 'png');
+              : switch (bytes.firstOrNull) {
+                  0xff => 'jpg',
+                  0x52 => 'webp',
+                  _ => 'png',
+                };
           if ((f.size != null && f.size != bytes.length) ||
               !await store.writeVerified(hash, e, bytes)) {
             throw const DriveError('network'); // dropped, fetched again

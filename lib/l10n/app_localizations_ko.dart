@@ -2507,6 +2507,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get marketReceivedCover => '표지 목록에 추가했어요';
 
   @override
+  String get marketReceivedItems => '받은 상품';
+
+  @override
+  String get marketReceivedEmpty => '아직 받은 상품이 없어요.';
+
+  @override
+  String get marketRemove => '내 끄적에서 제거';
+
+  @override
+  String get marketRemoveBody => '내 끄적에서 제거할까요? 이 상품을 쓴 노트는 그대로 보여요.';
+
+  @override
   String get marketReceiveInvalid => '파일을 확인하지 못해 받지 않았어요.';
 
   @override

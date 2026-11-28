@@ -639,6 +639,7 @@ final librarySyncProvider = Provider<LibrarySync>(
     allowed: () async => ref.read(uploadsAllowedProvider),
     online: ref.read(networkProbeProvider),
     onAssetConfirmed: ref.read(assetSyncProvider).markConfirmed,
+    wantAssets: ref.read(assetSyncProvider).want,
   ),
 );
 
@@ -763,7 +764,11 @@ class FolderTreeNotifier extends AsyncNotifier<FolderView> {
   /// Sends what waits and reads Drive again; the old tree stays on failure.
   Future<void> refresh() async {
     // Received items wait for the same triggers: start, foreground, reconnect.
-    unawaited(ref.read(librarySyncProvider).flush());
+    unawaited(
+      ref.read(librarySyncProvider).pull().then((read) {
+        if (read && ref.mounted) ref.invalidate(libraryRecordsProvider);
+      }),
+    );
     try {
       final service = ref.read(folderServiceProvider);
       await service.refresh();

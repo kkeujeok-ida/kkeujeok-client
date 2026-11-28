@@ -2615,6 +2615,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marketReceivedCover => 'Added to your covers';
 
   @override
+  String get marketReceivedItems => 'Received items';
+
+  @override
+  String get marketReceivedEmpty => 'You have not received anything yet.';
+
+  @override
+  String get marketRemove => 'Remove from my Kkeujeok';
+
+  @override
+  String get marketRemoveBody =>
+      'Remove this item? Notes that use it still show it.';
+
+  @override
   String get marketReceiveInvalid =>
       'The file did not pass the check, so nothing was saved.';
 

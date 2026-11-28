@@ -1,5 +1,6 @@
 // The received items on this device (spec/market.md "Library record"): the
-// records and which of them Drive does not have yet. Kept in
+// records, which of them Drive does not have yet and which removals Drive does
+// not know yet. Kept in
 // `assets/library.json`, so it is cleared with the account's other local data.
 import 'dart:convert';
 import 'dart:io';
@@ -8,9 +9,13 @@ import '../model/market_record.dart';
 import 'atomic_file.dart';
 import 'note_data.dart';
 
-typedef Library = ({List<Map<String, Object?>> records, List<String> pending});
+typedef Library = ({
+  List<Map<String, Object?>> records,
+  List<String> pending,
+  List<String> removed,
+});
 
-const Library _empty = (records: [], pending: []);
+const Library _empty = (records: [], pending: [], removed: []);
 
 class LibraryStore {
   LibraryStore(this._data);
@@ -40,12 +45,19 @@ class LibraryStore {
           if (marketRecord(r)['ok'] == true) (r as Map).cast<String, Object?>(),
       ],
       pending: (j['pending'] as List).whereType<String>().toList(),
+      removed: (j['removed'] as List? ?? const []).whereType<String>().toList(),
     );
   }
 
   Future<void> _write(Library l) async => writeFileAtomic(
     await _file(),
-    utf8.encode(jsonEncode({'records': l.records, 'pending': l.pending})),
+    utf8.encode(
+      jsonEncode({
+        'records': l.records,
+        'pending': l.pending,
+        'removed': l.removed,
+      }),
+    ),
   );
 
   /// Never throws; an unreadable file reads as empty.
@@ -69,7 +81,59 @@ class LibraryStore {
         record,
       ],
       pending: [...l.pending.where((p) => p != id), id],
+      removed: [...l.removed.where((p) => p != id)],
     ));
+  });
+
+  /// Drops the record at once and queues its removal from Drive.
+  Future<void> remove(String productId) => _locked(() async {
+    final l = await _load();
+    await _write((
+      records: [
+        for (final r in l.records)
+          if (r['productId'] != productId) r,
+      ],
+      pending: [...l.pending.where((p) => p != productId)],
+      removed: [...l.removed.where((p) => p != productId), productId],
+    ));
+  });
+
+  /// Drive has no file of [productId] any more.
+  Future<void> removalDone(String productId) => _locked(() async {
+    final l = await _load();
+    if (!l.removed.contains(productId)) return;
+    await _write((
+      records: l.records,
+      pending: l.pending,
+      removed: [...l.removed.where((p) => p != productId)],
+    ));
+  });
+
+  /// A full read of Drive: [read] replaces the cache. Pending uploads and the
+  /// ids in [sent] (the listing may lag) stay as they are here; queued removals
+  /// and the ids in [gone] stay out. Nothing is written, and false returned,
+  /// when [may] says no just before the write (a disconnect cleared the data).
+  Future<bool> replace(
+    List<Map<String, Object?>> read, {
+    required Future<bool> Function() may,
+    Set<String> sent = const {},
+    Set<String> gone = const {},
+  }) => _locked(() async {
+    final l = await _load();
+    final held = {...l.pending, ...sent};
+    final out = {...l.removed, ...gone, ...held};
+    if (!await may()) return false;
+    await _write((
+      records: [
+        for (final r in l.records)
+          if (held.contains(r['productId'])) r,
+        for (final r in read)
+          if (!out.contains(r['productId'])) r,
+      ],
+      pending: l.pending,
+      removed: l.removed,
+    ));
+    return true;
   });
 
   /// Drive has [productId] now. Nothing when the data was cleared meanwhile.
@@ -79,6 +143,7 @@ class LibraryStore {
     await _write((
       records: l.records,
       pending: [...l.pending.where((p) => p != productId)],
+      removed: l.removed,
     ));
   });
 }

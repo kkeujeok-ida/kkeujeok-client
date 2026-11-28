@@ -611,6 +611,10 @@ class _DetailState extends State<_Detail> {
       for (final h in record['assets'] as List) {
         container.read(assetSyncProvider).markLocal(h as String);
       }
+      // A brush turned off before a removal elsewhere starts enabled again.
+      if (card.kind == 'brush') {
+        container.read(toolsOffProvider.notifier).set(card.productId, false);
+      }
       container.invalidate(libraryRecordsProvider);
       unawaited(container.read(librarySyncProvider).flush());
       ok = true;

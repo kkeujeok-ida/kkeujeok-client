@@ -4664,6 +4664,30 @@ abstract class AppLocalizations {
   /// **'Added to your covers'**
   String get marketReceivedCover;
 
+  /// No description provided for @marketReceivedItems.
+  ///
+  /// In en, this message translates to:
+  /// **'Received items'**
+  String get marketReceivedItems;
+
+  /// No description provided for @marketReceivedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not received anything yet.'**
+  String get marketReceivedEmpty;
+
+  /// No description provided for @marketRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from my Kkeujeok'**
+  String get marketRemove;
+
+  /// No description provided for @marketRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this item? Notes that use it still show it.'**
+  String get marketRemoveBody;
+
   /// No description provided for @marketReceiveInvalid.
   ///
   /// In en, this message translates to:

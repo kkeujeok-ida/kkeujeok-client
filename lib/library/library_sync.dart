@@ -1,5 +1,7 @@
 // Story 65.6: puts received items on Drive (spec/market.md "Library record",
 // spec/drive-layout.md "Idempotent creation"): the assets, then the record.
+// Story 65.7: reads the records back and trashes the removed ones.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart' as crypto;
@@ -22,6 +24,7 @@ class LibrarySync {
     required this.allowed,
     required this.online,
     this.onAssetConfirmed,
+    this.wantAssets,
   });
 
   final LibraryStore store;
@@ -37,28 +40,158 @@ class LibrarySync {
   final Future<bool> Function() online;
   final void Function(String hash)? onAssetConfirmed;
 
+  /// Fetches the assets of the records after a read.
+  final void Function(Iterable<String> hashes)? wantAssets;
+
   Future<void> _tail = Future<void>.value();
 
-  /// Sends every pending record; one that fails waits for the next call.
-  /// Never throws. Calls run one after another.
-  Future<void> flush() => _tail = _tail.then((_) => _flush());
+  Future<T> _chained<T>(Future<T> Function() body) {
+    final run = _tail.then((_) => body());
+    _tail = run.then<void>((_) {}, onError: (Object _) {});
+    return run;
+  }
 
-  Future<void> _flush() async {
+  /// Finishes the queued removals and sends every pending record; one that
+  /// fails waits for the next call. Never throws. Calls run one after another.
+  Future<void> flush() => _chained(() => _flush({}, {}));
+
+  /// [flush], then reads the records of Drive into the device. False when the
+  /// read did not finish: the cache is then unchanged. Never throws.
+  Future<bool> pull() => _chained(() async {
+    final sent = <String>{}, gone = <String>{};
+    await _flush(sent, gone);
+    return _read(sent, gone);
+  });
+
+  /// Gone from this device at once; Drive follows when it can be reached.
+  /// Throws when the device cannot be written.
+  Future<void> remove(String productId) async {
+    await store.remove(productId);
+    try {
+      await _intent('item:$productId', null);
+    } catch (_) {
+      // the queued removal clears it again
+    }
+    unawaited(flush());
+  }
+
+  Future<void> _flush(Set<String> sent, Set<String> gone) async {
     try {
       final sub = (await device.read()).sub;
       final l = await store.read();
+      for (final id in l.removed) {
+        if (!await _may(sub) || !await online()) return;
+        try {
+          if (await _trash(id, sub)) {
+            await store.removalDone(id);
+            gone.add(id);
+          }
+        } catch (_) {
+          // stays queued
+        }
+      }
       for (final r in l.records) {
         final id = r['productId'] as String;
         if (!l.pending.contains(id)) continue;
         if (!await _may(sub) || !await online()) return;
+        if (!await _pending(id)) continue; // removed while another was sent
         try {
-          if (await _send(r, id, sub)) await store.uploaded(id);
+          if (await _send(r, id, sub)) {
+            await store.uploaded(id);
+            sent.add(id);
+          }
         } catch (_) {
           // stays pending
         }
       }
     } catch (_) {}
   }
+
+  /// Every file of the record goes to Drive's trash; the assets stay.
+  Future<bool> _trash(String id, String? sub) async {
+    final kid = 'item:$id';
+    await _intent(kid, null);
+    for (final f in await _all(kkeujeokIdQuery(kid), 'id')) {
+      if (!await _may(sub)) return false;
+      await drive.update(f.id, trashed: true);
+    }
+    return true;
+  }
+
+  // shortcut: every read downloads every record; compare md5Checksum with the
+  // cache when someone has so many items that this is slow.
+  Future<bool> _read(Set<String> sent, Set<String> gone) async {
+    try {
+      final sub = (await device.read()).sub;
+      if (!await _may(sub) || !await online()) return false;
+      final skip = {...(await store.read()).removed, ...gone};
+      final byId = <String, List<(String, String?, Map<String, Object?>)>>{};
+      // Every `.library` folder, so a duplicate one hides nothing.
+      for (final folder in await _all(kkeujeokIdQuery('library'), 'id')) {
+        for (final f in await _all(
+          childrenQuery(folder.id),
+          'id,createdTime,appProperties',
+        )) {
+          final kid = f.appProperties['kkeujeokId'];
+          if (kid == null || !kid.startsWith('item:')) continue;
+          final id = kid.substring(5);
+          if (skip.contains(id)) continue;
+          final record = await _record(f.id, id);
+          if (record != null) {
+            (byId[id] ??= []).add((f.id, f.createdTime, record));
+          }
+        }
+      }
+      final records = <Map<String, Object?>>[];
+      final losers = <String>[];
+      for (final files in byId.values) {
+        final d = marketRecordDuplicates([
+          for (final (fileId, created, r) in files)
+            _duplicate(fileId, created, r),
+        ]);
+        records.add(files.firstWhere((f) => f.$1 == d['keep']).$3);
+        losers.addAll((d['trash'] as List).cast<String>());
+      }
+      // Only after everything was read: a failed read changes nothing.
+      for (final f in losers) {
+        if (!await _may(sub)) return false;
+        try {
+          await drive.update(f, trashed: true);
+        } on DriveError {
+          // the next read repeats it
+        }
+      }
+      if (!await store.replace(
+        records,
+        may: () => _may(sub),
+        sent: sent,
+        gone: gone,
+      )) {
+        return false;
+      }
+      wantAssets?.call({
+        for (final r in (await store.read()).records)
+          ...(r['assets'] as List).cast<String>(),
+      });
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<List<DriveFile>> _all(String q, String fields) async {
+    final out = <DriveFile>[];
+    String? token;
+    do {
+      final page = await drive.list(q, fields: fields, pageToken: token);
+      out.addAll(page.files);
+      token = page.nextPageToken;
+    } while (token != null);
+    return out;
+  }
+
+  Future<bool> _pending(String id) async =>
+      (await store.read()).pending.contains(id);
 
   /// The gate is open and the device is still the account's of the start.
   Future<bool> _may(String? sub) async =>
@@ -100,8 +233,10 @@ class LibrarySync {
     final kid = 'item:$id';
     await _intent(kid, folder);
     var found = await _records(kid, id);
-    if (found.isEmpty) {
-      if (!await _may(sub)) return false;
+    // An older record on Drive does not stand for a newer one here.
+    final version = record['version'] as num;
+    if (!found.any((f) => (f['version'] as num) >= version)) {
+      if (!await _may(sub) || !await _pending(id)) return false;
       await drive.uploadSimple(
         metadata: {
           'name': '$id.json',
@@ -135,28 +270,36 @@ class LibrarySync {
     ),
   );
 
+  /// The record of [id] in file [fileId]; null for a file that is not one.
+  Future<Map<String, Object?>?> _record(String fileId, String id) async {
+    final bytes = await drive.downloadFile(fileId);
+    Object? json;
+    try {
+      json = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      return null;
+    }
+    if (marketRecord(json)['ok'] != true) return null;
+    if ((json as Map)['productId'] != id) return null;
+    return json.cast<String, Object?>();
+  }
+
+  Map<String, Object?> _duplicate(
+    String fileId,
+    String? createdTime,
+    Map<String, Object?> record,
+  ) => {
+    'id': fileId,
+    'version': record['version'],
+    'createdTime': createdTime ?? '9999-12-31T23:59:59.999Z',
+  };
+
   /// The files of [kid] that are records of [id]; any other file is left alone.
   Future<List<Map<String, Object?>>> _records(String kid, String id) async {
     final out = <Map<String, Object?>>[];
-    final files = (await drive.list(
-      kkeujeokIdQuery(kid),
-      fields: 'id,createdTime',
-    )).files;
-    for (final f in files) {
-      final bytes = await drive.downloadFile(f.id);
-      Object? json;
-      try {
-        json = jsonDecode(utf8.decode(bytes));
-      } on FormatException {
-        continue;
-      }
-      if (marketRecord(json)['ok'] != true) continue;
-      if ((json as Map)['productId'] != id) continue;
-      out.add({
-        'id': f.id,
-        'version': json['version'],
-        'createdTime': f.createdTime ?? '9999-12-31T23:59:59.999Z',
-      });
+    for (final f in await _all(kkeujeokIdQuery(kid), 'id,createdTime')) {
+      final record = await _record(f.id, id);
+      if (record != null) out.add(_duplicate(f.id, f.createdTime, record));
     }
     return out;
   }
