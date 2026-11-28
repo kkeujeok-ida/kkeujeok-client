@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kkeujeok/render/page_painter.dart';
 import 'package:kkeujeok/drive/auth_gateway.dart';
 import 'package:kkeujeok/drive/root_folder.dart' show RootStatus;
 import 'package:kkeujeok/l10n/app_localizations.dart';
@@ -228,6 +229,22 @@ void main() {
     await twist(t);
     await doubleTap(t);
     expect(find.byTooltip('회전 초기화'), findsOneWidget);
+  });
+
+  testWidgets('width fit on a scrolled note keeps the place', (t) async {
+    await open(t, makeNote(), penOnly: true);
+    PageViewport vp() => t
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((w) => w.painter)
+        .whereType<PagePainter>()
+        .first
+        .viewport!;
+    await t.drag(find.byType(NoteEditor), const Offset(0, -300));
+    await tick(t);
+    final before = vp();
+    await doubleTap(t);
+    expect(vp().scale, closeTo(before.scale, 1e-9));
+    expect(vp().offset.dy, closeTo(before.offset.dy, 0.01));
   });
 
   testWidgets('a note does not turn', (t) async {

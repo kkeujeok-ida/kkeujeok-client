@@ -4290,6 +4290,19 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
   }
 
+  /// Width fit asked by the user: vertical keeps the document point at the
+  /// vertical middle of the view; other layouts keep the page on screen.
+  PageViewport _fitWidthHere() {
+    final to = _laidOut(_Fit.width, _keepPage);
+    final v = _vp;
+    if (v == null || _isCanvas || !_laidMode.isVertical) return to;
+    final mid = _size.height / 2;
+    final y = (mid - v.offset.dy) / v.scale;
+    return _clamp(
+      PageViewport(to.scale, Offset(to.offset.dx, mid - y * to.scale)),
+    );
+  }
+
   void _flashZoom(double scale) {
     _zoomBadge.value = (scale * 100).round();
     _zoomBadgeTimer?.cancel();
@@ -5776,7 +5789,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
               _textTap?.pointer == e.pointer ||
               _textAtDoc(_vp!.toPage(_tapAt)) != null,
         )) {
-      final to = _laidOut(_Fit.width, _keepPage);
+      final to = _fitWidthHere();
       final v = _vp!;
       if (v.scale != to.scale || v.offset != to.offset || _viewRot != 0) {
         _goTo(to, _Fit.width, unrotate: _isCanvas);
@@ -6863,7 +6876,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       onZoomOut: () => _zoomBy(1 / _zoomStep),
                       onZoomIn: () => _zoomBy(_zoomStep),
                       onFitWidth: () =>
-                          _goTo(_laidOut(_Fit.width, _keepPage), _Fit.width),
+                          _goTo(_fitWidthHere(), _Fit.width),
                       onFitPage: () => _goTo(_laidOut(_Fit.page), _Fit.page),
                       viewMode: viewMode,
                       phone: phone,
