@@ -4634,6 +4634,42 @@ abstract class AppLocalizations {
   /// **'Get'**
   String get marketReceive;
 
+  /// No description provided for @marketReceiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting'**
+  String get marketReceiving;
+
+  /// No description provided for @marketReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get marketReceived;
+
+  /// No description provided for @marketReceivedBrush.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your brushes'**
+  String get marketReceivedBrush;
+
+  /// No description provided for @marketReceivedPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your paper'**
+  String get marketReceivedPaper;
+
+  /// No description provided for @marketReceivedCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your covers'**
+  String get marketReceivedCover;
+
+  /// No description provided for @marketReceiveInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The file did not pass the check, so nothing was saved.'**
+  String get marketReceiveInvalid;
+
   /// No description provided for @marketLike.
   ///
   /// In en, this message translates to:

@@ -138,7 +138,7 @@ void main() {
     expect(find.text('Likes 3 · Downloads 5'), findsOneWidget);
     expect(find.bySemanticsLabel('Chalk photo 1/1'), findsWidgets);
     final get = find.widgetWithText(FilledButton, 'Get');
-    expect(t.widget<FilledButton>(get).onPressed, isNull);
+    expect(t.widget<FilledButton>(get).onPressed, isNotNull);
 
     hold = Completer<void>();
     await t.tap(find.text('Like'));

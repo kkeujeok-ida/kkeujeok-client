@@ -15,6 +15,7 @@ import '../drive/google_auth_gateway.dart';
 import '../drive/http_drive_client.dart';
 import '../drive/root_folder.dart';
 import '../library/folder_service.dart';
+import '../library/library_sync.dart';
 import '../library/trash_service.dart';
 import '../library/library_rules.dart' show libraryRenameNote, librarySetCover;
 import '../model/eraser.dart';
@@ -38,6 +39,7 @@ import '../ops/ops.dart' as ops show createCanvas;
 import '../storage/asset_store.dart';
 import '../storage/image_intake.dart';
 import '../storage/language_store.dart';
+import '../storage/library_store.dart';
 import '../storage/new_note_defaults_store.dart';
 import '../storage/note_data.dart';
 import '../storage/note_store.dart';
@@ -615,6 +617,41 @@ final userAssetListProvider =
       (ref, kind) => ref.read(userAssetsProvider).list(kind),
     );
 
+/// The received items of the market (spec/market.md "Library record").
+final libraryStoreProvider = Provider<LibraryStore>(
+  (ref) => LibraryStore(ref.read(noteDataProvider)),
+);
+
+/// The records on this device; invalidate it after a receive.
+final libraryRecordsProvider =
+    FutureProvider.autoDispose<List<Map<String, Object?>>>(
+      (ref) async => (await ref.read(libraryStoreProvider).read()).records,
+    );
+
+/// Sends the received items Drive does not have yet.
+final librarySyncProvider = Provider<LibrarySync>(
+  (ref) => LibrarySync(
+    store: ref.read(libraryStoreProvider),
+    drive: ref.read(driveClientProvider),
+    device: ref.read(syncDeviceStoreProvider),
+    assets: ref.read(assetStoreProvider),
+    folderId: ref.read(folderServiceProvider).systemFolderId,
+    allowed: () async => ref.read(uploadsAllowedProvider),
+    online: ref.read(networkProbeProvider),
+    onAssetConfirmed: ref.read(assetSyncProvider).markConfirmed,
+  ),
+);
+
+/// Tags the device with the signed-in account before account data is saved
+/// without a note; false when it is another account's or cannot be written.
+final adoptAccountProvider = Provider<Future<bool> Function()>(
+  (ref) => () async {
+    final a = ref.read(authGatewayProvider).account;
+    return a == null ||
+        await ref.read(syncDeviceStoreProvider).adoptAccount(a.sub, a.email);
+  },
+);
+
 /// Gallery, camera and the format check of the image insert.
 final imageIntakeProvider = Provider<ImageIntake>((ref) => PluginImageIntake());
 
@@ -725,6 +762,8 @@ class FolderTreeNotifier extends AsyncNotifier<FolderView> {
 
   /// Sends what waits and reads Drive again; the old tree stays on failure.
   Future<void> refresh() async {
+    // Received items wait for the same triggers: start, foreground, reconnect.
+    unawaited(ref.read(librarySyncProvider).flush());
     try {
       final service = ref.read(folderServiceProvider);
       await service.refresh();

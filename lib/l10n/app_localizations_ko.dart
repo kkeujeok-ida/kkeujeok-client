@@ -2492,6 +2492,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get marketReceive => '받기';
 
   @override
+  String get marketReceiving => '받는 중';
+
+  @override
+  String get marketReceived => '받음';
+
+  @override
+  String get marketReceivedBrush => '브러시 목록에 추가했어요';
+
+  @override
+  String get marketReceivedPaper => '속지 목록에 추가했어요';
+
+  @override
+  String get marketReceivedCover => '표지 목록에 추가했어요';
+
+  @override
+  String get marketReceiveInvalid => '파일을 확인하지 못해 받지 않았어요.';
+
+  @override
   String get marketLike => '좋아요';
 
   @override

@@ -5,13 +5,16 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/kk.dart';
+import '../ui/providers.dart';
 import '../ui/snack.dart';
 import 'api.dart';
 import 'my_products.dart';
+import 'receive.dart';
 
 const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
 const _gap = KkjTokens.spacing5;
@@ -268,8 +271,23 @@ class _ResultsState extends State<_Results> {
     final messenger = ScaffoldMessenger.of(context);
     final closed = await showDialog<_Closed>(
       context: context,
-      builder: (_) =>
-          _Detail(api: widget.api, card: card, blocked: widget.blocked),
+      // The Scaffold shows a snackbar over the popup; it would also swallow
+      // the outside tap, hence the dismiss layer.
+      builder: (context) => Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+            ),
+            _Detail(api: widget.api, card: card, blocked: widget.blocked),
+          ],
+        ),
+      ),
     );
     if (!mounted) return;
     switch (closed) {
@@ -534,6 +552,11 @@ class _DetailState extends State<_Detail> {
   bool _loading = false;
   bool _liking = false;
   bool _broken = false;
+  bool _received = false;
+
+  /// Products being received, shared by every popup; true once saved.
+  static final _inFlight = <String, Future<bool>>{};
+  bool get _receiving => _inFlight.containsKey(widget.card.productId);
 
   /// The last failed request's code.
   String? _error;
@@ -542,7 +565,90 @@ class _DetailState extends State<_Detail> {
   void initState() {
     super.initState();
     unawaited(_load());
+    unawaited(_readReceived());
+    if (_inFlight[widget.card.productId] case final done?) {
+      unawaited(_follow(done));
+    }
   }
+
+  /// Takes the result of a receive, whichever popup started it.
+  Future<void> _follow(Future<bool> done) async {
+    final ok = await done;
+    if (mounted) setState(() => _received = _received || ok);
+  }
+
+  Future<void> _readReceived() async {
+    final store = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(libraryStoreProvider);
+    final records = (await store.read()).records;
+    if (mounted &&
+        records.any((r) => r['productId'] == widget.card.productId)) {
+      setState(() => _received = true);
+    }
+  }
+
+  /// Goes on when the popup is closed: only the container is used after that.
+  Future<void> _receive(MarketCard card) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final done = Completer<bool>();
+    var ok = false;
+    _inFlight[card.productId] = done.future;
+    unawaited(_follow(done.future));
+    setState(() => _error = null);
+    try {
+      final record = await receiveProduct(
+        widget.api,
+        card,
+        assets: container.read(assetStoreProvider),
+        library: container.read(libraryStoreProvider),
+        adoptAccount: container.read(adoptAccountProvider),
+        account: () => container.read(authGatewayProvider).account?.sub,
+      );
+      for (final h in record['assets'] as List) {
+        container.read(assetSyncProvider).markLocal(h as String);
+      }
+      container.invalidate(libraryRecordsProvider);
+      unawaited(container.read(librarySyncProvider).flush());
+      ok = true;
+      messenger.showSnackBar(
+        appSnackBar(
+          content: Text(switch (card.kind) {
+            'brush' => l.marketReceivedBrush,
+            'paper' => l.marketReceivedPaper,
+            _ => l.marketReceivedCover,
+          }),
+        ),
+      );
+    } on MarketException catch (e) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        if (!_closes(e)) setState(() => _error = e.code);
+      } else {
+        // The popup is gone: its error line would never be seen.
+        messenger.showSnackBar(
+          appSnackBar(
+            content: Text(
+              e.code == 'notFound'
+                  ? l.marketErrorNotFound
+                  : _errorText(l, e.code),
+            ),
+          ),
+        );
+      }
+    } finally {
+      _inFlight.remove(card.productId);
+      done.complete(ok);
+    }
+  }
+
+  static String _errorText(AppLocalizations l, String code) => switch (code) {
+    'offline' => l.marketOffline,
+    'invalidFile' => l.marketReceiveInvalid,
+    _ => l.marketFailed,
+  };
 
   /// True: the popup closes for this error.
   bool _closes(MarketException e) {
@@ -659,7 +765,7 @@ class _DetailState extends State<_Detail> {
             liveRegion: true,
             container: true,
             child: Text(
-              code == 'offline' ? l.marketOffline : l.marketFailed,
+              _errorText(l, code),
               style: TextStyle(color: theme.colorScheme.error),
             ),
           ),
@@ -677,8 +783,16 @@ class _DetailState extends State<_Detail> {
           children: [
             FilledButton(
               style: FilledButton.styleFrom(minimumSize: _hit),
-              onPressed: null, // Story 65.6
-              child: Text(l.marketReceive),
+              onPressed: d == null || _receiving || _received
+                  ? null
+                  : () => _receive(d.card),
+              child: Text(
+                _received
+                    ? l.marketReceived
+                    : _receiving
+                    ? l.marketReceiving
+                    : l.marketReceive,
+              ),
             ),
             MergeSemantics(
               child: Semantics(

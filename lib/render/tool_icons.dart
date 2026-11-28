@@ -154,6 +154,7 @@ class ToolIconPainter extends CustomPainter {
     this.body,
     this.face,
     this.grain = false,
+    this.custom,
   }) : super(repaint: ToolIcons.version);
 
   final String id;
@@ -161,9 +162,12 @@ class ToolIconPainter extends CustomPainter {
   final Color? body, face;
   final bool grain;
 
+  /// A checked icon that is not a file of the app (a received brush).
+  final ToolIcon? custom;
+
   @override
   void paint(Canvas canvas, Size s) {
-    final icon = ToolIcons.of(id);
+    final icon = custom ?? ToolIcons.of(id);
     if (icon == null) return;
     final k = s.width / icon.width;
     final stroke = Paint()
@@ -215,5 +219,6 @@ class ToolIconPainter extends CustomPainter {
       old.ink != ink ||
       old.body != body ||
       old.face != face ||
-      old.grain != grain;
+      old.grain != grain ||
+      old.custom != custom;
 }

@@ -35,6 +35,7 @@ import 'library_fab.dart' show kkjShadow;
 import 'pen_advanced.dart';
 import 'pen_color_picker.dart';
 import 'providers.dart';
+import 'received.dart';
 
 /// The floating rounded bar: handle (drag to move, tap for the position menu) | pen slots
 /// (scroll, reorder) | [+] | undo/redo | tools. Tapping the selected slot
@@ -1122,7 +1123,15 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
     final isShape = widget.shapeKind != null;
     final pen = isShape ? ref.watch(shapePenProvider) : slots[i];
     final recent = ref.watch(recentPenColorsProvider);
-    final kindsOn = enabledPens(ref.watch(toolsOffProvider));
+    final off = ref.watch(toolsOffProvider);
+    final kindsOn = enabledPens(off);
+    // A brush of a kind that is off would hide the slot, like a preset.
+    final received = [
+      for (final b in receivedBrushes(
+        ref.watch(libraryRecordsProvider).value ?? const [],
+      ))
+        if (!off.contains(b.id) && kindsOn.contains(b.preset.tool)) b,
+    ];
     final canDelete = slots.length > 1;
     final on = pen.usePressure;
     final notifier = ref.read(penSlotsProvider.notifier);
@@ -1300,6 +1309,25 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                     children: [
                       for (final k in _kindRow2.where(kindsOn.contains))
                         switchButton(k, _kindName(l10n, k)),
+                    ],
+                  ),
+                if (!isShape && received.isNotEmpty)
+                  Wrap(
+                    spacing: KkjTokens.spacing2,
+                    children: [
+                      for (final b in received)
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(0, _cell),
+                            foregroundColor: theme.colorScheme.onSurface,
+                          ),
+                          icon: ReceivedBrushIcon(
+                            b,
+                            theme.colorScheme.onSurface,
+                          ),
+                          label: Text(b.name),
+                          onPressed: () => notifier.applyPreset(i, b.preset),
+                        ),
                     ],
                   ),
                 const SizedBox(height: KkjTokens.spacing3),

@@ -14,6 +14,7 @@ import '../storage/user_assets.dart';
 import 'choice_row.dart';
 import 'custom_assets.dart';
 import 'providers.dart';
+import 'received.dart';
 
 const _coverDir = 'lib/design_tokens/covers/';
 
@@ -72,6 +73,11 @@ class CoverChoice extends ConsumerWidget {
     final covers = ref.watch(coverIndexProvider).value ?? const [];
     final users =
         ref.watch(userAssetListProvider(CustomKind.cover)).value ?? const [];
+    final received = receivedImages(
+      ref.watch(libraryRecordsProvider).value ?? const [],
+      CustomKind.cover,
+      users,
+    );
     ChoiceItem item(String? id, String name, Widget art) => ChoiceItem(
       id: id ?? 'none',
       name: name,
@@ -123,6 +129,15 @@ class CoverChoice extends ConsumerWidget {
                 onChanged(null);
               }
             },
+          ),
+        for (final r in received)
+          ChoiceItem(
+            id: r.hash,
+            name: r.name,
+            art: UserImage(r.hash),
+            selected: '$userCoverPrefix${r.hash}' == selected,
+            semanticLabel: r.name,
+            onTap: () => onChanged('$userCoverPrefix${r.hash}'),
           ),
       ],
     );

@@ -17,7 +17,7 @@ import '../sync/sync_log.dart';
 import 'library_rules.dart';
 
 const _folderMime = 'application/vnd.google-apps.folder';
-const _systemIds = {'root', 'assets', 'conflicts', 'trashbin'};
+const _systemIds = {'root', 'assets', 'library', 'conflicts', 'trashbin'};
 
 typedef _Map = Map<String, Object?>;
 
@@ -287,10 +287,14 @@ class FolderService {
 
   /// The Drive id of `.trashbin`, created when missing (Story 14.1); null
   /// while the root is not known.
-  Future<String?> trashbinFileId() async {
+  Future<String?> trashbinFileId() => systemFolderId('trashbin');
+
+  /// The Drive id of the system folder `.<kid>` in the root, created when
+  /// missing; null while the root is not known.
+  Future<String?> systemFolderId(String kid) async {
     final root = (await device.read()).rootFolderId;
     if (root == null) return null;
-    return _ensureItem('trashbin', name: '.trashbin', parentFile: root);
+    return _ensureItem(kid, name: '.$kid', parentFile: root);
   }
 
   /// True when folder [id] or one above it waits for its move to `.trashbin`
@@ -913,15 +917,15 @@ class FolderService {
       }
 
       // `.conflicts/<noteId>` (kkeujeokId `cf:<noteId>`, named by the note id)
-      // and anything inside `.assets`/`.conflicts` are system folders, never
-      // library folders: they showed as undeletable hash-named folders.
+      // and anything inside `.assets`/`.library`/`.conflicts` are system
+      // folders, never library folders: they showed as undeletable hash-named folders.
       bool system(DriveFile f) {
         final k = f.appProperties['kkeujeokId'];
         if (k != null && (k.startsWith('cf:') || _systemIds.contains(k))) {
           return true;
         }
         final p = kid[f.parents.firstOrNull];
-        return p == 'assets' || p == 'conflicts';
+        return p == 'assets' || p == 'library' || p == 'conflicts';
       }
 
       final byKid = <String, DriveFile>{};

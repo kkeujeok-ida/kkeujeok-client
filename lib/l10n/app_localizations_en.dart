@@ -2600,6 +2600,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marketReceive => 'Get';
 
   @override
+  String get marketReceiving => 'Getting';
+
+  @override
+  String get marketReceived => 'Received';
+
+  @override
+  String get marketReceivedBrush => 'Added to your brushes';
+
+  @override
+  String get marketReceivedPaper => 'Added to your paper';
+
+  @override
+  String get marketReceivedCover => 'Added to your covers';
+
+  @override
+  String get marketReceiveInvalid =>
+      'The file did not pass the check, so nothing was saved.';
+
+  @override
   String get marketLike => 'Like';
 
   @override

@@ -19,6 +19,7 @@ import '../storage/user_assets.dart' show CustomKind, UserAsset;
 import 'choice_row.dart';
 import 'custom_assets.dart';
 import 'providers.dart';
+import 'received.dart';
 
 /// What the overview needs from the editor that owns the note: its pages, and
 /// page operations that go through the note's history and save queue.
@@ -856,6 +857,11 @@ class _PaperPickerDialog extends ConsumerWidget {
     final mine =
         ref.watch(userAssetListProvider(CustomKind.paper)).value ??
         const <UserAsset>[];
+    final received = receivedImages(
+      ref.watch(libraryRecordsProvider).value ?? const [],
+      CustomKind.paper,
+      mine,
+    );
     final names = {
       'plain': l.backgroundPlain,
       'lined': l.backgroundLined,
@@ -926,7 +932,7 @@ class _PaperPickerDialog extends ConsumerWidget {
                 ],
               ),
             ),
-            if (mine.isNotEmpty) ...[
+            if (mine.isNotEmpty || received.isNotEmpty) ...[
               const SizedBox(height: KkjTokens.spacing3),
               ChoiceSection(
                 title: l.customPaperNew,
@@ -951,6 +957,15 @@ class _PaperPickerDialog extends ConsumerWidget {
                           a,
                           userAssetName(l, a, i),
                         ),
+                      ),
+                    for (final r in received)
+                      ChoiceItem(
+                        id: r.hash,
+                        name: r.name,
+                        art: UserImage(r.hash),
+                        selected:
+                            isCustomBackground(bg) && bg['asset'] == r.hash,
+                        onTap: () => pick('custom:${r.hash}'),
                       ),
                   ],
                 ),

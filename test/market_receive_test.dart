@@ -1,0 +1,434 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
+import 'package:kkeujeok/drive/auth_gateway.dart' show AuthAccount, IdToken;
+import 'package:kkeujeok/l10n/app_localizations.dart';
+import 'package:kkeujeok/library/folder_service.dart';
+import 'package:kkeujeok/library/library_sync.dart';
+import 'package:kkeujeok/market/api.dart';
+import 'package:kkeujeok/market/market_screen.dart';
+import 'package:kkeujeok/market/my_products.dart' show MarketPopup;
+import 'package:kkeujeok/market/receive.dart';
+import 'package:kkeujeok/storage/asset_store.dart';
+import 'package:kkeujeok/storage/brush_file.dart';
+import 'package:kkeujeok/storage/library_store.dart';
+import 'package:kkeujeok/storage/note_data.dart';
+import 'package:kkeujeok/storage/sync_device_store.dart';
+import 'package:kkeujeok/storage/user_assets.dart';
+import 'package:kkeujeok/ui/cover_art.dart';
+import 'package:kkeujeok/ui/pen_toolbar.dart';
+import 'package:kkeujeok/ui/providers.dart';
+import 'package:kkeujeok/ui/received.dart';
+import 'package:kkeujeok/ui/tool_visibility_screen.dart';
+
+import 'fake_auth_gateway.dart';
+import 'fake_drive.dart';
+import 'upload_env.dart';
+
+const _brushId = '01920000-0000-7000-8000-000000000001';
+const _paperId = '01920000-0000-7000-8000-000000000002';
+
+Uint8List _png() {
+  final i = img.Image(width: 64, height: 64, numChannels: 4);
+  img.fillCircle(
+    i,
+    x: 32,
+    y: 32,
+    radius: 20,
+    color: img.ColorRgba8(0, 0, 0, 255),
+  );
+  return img.encodePng(i);
+}
+
+/// A market that serves [file] as the file of every product.
+MarketApi _api(List<int> file, {String? sha}) => MarketApi(
+  baseUrl: 'https://api.test',
+  idToken: ({interactive = false}) async => (token: 't', sub: 's') as IdToken?,
+  client: MockClient((r) async {
+    if (r.url.host == 'r2.test') return http.Response.bytes(file, 200);
+    return http.Response(
+      jsonEncode({
+        'url': 'https://r2.test/f',
+        'sha256': sha ?? AssetStore.sha256Hex(file),
+        'size': file.length,
+        'version': 1,
+      }),
+      200,
+    );
+  }),
+);
+
+MarketCard _card(String id, String kind) => MarketCard(
+  productId: id,
+  kind: kind,
+  title: 'Chalk',
+  uploader: 'mina',
+  photoUrl: '',
+  likes: 0,
+  downloads: 0,
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  Future<Map<String, Object?>> receive(
+    UploadEnv env,
+    MarketApi api,
+    MarketCard card, [
+    String? Function()? account,
+  ]) => receiveProduct(
+    api,
+    card,
+    assets: AssetStore(env.data),
+    library: LibraryStore(env.data),
+    adoptAccount: () async => true,
+    account: account ?? () => 's',
+  );
+
+  test('an account switch during the download saves nothing', () async {
+    final env = await UploadEnv.create();
+    var calls = 0;
+    await expectLater(
+      receive(
+        env,
+        _api(_png()),
+        _card(_paperId, 'paper'),
+        () => calls++ == 0 ? 'a' : 'b',
+      ),
+      throwsA(
+        isA<MarketException>().having((e) => e.code, 'code', 'storeFailed'),
+      ),
+    );
+    expect((await LibraryStore(env.data).read()).records, isEmpty);
+  });
+
+  Future<List<int>> brushFile(UploadEnv env) async {
+    final src = AssetStore(env.data);
+    final tip = await src.write(_png(), 'png');
+    final bytes = await buildBrushFile(
+      name: 'Chalk',
+      tool: 'pen',
+      brush: {
+        'tip': {'asset': tip},
+      },
+      store: src,
+    );
+    await src.remove(tip, 'png');
+    return bytes!;
+  }
+
+  test('a brush and a paper: assets and record are written', () async {
+    final env = await UploadEnv.create();
+    final assets = AssetStore(env.data);
+    final brush = await receive(
+      env,
+      _api(await brushFile(env)),
+      _card(_brushId, 'brush'),
+    );
+    final tip = (brush['assets'] as List).single as String;
+    expect(await assets.read(tip), isNotNull);
+    expect(brush['tool'], 'pen');
+
+    final png = _png();
+    final paper = await receive(env, _api(png), _card(_paperId, 'paper'));
+    expect(paper['assets'], [AssetStore.sha256Hex(png)]);
+    expect(await assets.read(AssetStore.sha256Hex(png)), png);
+
+    final l = await LibraryStore(env.data).read();
+    expect(l.records.map((r) => r['productId']), [_brushId, _paperId]);
+    expect(l.pending, [_brushId, _paperId]);
+  });
+
+  test('a hash mismatch or a bad file saves nothing', () async {
+    final env = await UploadEnv.create();
+    final png = _png();
+    for (final api in [
+      _api(png, sha: 'a' * 64),
+      _api(utf8.encode('not an image')),
+    ]) {
+      await expectLater(
+        receive(env, api, _card(_paperId, 'paper')),
+        throwsA(
+          isA<MarketException>().having((e) => e.code, 'code', 'invalidFile'),
+        ),
+      );
+    }
+    expect((await LibraryStore(env.data).read()).records, isEmpty);
+    expect(await AssetStore(env.data).read(AssetStore.sha256Hex(png)), isNull);
+  });
+
+  test('offline Drive keeps the record pending, then uploads it', () async {
+    final env = await UploadEnv.create();
+    final record = await receive(env, _api(_png()), _card(_paperId, 'paper'));
+    final folders = FolderService(
+      drive: env.drive,
+      device: env.device,
+      store: env.store,
+      allowed: () async => true,
+      online: () async => env.online,
+      upload: (_) async => true,
+    );
+    final store = LibraryStore(env.data);
+    final sync = LibrarySync(
+      store: store,
+      drive: env.drive,
+      device: env.device,
+      assets: AssetStore(env.data),
+      folderId: folders.systemFolderId,
+      allowed: () async => true,
+      online: () async => env.online,
+    );
+    env.online = false;
+    await sync.flush();
+    expect(env.drive.byKkeujeokId('item:$_paperId'), isNull);
+    expect((await store.read()).pending, [_paperId]);
+
+    env.online = true;
+    // Another account takes the device while the flush runs.
+    var asked = 0;
+    await LibrarySync(
+      store: store,
+      drive: env.drive,
+      device: env.device,
+      assets: AssetStore(env.data),
+      folderId: folders.systemFolderId,
+      allowed: () async {
+        if (++asked == 2) {
+          await env.device.write(
+            SyncDevice(sub: 'b', rootFolderId: env.root.id),
+          );
+        }
+        return true;
+      },
+      online: () async => true,
+    ).flush();
+    expect(env.drive.byKkeujeokId('item:$_paperId'), isNull);
+    expect((await store.read()).pending, [_paperId]);
+    await env.device.write(SyncDevice(sub: 's', rootFolderId: env.root.id));
+
+    await sync.flush();
+    final file = env.drive.byKkeujeokId('item:$_paperId')!;
+    expect(jsonDecode(utf8.decode(file.bytes)), record);
+    expect(file.parents, [env.drive.byKkeujeokId('library')!.id]);
+    final hash = (record['assets'] as List).single;
+    expect(env.drive.byKkeujeokId('asset:$hash'), isNotNull);
+    expect((await store.read()).pending, isEmpty);
+    expect((await env.device.read()).createIntents, isEmpty);
+  });
+
+  final records = <Map<String, Object?>>[
+    {
+      'productId': _brushId,
+      'version': 1,
+      'kind': 'brush',
+      'name': 'Chalk',
+      'assets': <String>[],
+      'tool': 'pencil',
+      'brush': <String, Object?>{},
+    },
+    {
+      'productId': _paperId,
+      'version': 1,
+      'kind': 'cover',
+      'name': 'Kraft',
+      'assets': ['a' * 64],
+    },
+  ];
+
+  testWidgets('[Get] reads Received with a snackbar; outside tap closes', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1280, 1000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final docs = Directory.systemTemp.createTempSync('kkj-receive-');
+    addTearDown(() {
+      try {
+        docs.deleteSync(recursive: true);
+      } on FileSystemException {
+        // temp is cleaned later
+      }
+    });
+    final png = _png();
+    final card = {
+      'productId': _paperId,
+      'kind': 'paper',
+      'title': 'Kraft',
+      'uploader': 'mina',
+      'photoUrl': 'https://r2.test/p',
+      'likes': 0,
+      'downloads': 0,
+    };
+    final hold = Completer<void>(); // keeps the download back
+    var downloads = 0;
+    final client = MockClient((r) async {
+      if (r.url.path == '/f') {
+        downloads++;
+        await hold.future;
+        return http.Response.bytes(png, 200);
+      }
+      final body = switch (r.url.path) {
+        '/v1/terms' => {'version': 'v1', 'accepted': true},
+        '/v1/me' => {'nickname': 'jieun', 'blocked': false},
+        '/v1/market' => {
+          'popular': [card],
+          'latest': <Object>[],
+          'brushes': <Object>[],
+          'papers': <Object>[],
+        },
+        '/v1/products/$_paperId' => {
+          ...card,
+          'description': '',
+          'photos': <Object>[],
+          'liked': false,
+        },
+        '/v1/products/$_paperId/file' => {
+          'url': 'https://r2.test/f',
+          'sha256': AssetStore.sha256Hex(png),
+          'size': png.length,
+          'version': 1,
+        },
+        _ => {'status': 'ok'},
+      };
+      return http.Response(jsonEncode(body), 200);
+    });
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          marketApiUrlProvider.overrideWithValue('https://api.test'),
+          marketHttpProvider.overrideWithValue(client),
+          authGatewayProvider.overrideWithValue(
+            FakeAuthGateway()
+              ..account = const AuthAccount(sub: 's', email: 'e'),
+          ),
+          noteDataProvider.overrideWithValue(NoteData(() async => docs)),
+          librarySyncProvider.overrideWith(
+            (ref) => LibrarySync(
+              store: ref.read(libraryStoreProvider),
+              drive: FakeDrive(),
+              device: ref.read(syncDeviceStoreProvider),
+              assets: ref.read(assetStoreProvider),
+              folderId: (_) async => null,
+              allowed: () async => false,
+              online: () async => false,
+            ),
+          ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MarketScreen(),
+        ),
+      ),
+    );
+    // Real file IO runs between the pumps.
+    Future<void> until(Finder f) async {
+      for (var i = 0; i < 200 && f.evaluate().isEmpty; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(f, findsWidgets);
+    }
+
+    await until(find.text('Kraft'));
+    await t.tap(find.text('Kraft'));
+    final get = find.widgetWithText(FilledButton, 'Get');
+    await until(get);
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(get);
+    await t.pump();
+    await t.tapAt(const Offset(5, 500));
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Kraft'));
+    final busy = find.widgetWithText(FilledButton, 'Getting');
+    await until(busy);
+    expect(t.widget<FilledButton>(busy).onPressed, isNull);
+    hold.complete();
+    await until(find.widgetWithText(FilledButton, 'Received'));
+    expect(downloads, 1);
+    await until(find.text('Added to your paper'));
+
+    await t.tapAt(const Offset(5, 500));
+    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(MarketPopup), findsNothing);
+  });
+
+  test('received images follow the user images and do not count', () {
+    final mine = <UserAsset>[
+      for (var i = 0; i < 20; i++)
+        (hash: i.toRadixString(16).padLeft(64, '0'), ext: 'png', name: null),
+    ];
+    expect(receivedImages(records, CustomKind.cover, mine), [
+      (hash: 'a' * 64, name: 'Kraft'),
+    ]);
+    // The limit is checked against the device's list only.
+    expect(mine.length, 20);
+    expect(receivedImages(records, CustomKind.paper, mine), isEmpty);
+  });
+
+  Widget app(Widget home) => ProviderScope(
+    overrides: [
+      libraryRecordsProvider.overrideWith((ref) async => records),
+      // The built-in covers would push it out of the lazy row.
+      coverIndexProvider.overrideWith((ref) async => const []),
+    ],
+    child: MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: home),
+    ),
+  );
+
+  testWidgets('a received brush is in the kind picker until turned off', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1280, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app(const PenEditDialog(index: 0)));
+    await t.pumpAndSettle();
+    final box = ProviderScope.containerOf(
+      t.element(find.byType(PenEditDialog)),
+    );
+    await t.tap(find.text('Chalk'));
+    await t.pumpAndSettle();
+    final pen = box.read(penSlotsProvider)[0];
+    expect((pen.tool, pen.width), ('pencil', 1.5));
+
+    box.read(toolsOffProvider.notifier).set(_brushId, true);
+    await t.pumpAndSettle();
+    expect(find.text('Chalk'), findsNothing);
+    expect(box.read(penSlotsProvider)[0].tool, 'pencil');
+  });
+
+  testWidgets('Settings lists it, on; the cover picker offers the cover', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1280, 2000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(app(const ToolVisibilityScreen()));
+    await t.pumpAndSettle();
+    final tile = find.widgetWithText(SwitchListTile, 'Chalk');
+    expect(t.widget<SwitchListTile>(tile).value, isTrue);
+
+    await t.pumpWidget(app(CoverChoice(selected: null, onChanged: (_) {})));
+    await t.pump();
+    await t.pump();
+    expect(find.bySemanticsLabel('Kraft'), findsOneWidget);
+  });
+}

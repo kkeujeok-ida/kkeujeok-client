@@ -23,6 +23,7 @@ import 'package:kkeujeok/model/invert.dart';
 import 'package:kkeujeok/model/gestures.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/market/validation.dart';
+import 'package:kkeujeok/model/market_record.dart';
 import 'package:kkeujeok/model/layers.dart';
 import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/model/note_title.dart';
@@ -1322,6 +1323,24 @@ final Map<String, void Function(Case)> runners = {
       c['expected'],
     );
   },
+  'market.record': (c) =>
+      _same(marketRecord((c['input'] as Map)['json']), c['expected']),
+  'market.recordDuplicates': (c) => _same(
+    marketRecordDuplicates([
+      for (final i in (c['input'] as Map)['items'] as List)
+        (i as Map).cast<String, Object?>(),
+    ]),
+    c['expected'],
+  ),
+  'market.choices': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    _same(
+      marketChoices(i['kind'] as String, (i['local'] as List).cast<String>(), [
+        for (final r in i['records'] as List) (r as Map).cast<String, Object?>(),
+      ]),
+      c['expected'],
+    );
+  },
   'market.brush': (c) {
     final i = c['input'] as Map<String, dynamic>;
     _same(
@@ -2030,10 +2049,6 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
-  // Epic 65 library record (Story 65.1): runners arrive with Story 65.6.
-  'market.record',
-  'market.recordDuplicates',
-  'market.choices',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
   // Story 38.4: the puck rules have their Android runners; the web runners are 38.3/38.5.

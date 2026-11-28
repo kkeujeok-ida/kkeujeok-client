@@ -6,6 +6,7 @@ import '../model/pen.dart';
 import '../model/tool_visibility.dart';
 import 'pen_toolbar.dart' show puckGlyph, puckToolName;
 import 'providers.dart';
+import 'received.dart';
 
 /// Settings: turn each pen kind and tool on or off (spec/tool-visibility.md).
 class ToolVisibilityScreen extends ConsumerWidget {
@@ -34,6 +35,10 @@ class ToolVisibilityScreen extends ConsumerWidget {
       );
     }
 
+    final received = receivedBrushes(
+      ref.watch(libraryRecordsProvider).value ?? const [],
+    );
+
     return Scaffold(
       appBar: AppBar(title: Text(l10n.toolVisibilityTitle)),
       // Built in full: 21 rows, and each stays reachable by a screen reader.
@@ -41,6 +46,18 @@ class ToolVisibilityScreen extends ConsumerWidget {
         child: Column(
           children: [
             for (final id in penTools) row(id),
+            for (final b in received)
+              SwitchListTile(
+                key: ValueKey(b.id),
+                secondary: SizedBox.square(
+                  dimension: 24,
+                  child: Center(child: ReceivedBrushIcon(b, color)),
+                ),
+                title: Text(b.name),
+                value: !off.contains(b.id),
+                onChanged: (v) =>
+                    ref.read(toolsOffProvider.notifier).set(b.id, !v),
+              ),
             const Divider(),
             for (final id in otherTools) row(id),
           ],

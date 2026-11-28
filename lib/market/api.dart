@@ -1,6 +1,7 @@
 // The only code that calls the market server (AD-30). HTTP API: spec/market.md.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -302,6 +303,53 @@ class MarketApi {
     throw const MarketException('server');
   }
 
+  /// The signed URL of a product's file; asking records the download.
+  Future<({String url, String sha256, int version})> file(
+    String productId,
+  ) async {
+    final j = (await _send('GET', '/v1/products/$productId/file')).json;
+    if (j case {
+      'url': final String url,
+      'sha256': final String sha256,
+      'version': final int version,
+    }) {
+      return (url: url, sha256: sha256, version: version);
+    }
+    throw const MarketException('server');
+  }
+
+  /// The bytes of a signed URL, without the token. More than [max] bytes is
+  /// `invalidFile`.
+  Future<Uint8List> download(String url, int max) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !_allowed(uri)) throw const MarketException('server');
+    Future<Uint8List> read() async {
+      final r = await client.send(http.Request('GET', uri));
+      if (r.statusCode != 200) throw const MarketException('server');
+      final out = BytesBuilder(copy: false);
+      await for (final chunk in r.stream) {
+        out.add(chunk);
+        if (out.length > max) throw const MarketException('invalidFile');
+      }
+      return out.takeBytes();
+    }
+
+    try {
+      return await read().timeout(marketTimeout);
+    } on MarketException {
+      rethrow;
+    } on TimeoutException {
+      throw const MarketException('server');
+    } catch (_) {
+      throw const MarketException('offline');
+    }
+  }
+
+  // Dart sockets ignore Android's cleartext block, so release checks here.
+  static bool _allowed(Uri uri) =>
+      uri.host.isNotEmpty &&
+      (uri.scheme == 'https' || (!kReleaseMode && uri.scheme == 'http'));
+
   /// The state after the request.
   Future<({bool liked, int likes})> like(String productId, bool on) async {
     final j = (await _send(
@@ -378,10 +426,7 @@ class MarketApi {
     http.BaseRequest Function(Uri)? multipart,
   }) async {
     final base = Uri.tryParse(baseUrl.replaceFirst(RegExp(r'/+$'), ''));
-    // Dart sockets ignore Android's cleartext block, so release checks here.
-    if (base == null ||
-        base.host.isEmpty ||
-        !(base.scheme == 'https' || (!kReleaseMode && base.scheme == 'http'))) {
+    if (base == null || !_allowed(base)) {
       throw const MarketException('server');
     }
     final uri = base.replace(path: '${base.path}$path', queryParameters: query);

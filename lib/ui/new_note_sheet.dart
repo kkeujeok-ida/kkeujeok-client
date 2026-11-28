@@ -14,6 +14,7 @@ import 'choice_row.dart';
 import 'custom_assets.dart';
 import 'cover_art.dart';
 import 'providers.dart';
+import 'received.dart';
 
 /// Creates a note from the sheet. Resolves to the new note, or null when the
 /// sheet was cancelled.
@@ -144,6 +145,11 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
     final myPapers =
         ref.watch(userAssetListProvider(CustomKind.paper)).value ??
         const <UserAsset>[];
+    final receivedPapers = receivedImages(
+      ref.watch(libraryRecordsProvider).value ?? const [],
+      CustomKind.paper,
+      myPapers,
+    );
     final orientations = {
       'portrait': l10n.orientationPortrait,
       'landscape': l10n.orientationLandscape,
@@ -263,6 +269,14 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
                                 setState(() => _customPaper = null);
                               }
                             },
+                          ),
+                        for (final r in receivedPapers)
+                          ChoiceItem(
+                            id: r.hash,
+                            name: r.name,
+                            art: UserImage(r.hash),
+                            selected: _customPaper == r.hash,
+                            onTap: () => setState(() => _customPaper = r.hash),
                           ),
                       ],
                     ),

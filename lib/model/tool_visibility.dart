@@ -14,7 +14,13 @@ const otherTools = {
   'sticky',
 };
 
-bool _isKnown(String id) => penTools.contains(id) || otherTools.contains(id);
+/// A received brush is turned off by its `productId` (a UUIDv7).
+final _brushId = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+);
+
+bool _isKnown(String id) =>
+    penTools.contains(id) || otherTools.contains(id) || _brushId.hasMatch(id);
 
 /// The stored value as a list of off ids; unknown ids are kept.
 List<String> readOffList(Object? stored) =>
@@ -32,7 +38,7 @@ List<String> enabledPens(List<String> off) {
 /// True when [id] (a pen kind or a tool) is not offered.
 bool isToolOff(List<String> off, String id) => penTools.contains(id)
     ? !enabledPens(off).contains(id)
-    : otherTools.contains(id) && off.contains(id);
+    : _isKnown(id) && off.contains(id);
 
 /// False for an unknown id and for the only pen kind that is on.
 bool canDisable(List<String> off, String id) {
