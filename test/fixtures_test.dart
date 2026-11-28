@@ -2030,6 +2030,10 @@ void _runOp(Case c) {
 const pendingRules = <String>{
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
+  // Epic 65 library record (Story 65.1): runners arrive with Story 65.6.
+  'market.record',
+  'market.recordDuplicates',
+  'market.choices',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
   // Story 29.1: brush.curveEdit has its runner (29.2); the web runner is 29.3.
   // Story 38.4: the puck rules have their Android runners; the web runners are 38.3/38.5.
