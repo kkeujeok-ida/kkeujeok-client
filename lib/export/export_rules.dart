@@ -225,6 +225,7 @@ Map<String, dynamic> exportPlan(
     var min = bare ? 0 : 1 + (nLines + nDots > 0 ? 1 : 0);
     var max = bare ? 0 : 1 + nLines + nDots, images = 0;
     for (final e in (p['elements'] as List).cast<Map<String, dynamic>>()) {
+      if (e['type'] == 'sticky') continue; // not exported yet
       if (!_visible(e, w, h)) {
         omitted.add(e['id'] as String);
         continue;

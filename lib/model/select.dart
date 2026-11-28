@@ -54,7 +54,8 @@ bool _isNum(Object? v) => v is num && v.isFinite;
 // An element that cannot be judged (no id, a box without numeric geometry, a
 // stroke with a malformed point) is ignored, never thrown on.
 bool _usable(El e) {
-  if (e['id'] is! String) return false;
+  // A sticky is not selectable yet (lasso transform is a later story).
+  if (e['id'] is! String || e['type'] == 'sticky') return false;
   if (_isFill(e)) {
     final path = e['path'];
     return path is List &&

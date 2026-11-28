@@ -35,6 +35,29 @@ Future<Uint8List> _png(int w, int h, int Function(int x, int y) rgba) async {
 }
 
 void main() {
+  test('brush assets of strokes inside a sticky note are referenced', () {
+    final hash = 'a' * 64;
+    final stroke = {
+      'type': 'stroke',
+      'brush': {
+        'tip': {'asset': hash},
+      },
+    };
+    expect(
+      brushReferencedAssets([
+        {
+          'elements': [
+            {
+              'type': 'sticky',
+              'elements': [stroke],
+            },
+          ],
+        },
+      ]),
+      [hash],
+    );
+  });
+
   late Directory dir;
   late AssetStore store;
 

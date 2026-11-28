@@ -381,6 +381,10 @@ final Map<String, void Function(Case)> runners = {
       _same(_roundTrip(c['input']), _written(c['expected'])),
   'note.unknownFields': (c) =>
       _same(_roundTrip(c['input']), _written(c['expected'])),
+  'note.sticky': (c) =>
+      _same(_roundTrip(c['input']), _written(c['expected'])),
+  'ops.sticky': (c) =>
+      (c['input'] as Map).containsKey('steps') ? _runHistory(c) : _runOp(c),
   'note.formatVersion': (c) {
     final input = c['input'] as Map<String, dynamic>;
     final List<int> bytes;

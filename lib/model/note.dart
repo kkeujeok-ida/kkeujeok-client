@@ -110,6 +110,8 @@ class Note {
       for (final e in p['elements'] as List) {
         if (e is Map<String, dynamic> && e['type'] == 'stroke') roundStroke(e);
         if (e is Map<String, dynamic> && e['type'] == 'fill') roundFill(e);
+        // A malformed sticky is written as it was read.
+        if (isValidSticky(e)) roundSticky(e as Map<String, dynamic>);
       }
     }
     return j;
@@ -132,6 +134,71 @@ void roundFill(Map<String, dynamic> f) {
         for (final p in l as List) [for (final n in p as List) _round(n)],
       ],
   ];
+}
+
+/// Smallest side of a sticky note, page pt (spec/sticky.md).
+const stickyMinSize = 80;
+
+bool _finite(Object? v) => v is num && v.isFinite;
+
+/// A sticky note with a usable shape (spec/sticky.md). Others are kept as read
+/// but never drawn or edited. Child types are not checked here.
+bool isValidSticky(Object? e) {
+  if (e is! Map<String, dynamic> || e['type'] != 'sticky') return false;
+  final w = e['width'], h = e['height'], c = e['color'], els = e['elements'];
+  return _isStr(e['id']) &&
+      _finite(e['x']) &&
+      _finite(e['y']) &&
+      w is num &&
+      w.isFinite &&
+      w >= stickyMinSize &&
+      h is num &&
+      h.isFinite &&
+      h >= stickyMinSize &&
+      c is String &&
+      RegExp(r'^#[0-9a-f]{6}$').hasMatch(c) &&
+      els is List &&
+      els.every(
+        (k) => k is Map<String, dynamic> && _isStr(k['id']) && _isStr(k['type']),
+      );
+}
+
+/// A child a sticky may be created with: a valid stroke or a text box.
+bool isStickyChild(Object? e) =>
+    isValidStroke(e) ||
+    (e is Map<String, dynamic> &&
+        e['type'] == 'text' &&
+        _isStr(e['id']) &&
+        _isStr(e['text']) &&
+        _finite(e['x']) &&
+        _finite(e['y']) &&
+        _finite(e['width']));
+
+/// Rounds the defined numbers of a sticky and its stroke/text children in
+/// place; anything else (unknown fields and types) stays.
+void roundSticky(Map<String, dynamic> s) {
+  void keys(Map m, List<String> names) {
+    for (final k in names) {
+      if (m.containsKey(k)) m[k] = _round(m[k]);
+    }
+  }
+
+  keys(s, const ['x', 'y', 'width', 'height']);
+  final els = s['elements'];
+  if (els is! List) return;
+  for (final e in els) {
+    if (isValidStroke(e)) {
+      roundStroke(e as Map<String, dynamic>);
+    } else if (e is Map<String, dynamic> && e['type'] == 'text') {
+      keys(e, const ['x', 'y', 'width', 'rotation', 'size']);
+      final runs = e['runs'];
+      if (runs is List) {
+        for (final r in runs) {
+          if (r is Map) keys(r, const ['size']);
+        }
+      }
+    }
+  }
 }
 
 /// True for a well-formed element of `type: "fill"` (spec/fill.md).

@@ -207,7 +207,15 @@ List<String> brushReferencedAssets(Iterable<Map> pages) {
   for (final p in pages) {
     final els = p['elements'];
     if (els is! List) continue;
-    for (final e in els) {
+    // Strokes inside a sticky note refer to assets too.
+    final all = [
+      for (final e in els)
+        if (e is Map && e['type'] == 'sticky' && e['elements'] is List)
+          ...e['elements'] as List
+        else
+          e,
+    ];
+    for (final e in all) {
       if (e is Map && e['type'] == 'stroke')
         out.addAll(brushAssetRefs(e['brush']));
     }

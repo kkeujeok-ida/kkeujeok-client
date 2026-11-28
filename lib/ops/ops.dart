@@ -226,6 +226,9 @@ OpResult _applyOp(Note note, Map<String, dynamic> op, Ctx ctx) =>
       'insertImage' => _insertImage(note, op, ctx),
       'editText' => _editText(note, op, ctx),
       'setTextBoxWidth' => _editText(note, op, ctx),
+      'createSticky' => _createSticky(note, op, ctx),
+      'editSticky' => _editSticky(note, op, ctx),
+      'inSticky' => _inSticky(note, op, ctx),
       final o when pageOpNames.contains(o) => applyPageOp(note, op, ctx),
       final o when layerOpNames.contains(o) => _layerOp(note, op, ctx),
       _ => const OpResult.error('unknownOp'),
@@ -329,6 +332,16 @@ OpResult removeStroke(Note note, Map<String, dynamic> op, Ctx ctx) {
   final removed = els.removeAt(index);
   _touch(page, ctx);
   final fill = (removed as Map)['type'] == 'fill';
+  // insertElements, not createSticky: a kept sticky may hold what create rejects.
+  if (removed['type'] == 'sticky') {
+    return OpResult.ok(Note.trusted(json), {
+      'op': 'insertElements',
+      'pageId': op['pageId'],
+      'items': [
+        {'index': index, 'element': removed},
+      ],
+    });
+  }
   return OpResult.ok(Note.trusted(json), {
     'op': fill ? 'addFill' : 'addStroke',
     'pageId': op['pageId'],
@@ -437,6 +450,7 @@ OpResult _transformOp(Note note, Map<String, dynamic> op, Ctx ctx) {
 
   for (final i in idx) {
     final e = els[i] as Map<String, dynamic>;
+    if (e['type'] == 'sticky') continue; // moved by editSticky only
     if (e['type'] == 'fill') {
       // A fill is an even-odd polygon: every point of its path is mapped.
       for (final l in (e['path'] as List)) {
@@ -798,7 +812,7 @@ OpResult _paste(Note note, Map<String, dynamic> op, Ctx ctx) {
   // Pasted elements go on the given layer (the active one of the target page).
   if (op['layerId'] is String) {
     for (final c in copies) {
-      c['layerId'] = op['layerId'];
+      if (c['type'] != 'sticky') c['layerId'] = op['layerId'];
     }
   }
   var dx = 0.0, dy = 0.0;
@@ -983,5 +997,157 @@ OpResult _insertImage(Note note, Map<String, dynamic> op, Ctx ctx) {
     'op': 'delete',
     'pageId': op['pageId'],
     'ids': [id],
+  });
+}
+
+// ---- sticky note operations (spec/sticky.md) ----
+
+OpResult _createSticky(Note note, Map<String, dynamic> op, Ctx ctx) {
+  final json = note.copyJson();
+  final page = _page(json, op['pageId']);
+  if (page == null) return const OpResult.error('pageNotFound');
+  final s = copyJsonValue(op['sticky']);
+  if (s is! Map<String, dynamic>) return const OpResult.error('badValue');
+  roundSticky(s);
+  if (!isValidSticky(s) || !(s['elements'] as List).every(isStickyChild)) {
+    return const OpResult.error('badValue');
+  }
+  final els = page['elements'] as List;
+  final kids = s['elements'] as List;
+  if (els.any((e) => (e as Map)['id'] == s['id']) ||
+      {for (final k in kids) (k as Map)['id']}.length != kids.length) {
+    return const OpResult.error('duplicateId');
+  }
+  var index = els.length;
+  if (op.containsKey('index')) {
+    final i = op['index'];
+    if (i is! num || i != i.truncateToDouble() || i < 0 || i > els.length) {
+      return const OpResult.error('indexOutOfRange');
+    }
+    index = i.toInt();
+  }
+  els.insert(index, s);
+  _touch(page, ctx);
+  return OpResult.ok(Note.trusted(json), {
+    'op': 'removeStroke',
+    'pageId': op['pageId'],
+    'strokeId': s['id'],
+  });
+}
+
+Map<String, dynamic>? _findSticky(Map<String, dynamic> page, Object? id) {
+  for (final e in page['elements'] as List) {
+    if ((e as Map)['id'] == id && isValidSticky(e)) {
+      return e as Map<String, dynamic>;
+    }
+  }
+  return null;
+}
+
+OpResult _editSticky(Note note, Map<String, dynamic> op, Ctx ctx) {
+  final json = note.copyJson();
+  final page = _page(json, op['pageId']);
+  if (page == null) return const OpResult.error('pageNotFound');
+  final s = _findSticky(page, op['stickyId']);
+  if (s == null) return const OpResult.error('stickyNotFound');
+  final next = <String, Object>{};
+  for (final k in const ['x', 'y', 'width', 'height']) {
+    if (!op.containsKey(k)) continue;
+    final v = op[k];
+    if (v is! num || !v.isFinite) return const OpResult.error('badValue');
+    final r = round2(v.toDouble());
+    if ((k == 'width' || k == 'height') && r < stickyMinSize) {
+      return const OpResult.error('badValue');
+    }
+    next[k] = r == r.truncateToDouble() && r.abs() < 1e15 ? r.toInt() : r;
+  }
+  if (op.containsKey('color')) {
+    final c = op['color'];
+    if (c is! String || !_colorRe.hasMatch(c)) {
+      return const OpResult.error('badValue');
+    }
+    next['color'] = c;
+  }
+  next.removeWhere((k, v) => s[k] == v);
+  if (next.isEmpty) return OpResult.ok(note, null);
+  final inverse = <String, dynamic>{
+    'op': 'editSticky',
+    'pageId': op['pageId'],
+    'stickyId': op['stickyId'],
+    for (final k in next.keys) k: s[k],
+  };
+  s.addAll(next);
+  _touch(page, ctx);
+  return OpResult.ok(Note.trusted(json), inverse);
+}
+
+const _stickyInnerOps = {
+  'addStroke',
+  'removeStroke',
+  'eraseStrokes',
+  'erasePartial',
+  'createTextBox',
+  'editText',
+  'setTextBoxWidth',
+  'delete',
+  // inverses of the above
+  'insertElements',
+  'replaceElements',
+};
+
+// Not allowed in a sticky, or would put a fill, image or sticky into one.
+// Unknown element types pass so that undo can restore a kept child.
+bool _badInner(Map op) {
+  bool banned(Object? e) =>
+      e is Map && const {'fill', 'image', 'sticky'}.contains(e['type']);
+  final items = op['items'], els = op['elements'];
+  return !_stickyInnerOps.contains(op['op']) ||
+      banned(op['stroke']) ||
+      (items is List && items.any((i) => i is Map && banned(i['element']))) ||
+      (els is List && els.any(banned));
+}
+
+OpResult _inSticky(Note note, Map<String, dynamic> op, Ctx ctx) {
+  final json = note.copyJson();
+  final page = _page(json, op['pageId']);
+  if (page == null) return const OpResult.error('pageNotFound');
+  final s = _findSticky(page, op['stickyId']);
+  if (s == null) return const OpResult.error('stickyNotFound');
+  final raw = op['inner'];
+  if (raw is! Map || _badInner(raw)) return const OpResult.error('badValue');
+  final inner = <String, dynamic>{...raw.cast<String, dynamic>()}
+    ..['pageId'] = page['id']
+    ..remove('layerId');
+  final kids = s['elements'] as List;
+  // removeStroke removes strokes only here (its inverse could not add others).
+  if (inner['op'] == 'removeStroke' &&
+      kids.any(
+        (e) =>
+            (e as Map)['id'] == inner['strokeId'] &&
+            e['type'] != 'stroke' &&
+            e['type'] != 'fill',
+      )) {
+    return const OpResult.error('strokeNotFound');
+  }
+  // The inner op runs on a page that holds only the sticky's elements.
+  final virtual = Note.trusted({
+    ...json,
+    'pages': [
+      <String, dynamic>{'id': page['id'], 'seq': page['seq'], 'elements': kids},
+    ],
+  });
+  final r = _applyOp(virtual, inner, ctx);
+  if (r.error != null) return OpResult.error(r.error!);
+  final inverse = r.inverse;
+  if (inverse == null) return OpResult.ok(note, null);
+  // An undo that could not run (an eraser on a kept fill) refuses the op.
+  if (_badInner(inverse)) return const OpResult.error('badValue');
+  s['elements'] = r.note!.pages[0]['elements'];
+  _touch(page, ctx);
+  return OpResult.ok(Note.trusted(json), {
+    'op': 'inSticky',
+    'pageId': op['pageId'],
+    'stickyId': op['stickyId'],
+    'inner': inverse,
   });
 }

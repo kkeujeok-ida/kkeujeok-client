@@ -29,6 +29,11 @@ Map<String, dynamic> _readLayer(Map l) {
   return o;
 }
 
+// A sticky note is on no layer: above them all, untouched by layer ops.
+bool _sticky(Map e) => e['type'] == 'sticky';
+
+bool _on(Map e, Object? layerId) => !_sticky(e) && e['layerId'] == layerId;
+
 /// `layers.normalize`: a copy of [page] with a real layer list and every
 /// element on an existing layer.
 Map<String, dynamic> normalizeLayers(Map<String, dynamic> page) {
@@ -46,7 +51,9 @@ Map<String, dynamic> normalizeLayers(Map<String, dynamic> page) {
   final ids = {for (final l in layers) l['id']};
   p['elements'] = [
     for (final e in (p['elements'] as List? ?? const []))
-      if (e is Map && e['layerId'] is String && ids.contains(e['layerId']))
+      if (e is Map &&
+          (_sticky(e) ||
+              (e['layerId'] is String && ids.contains(e['layerId']))))
         e
       else
         {...(e as Map<String, dynamic>), 'layerId': layers[0]['id']},
@@ -110,7 +117,7 @@ List<LayerGroup> compositeGroups(Map<String, dynamic> page, [List? els]) {
           blend: layerBlend(l),
           elements: [
             for (final e in all)
-              if (e is Map && layerOf(layers, e) == l['id']) e,
+              if (e is Map && !_sticky(e) && layerOf(layers, e) == l['id']) e,
           ],
         ),
   ];
@@ -127,7 +134,8 @@ Set<String> hiddenLayerIds(Map<String, dynamic> page) {
   if (hid.isEmpty) return const {};
   return {
     for (final e in page['elements'] as List)
-      if (e is Map && hid.contains(layerOf(layers, e))) e['id'] as String,
+      if (e is Map && !_sticky(e) && hid.contains(layerOf(layers, e)))
+        e['id'] as String,
   };
 }
 
@@ -225,7 +233,7 @@ LayerResult applyLayerOpToPage(
       if (i < 0) return fail('notFound');
       if (layers.length == 1) return fail('lastLayer');
       layers.removeAt(i);
-      els = [for (final e in els) if (e['layerId'] != id) e];
+      els = [for (final e in els) if (!_on(e, id)) e];
       return done();
     case 'renameLayer':
       if (i < 0) return fail('notFound');
@@ -263,7 +271,7 @@ LayerResult applyLayerOpToPage(
       final nid = op['newId'];
       if (!okId(nid) || !okName(op['name'])) return fail('badValue');
       if (find(nid) >= 0) return fail('duplicateId');
-      final mine = [for (final e in els) if (e['layerId'] == id) e];
+      final mine = [for (final e in els) if (_on(e, id)) e];
       if (ids.length < mine.length) return fail('badValue');
       final copies = [
         for (var k = 0; k < mine.length; k++)
@@ -290,12 +298,12 @@ LayerResult applyLayerOpToPage(
           up['blend'] != low['blend'];
       final slots = [
         for (var k = 0; k < els.length; k++)
-          if (els[k]['layerId'] == up['id'] || els[k]['layerId'] == low['id']) k,
+          if (_on(els[k], up['id']) || _on(els[k], low['id'])) k,
       ];
       final moved = [
-        for (final e in els) if (e['layerId'] == low['id']) e,
+        for (final e in els) if (_on(e, low['id'])) e,
         for (final e in els)
-          if (e['layerId'] == up['id']) {...e, 'layerId': low['id']},
+          if (_on(e, up['id'])) {...e, 'layerId': low['id']},
       ];
       els = [...els];
       for (var n = 0; n < slots.length; n++) {
@@ -308,10 +316,12 @@ LayerResult applyLayerOpToPage(
       if (to < 0) return fail('notFound');
       if (op['ids'] is! List) return fail('badValue');
       final want = {...(op['ids'] as List)};
-      final hit = [for (final e in els) if (want.contains(e['id'])) e];
+      final hit = [
+        for (final e in els) if (!_sticky(e) && want.contains(e['id'])) e,
+      ];
       if (hit.isEmpty) return fail('notFound');
       els = [
-        for (final e in els) if (!want.contains(e['id'])) e,
+        for (final e in els) if (_sticky(e) || !want.contains(e['id'])) e,
         for (final e in hit) {...e, 'layerId': op['layerId']},
       ];
       return done();
