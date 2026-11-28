@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
+import 'kk.dart';
 import 'pen_toolbar.dart' show PenBubble, PenBubbleAnchor, PenPaletteGrid;
 
 /// Largest gap (px) the paint bucket closes; spec/fill.md leaves N to the client.
@@ -120,6 +121,15 @@ class _FillDialogState extends State<FillDialog> {
                     label: l10n.fillSource,
                     child: SegmentedButton<bool>(
                       showSelectedIcon: false,
+                      style: SegmentedButton.styleFrom(
+                        side: BorderSide.none,
+                        selectedBackgroundColor: Kk.colorAccentSoft,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            KkjTokens.roundedSm,
+                          ),
+                        ),
+                      ),
                       segments: [
                         ButtonSegment(
                           value: false,

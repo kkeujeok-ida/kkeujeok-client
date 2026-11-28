@@ -105,8 +105,9 @@ void main() {
       return h == null ? null : (h.sticky['id'] as String, h.part);
     }
 
-    expect(at(120, 12), ('top', StickyPart.band));
-    // 16 pt from the ⋯ centre (242, 12) and from the corner (260, 0).
+    expect(at(120, 11), ('top', StickyPart.band));
+    expect(at(120, 12), ('top', StickyPart.body));
+    // 16 pt from the ⋯ centre (242, 3) and from the corner (260, 0).
     expect(at(250, 8), ('top', StickyPart.more));
     expect(at(270, -10), ('top', StickyPart.topRight));
     expect(at(180, 80), ('top', StickyPart.body));
@@ -209,7 +210,7 @@ void main() {
       await t.tap(find.byTooltip('Lasso'));
       await t.tap(find.byTooltip('Sticky note'));
       await t.pump();
-      await drag(t, at(t, 260, 330), at(t, 270, 350));
+      await drag(t, at(t, 260, 322), at(t, 270, 342));
       expect(notes(t).length, 1);
       expect(notes(t).single['x'], closeTo(230, 0.1));
       expect(notes(t).single['y'], closeTo(340, 0.1));
@@ -220,7 +221,7 @@ void main() {
       expect(place(notes(t).single), (220, 320, 80, 80));
       await undo(t);
 
-      await tapAt(t, at(t, 362, 332)); // ⋯
+      await tapAt(t, at(t, 362, 323)); // ⋯
       await t.tap(find.bySemanticsLabel('Blue'));
       await settle(t);
       expect(notes(t).single['color'], '#c5e3ff');

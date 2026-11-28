@@ -63,7 +63,6 @@ class DockDialog extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(
                             KkjTokens.roundedSm,
                           ),
-                          border: Border.all(color: Kk.colorBorderControl),
                         ),
                         child: SizedBox(
                           width: _cell,

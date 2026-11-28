@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/sticky.dart';
-import 'kk.dart';
-import 'pen_toolbar.dart' show PenBubble, PenBubbleAnchor, penColorName;
+import 'pen_toolbar.dart'
+    show PenBubble, PenBubbleAnchor, PenSwatches, penColorName;
 import 'providers.dart';
 
 /// A sticky's ⋯ bubble: its color and delete. A color is applied at once and
@@ -57,51 +57,12 @@ class _StickyDialogState extends ConsumerState<StickyDialog> {
               mainAxisSize: MainAxisSize.min,
               spacing: KkjTokens.spacing3,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+                PenSwatches(
+                  colors: [
                     for (final (name, value) in stickyColors)
-                      Semantics(
-                        button: true,
-                        inMutuallyExclusiveGroup: true,
-                        checked: _color == value,
-                        label: penColorName(l10n, name),
-                        onTap: () => _pick(value),
-                        excludeSemantics: true,
-                        child: InkResponse(
-                          onTap: () => _pick(value),
-                          child: SizedBox.square(
-                            dimension: 48,
-                            child: Center(
-                              child: Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color(
-                                    0xFF000000 |
-                                        int.parse(
-                                          value.substring(1),
-                                          radix: 16,
-                                        ),
-                                  ),
-                                  border: Border.all(
-                                    color: Kk.colorBorderControl,
-                                  ),
-                                ),
-                                child: _color == value
-                                    ? const Icon(
-                                        Icons.check,
-                                        size: 20,
-                                        color: Colors.black87,
-                                      )
-                                    : null,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      (penColorName(l10n, name), value, _color == value),
                   ],
+                  onPick: _pick,
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.delete_outline),

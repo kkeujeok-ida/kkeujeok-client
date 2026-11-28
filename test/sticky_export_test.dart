@@ -145,11 +145,11 @@ void main() {
         scale: 1,
         stickyMarks: marks,
       ))!;
-      // The ⋯ button's middle dot (18 left of the right edge, 12 down).
+      // The ⋯ button's middle dot (18 left of the right edge, 3 down).
       final clean = await raster(false), marked = await raster(true);
-      final band = _pixel(clean, 595, 200, 112);
-      expect(_pixel(clean, 595, 242, 112), band);
-      expect(_pixel(marked, 595, 242, 112), isNot(band));
+      final band = _pixel(clean, 595, 200, 103);
+      expect(_pixel(clean, 595, 242, 103), band);
+      expect(_pixel(marked, 595, 242, 103), isNot(band));
       expect(_pixel(clean, 595, 180, 200), [0xff, 0xf3, 0xa6]);
 
       final png = (await renderThumbnail(page, 595, 842))!;

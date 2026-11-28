@@ -1858,6 +1858,29 @@ class PenPaletteGrid extends ConsumerWidget {
   }
 }
 
+/// A fixed list of colors drawn as the pen palette's cells.
+class PenSwatches extends StatelessWidget {
+  const PenSwatches({super.key, required this.colors, required this.onPick});
+
+  /// (label, `#rrggbb`, selected)
+  final List<(String, String, bool)> colors;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    children: [
+      for (final (label, hex, selected) in colors)
+        _ColorCell(
+          hex: hex,
+          label: label,
+          selected: selected,
+          onTap: () => onPick(hex),
+          corners: _corners(0, 0),
+        ),
+    ],
+  );
+}
+
 /// Corners of one swatch: they are separate chips, so all four are rounded.
 /// Colour cells in rows that fill the width: the spare width is shared out
 /// evenly, so the left and right margins match and the gaps stay as small as

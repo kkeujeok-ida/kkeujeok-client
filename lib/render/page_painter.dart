@@ -1614,7 +1614,6 @@ class PagePainter extends CustomPainter {
   static void _paintStickyControls(Canvas c, Rect r, bool marks) {
     if (!marks) return _paintStickyEdge(c, r);
     final more = stickyMoreCenter(r);
-    c.drawCircle(more, 8, Paint()..color = const Color(0x1A000000));
     final dot = Paint()..color = const Color(0x8C000000);
     for (final dx in const [-4.0, 0.0, 4.0]) {
       c.drawCircle(more.translate(dx, 0), 1.2, dot);

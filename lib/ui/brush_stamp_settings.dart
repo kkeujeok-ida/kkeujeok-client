@@ -11,6 +11,7 @@ import '../model/brush_advanced.dart';
 import '../model/number.dart';
 import '../render/pencil_texture.dart' show customTipKind, stampKinds;
 import '../storage/brush_image_import.dart';
+import 'kk.dart';
 import 'providers.dart';
 import 'snack.dart';
 
@@ -244,6 +245,8 @@ class BrushStampSettings extends ConsumerWidget {
                 Text(l10n.brushTipFlip),
                 for (final f in const ['none', 'h', 'v', 'hv'])
                   ChoiceChip(
+                    side: BorderSide.none,
+                    selectedColor: Kk.colorAccentSoft,
                     label: Text(switch (f) {
                       'h' => l10n.brushFlipH,
                       'v' => l10n.brushFlipV,

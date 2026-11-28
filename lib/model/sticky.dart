@@ -6,7 +6,11 @@ import 'eraser.dart' show Pt, eraseTargets;
 import 'note.dart' show isValidSticky, stickyMinSize;
 
 const stickySize = 160.0;
-const stickyBand = 24.0;
+const stickyBand = 6.0;
+
+/// The band is dragged this far down from the top, in screen px (never less
+/// than the drawn band).
+const stickyBandHitPx = 12.0;
 const stickyDefaultColor = '#fff3a6';
 
 /// (color name, stored value), in the order shown.
@@ -31,7 +35,7 @@ Rect stickyRect(Map s) => Rect.fromLTWH(
 );
 
 /// Centre of the ⋯ button.
-Offset stickyMoreCenter(Rect r) => Offset(r.right - 18, r.top + 12);
+Offset stickyMoreCenter(Rect r) => Offset(r.right - 18, r.top + stickyBand / 2);
 
 /// The topmost well-formed sticky of [elements] at page point [p] and the part
 /// hit; [slack] is [stickyHitPx] in page pt. Within one note: ⋯, corner, band.
@@ -58,7 +62,9 @@ Offset stickyMoreCenter(Rect r) => Offset(r.right - 18, r.top + 12);
         ? StickyPart.bottomRight
         : !r.contains(p)
         ? null
-        : p.dy < r.top + stickyBand
+        : p.dy <
+              r.top +
+                  math.max(stickyBand, slack * stickyBandHitPx / stickyHitPx)
         ? StickyPart.band
         : StickyPart.body;
     if (part != null) return (sticky: s, part: part);

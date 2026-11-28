@@ -252,7 +252,7 @@ void main() {
       await pick(t); // the picked one: its settings
       await settle(t);
       await t.tap(find.text('Pointer'));
-      await t.tap(find.byIcon(Icons.circle).at(2));
+      await t.tap(find.bySemanticsLabel('Blue'));
       await settle(t);
       final p = await SharedPreferences.getInstance();
       expect(p.getString('laserMode'), 'pointer');

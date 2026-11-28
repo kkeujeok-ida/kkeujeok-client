@@ -229,7 +229,7 @@ void main() {
 
     // Moving the note moves only the note; saved and read back the same.
     final before = '${note()['elements']}';
-    await drag(at(160, 210), at(200, 230));
+    await drag(at(160, 202), at(200, 222));
     expect(note()['x'], closeTo(140, 0.1));
     expect('${note()['elements']}', before);
     await t.pump(const Duration(seconds: 1)); // the save is debounced

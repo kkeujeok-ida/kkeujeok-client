@@ -10,7 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import 'kk.dart';
-import 'pen_toolbar.dart' show PenBubble, PenBubbleAnchor, penColorName;
+import 'pen_toolbar.dart'
+    show PenBubble, PenBubbleAnchor, penColorName, PenSwatches;
 import 'providers.dart';
 
 enum LaserMode { tracker, pointer }
@@ -197,6 +198,9 @@ class LaserDialog extends ConsumerWidget {
 
   static const _cell = 48.0;
 
+  static String _hex(LaserColor c) =>
+      '#${(c.value.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -279,17 +283,15 @@ class LaserDialog extends ConsumerWidget {
                       ),
                     ),
                 ]),
-                group([
-                  for (final c in LaserColor.values)
-                    Expanded(
-                      child: choice(
-                        penColorName(l10n, c.name),
-                        s.color == c,
-                        () => notifier.setColor(c),
-                        Icon(Icons.circle, color: c.value, size: 24),
-                      ),
-                    ),
-                ]),
+                PenSwatches(
+                  colors: [
+                    for (final c in LaserColor.values)
+                      (penColorName(l10n, c.name), _hex(c), s.color == c),
+                  ],
+                  onPick: (hex) => notifier.setColor(
+                    LaserColor.values.firstWhere((c) => _hex(c) == hex),
+                  ),
+                ),
               ],
             ),
           ),

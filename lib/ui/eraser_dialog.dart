@@ -68,7 +68,6 @@ class EraserDialog extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: active ? Kk.colorAccentSoft : null,
                   borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
-                  border: Border.all(color: Kk.colorBorderControl),
                 ),
                 child: Center(child: Text(text)),
               ),
