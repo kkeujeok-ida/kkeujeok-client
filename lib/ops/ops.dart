@@ -450,7 +450,16 @@ OpResult _transformOp(Note note, Map<String, dynamic> op, Ctx ctx) {
 
   for (final i in idx) {
     final e = els[i] as Map<String, dynamic>;
-    if (e['type'] == 'sticky') continue; // moved by editSticky only
+    if (e['type'] == 'sticky') {
+      // Only its centre follows: a sticky is never resized or turned.
+      if (isValidSticky(e)) {
+        final w = _d(e['width']), h = _d(e['height']);
+        final (cx, cy) = f(_d(e['x']) + w / 2, _d(e['y']) + h / 2);
+        e['x'] = round2(cx - w / 2);
+        e['y'] = round2(cy - h / 2);
+      }
+      continue;
+    }
     if (e['type'] == 'fill') {
       // A fill is an even-odd polygon: every point of its path is mapped.
       for (final l in (e['path'] as List)) {
@@ -809,6 +818,14 @@ OpResult _paste(Note note, Map<String, dynamic> op, Ctx ctx) {
       (_noHeight(copyJsonValue(src[i]) as Map) as Map<String, dynamic>)
         ..['id'] = ctx.ids[i],
   ];
+  // A sticky's children get new ids too, after those of the elements.
+  var next = src.length;
+  for (final c in copies) {
+    if (!isValidSticky(c)) continue;
+    for (final k in c['elements'] as List) {
+      (k as Map)['id'] = ctx.ids[next++];
+    }
+  }
   // Pasted elements go on the given layer (the active one of the target page).
   if (op['layerId'] is String) {
     for (final c in copies) {

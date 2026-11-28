@@ -1322,7 +1322,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     v.dx * math.sin(a) + v.dy * math.cos(a),
   );
 
+  /// A lone sticky is never resized or turned: no handles, move only.
+  bool _loneSticky() =>
+      _selected.length == 1 && _selEls().firstOrNull?['type'] == 'sticky';
+
   double _selAngle() {
+    if (_loneSticky()) return 0;
     final els = _selEls();
     final sh = els.length == 1 ? els.first['shape'] : null;
     if (isKnownShape(sh) && (sh as Map)['kind'] != 'triangle') {
@@ -1428,7 +1433,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final b = _liveBlank(), clip = ref.read(elementClipboardProvider);
     if (b == null || !_canPasteBlank) return;
     final at = b.$2 - _pageOrigin(b.$1);
-    final ids = [for (final _ in clip) newId()];
+    final all = [for (var i = 0; i < pasteIdCount(clip); i++) newId()];
+    final ids = all.sublist(0, clip.length);
     final err = _history.doOp({
       'op': 'paste',
       'pageId': b.$1,
@@ -1438,7 +1444,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         'pageId': b.$1,
         'center': [at.dx, at.dy],
       },
-    }, _ctx(ids: ids));
+    }, _ctx(ids: all));
     if (err != null) {
       _snack(AppLocalizations.of(context).strokeNotAdded);
       return;
@@ -1454,7 +1460,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final els = _pages.firstWhere((p) => p['id'] == b.$1)['elements'] as List;
     _select(b.$1, {
       for (final e in els)
-        if ((e as Map)['type'] != 'sticky') e['id'] as String,
+        if ((e as Map)['type'] != 'sticky' || isValidSticky(e))
+          e['id'] as String,
     });
   }
 
@@ -1509,7 +1516,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         : (dl <= dr ? 0 : 1);
     var xc = corner;
     _XKind kind;
-    if (wk >= 0) {
+    if (_loneSticky()) {
+      if (!inside) return false;
+      kind = _XKind.move;
+    } else if (wk >= 0) {
       kind = _XKind.width;
       xc = wk;
     } else if ((atL - Offset(r.center.dx, r.top - selectionRotateGap))
@@ -4608,7 +4618,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           when _xf?.kind == _XKind.move &&
               _touches.length == 2 &&
               _tool == _Tool.lasso &&
-              _canEditSel:
+              _canEditSel &&
+              !_loneSticky():
         _startSelPinch(e.pointer);
       case _Mode.gesture || _Mode.ignored || _Mode.pen:
         break;
@@ -5991,7 +6002,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final vp = _vp;
     final doc = vp?.toPage(local);
     final i = doc == null ? -1 : _pageAt(doc);
-    if (doc == null || i < 0 || _stickyCovered(doc)) {
+    if (doc == null || i < 0) {
       _clearSelection();
       return;
     }
@@ -6052,9 +6063,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       ]);
     } else {
       final p = _lassoPts.first - _origin;
-      final hit = _stickyCovered(_lassoPts.first)
-          ? null
-          : selectTap(els, (p.dx, p.dy), 6);
+      final hit = selectTap(els, (p.dx, p.dy), 6);
       ids = hit == null ? [] : [hit];
     }
     _pointer = null;
@@ -6541,6 +6550,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                                             ? const []
                                             : [t.l, t.r];
                                       },
+                                      fixed: _loneSticky,
                                       repaint: _tick,
                                     ),
                                   ),
@@ -6786,9 +6796,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                     }
                     final edit = _canEditSel;
                     final strokes = _selEls().any((e) => e['type'] == 'stroke');
+                    final resizable = !_loneSticky();
+                    // A sticky is on no layer.
+                    final layered = _selEls().any((e) => e['type'] != 'sticky');
                     final full = selectionMenuSize(
                       edit: edit,
                       strokes: strokes,
+                      resizable: resizable,
                     );
                     // A narrow screen: the menu is as wide as the room and scrolls.
                     final room = _size.width - pad.left - pad.right;
@@ -6812,7 +6826,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                         onWidth: _pickWidth,
                         onCut: _cut,
                         onDelete: _delete,
-                        onMoveLayer: _isCanvas ? _moveSelToLayer : null,
+                        resizable: resizable,
+                        onMoveLayer: _isCanvas && layered
+                            ? _moveSelToLayer
+                            : null,
                       ),
                     );
                   },

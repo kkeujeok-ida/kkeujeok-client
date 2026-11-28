@@ -16,8 +16,12 @@ const _pad = KkjLight.componentsPopoverPadding;
 /// Size of [SelectionMenu], so the editor can place it without measuring.
 /// One row like the pen toolbar. Editable: [color] and [width] (strokes only),
 /// copy, cut, delete, aspect lock, the step buttons. Read only: copy alone.
-Size selectionMenuSize({required bool edit, required bool strokes}) {
-  final n = edit ? (strokes ? 10 : 8) : 1;
+Size selectionMenuSize({
+  required bool edit,
+  required bool strokes,
+  bool resizable = true,
+}) {
+  final n = edit ? (strokes ? 10 : 8) - (resizable ? 0 : 4) : 1;
   return Size(n * _hit + _barPad.horizontal, _hit + _barPad.vertical);
 }
 
@@ -40,6 +44,7 @@ class SelectionMenu extends StatelessWidget {
     required this.onCopy,
     this.edit = true,
     this.strokes = false,
+    this.resizable = true,
     this.onColor,
     this.onWidth,
     this.onCut,
@@ -48,6 +53,9 @@ class SelectionMenu extends StatelessWidget {
   });
 
   final bool ratioLock, edit, strokes;
+
+  /// False for a lone sticky: no aspect lock, scale or rotate buttons.
+  final bool resizable;
   final VoidCallback onRatioLock, onScaleUp, onScaleDown, onRotate90, onCopy;
   final VoidCallback? onColor, onWidth, onCut, onDelete, onMoveLayer;
 
@@ -103,6 +111,8 @@ class SelectionMenu extends StatelessWidget {
                 button(Icons.delete_outline, l10n.delete, onDelete!),
                 if (onMoveLayer != null)
                   button(Icons.layers_outlined, l10n.layerMoveTo, onMoveLayer!),
+              ],
+              if (edit && resizable) ...[
                 button(
                   ratioLock ? Icons.lock : Icons.lock_open,
                   l10n.ratioLock,

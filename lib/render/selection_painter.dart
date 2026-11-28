@@ -19,6 +19,7 @@ class SelectionPainter extends CustomPainter {
     required Listenable repaint,
     this.widthHandles,
     this.boxless,
+    this.fixed,
   }) : super(repaint: repaint);
 
   final PageViewport viewport;
@@ -40,6 +41,9 @@ class SelectionPainter extends CustomPainter {
   /// True for a line or triangle: no box, only the [widthHandles] (also while
   /// a drag previews).
   final bool Function()? boxless;
+
+  /// True for a lone sticky: the box without resize and rotate handles.
+  final bool Function()? fixed;
 
   Offset _s(Offset d) => viewport.offset + d * viewport.scale;
 
@@ -114,6 +118,10 @@ class SelectionPainter extends CustomPainter {
       for (var d = 0.0; d < m.length; d += 8) {
         canvas.drawPath(m.extractPath(d, d + 4), line);
       }
+    }
+    if (fixed?.call() ?? false) {
+      canvas.restore();
+      return;
     }
     final top = Offset(r.center.dx, r.top - selectionRotateGap);
     canvas.drawLine(Offset(r.center.dx, r.top), top, line);

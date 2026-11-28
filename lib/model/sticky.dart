@@ -66,6 +66,13 @@ Offset stickyMoreCenter(Rect r) => Offset(r.right - 18, r.top + 12);
   return null;
 }
 
+/// How many ids `ops.paste` needs for [elements]: one each, then one for every
+/// child of each well-formed sticky.
+int pasteIdCount(List elements) => elements.fold(
+  elements.length,
+  (n, e) => isValidSticky(e) ? n + ((e as Map)['elements'] as List).length : n,
+);
+
 /// The topmost well-formed sticky at page point [p], or null.
 Map<String, dynamic>? stickyUnder(List elements, Offset p) {
   for (final e in elements.reversed) {

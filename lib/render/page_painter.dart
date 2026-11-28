@@ -1544,12 +1544,25 @@ class PagePainter extends CustomPainter {
   /// The well-formed stickies as shown now.
   List<Map<String, dynamic>> _stickies() {
     final d = stickyDraft?.call();
+    final sp = selPreview?.call();
+    // A dragged selection moves a sticky's centre only, as the ops do.
+    Map<String, dynamic> dragged(Map<String, dynamic> s) {
+      if (sp == null || !sp.ids.contains(s['id'])) return s;
+      final c = stickyRect(s).center;
+      final by = MatrixUtils.transformPoint(sp.m, c) - c;
+      return {
+        ...s,
+        'x': (s['x'] as num) + by.dx,
+        'y': (s['y'] as num) + by.dy,
+      };
+    }
+
     return [
       for (final e in page['elements'] as List)
         if (isValidSticky(e))
           d != null && d['id'] == (e as Map)['id']
               ? d
-              : e as Map<String, dynamic>,
+              : dragged(e as Map<String, dynamic>),
     ];
   }
 

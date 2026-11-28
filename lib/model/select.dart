@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
+import 'note.dart' show isValidSticky;
 import 'shape.dart' show denseOf;
 import 'text_layout.dart';
 
@@ -12,11 +13,14 @@ typedef El = Map<String, dynamic>;
 
 const _eps = 1e-9;
 
-// A text box is a box element whose height is computed (spec/transform.md).
+// A text box is a box element whose height is computed (spec/transform.md);
+// a sticky is a box that is never turned.
 List<El> _withHeights(Iterable<El> els) => [
   for (final e in els)
     if (e['type'] == 'text' && e['text'] is String)
       {...e, 'height': textHeight(e)}
+    else if (e['type'] == 'sticky')
+      <String, dynamic>{...e, 'rotation': 0}
     else
       e,
 ];
@@ -54,8 +58,8 @@ bool _isNum(Object? v) => v is num && v.isFinite;
 // An element that cannot be judged (no id, a box without numeric geometry, a
 // stroke with a malformed point) is ignored, never thrown on.
 bool _usable(El e) {
-  // A sticky is not selectable yet (lasso transform is a later story).
-  if (e['id'] is! String || e['type'] == 'sticky') return false;
+  if (e['id'] is! String) return false;
+  if (e['type'] == 'sticky') return isValidSticky(e);
   if (_isFill(e)) {
     final path = e['path'];
     return path is List &&
@@ -212,7 +216,12 @@ double _segDist(P p, P a, P b) {
 
 /// `select.tap`: the topmost hit element id, or null.
 String? selectTap(List<El> elements, P point, [double tolerance = 6]) {
-  for (final e in _withHeights(elements).reversed.where(_usable)) {
+  // Stickies are above everything else, whatever their place in the array.
+  final all = _withHeights(elements).where(_usable).toList();
+  for (final e in [
+    ...all.where((e) => e['type'] != 'sticky'),
+    ...all.where((e) => e['type'] == 'sticky'),
+  ].reversed) {
     if (_isFill(e)) {
       if (_inFill(point, e)) return e['id'] as String;
     } else if (_isStroke(e)) {
