@@ -17,6 +17,7 @@ import '../model/eraser.dart';
 import '../model/pen.dart';
 import '../model/pen_palette.dart';
 import '../model/shape.dart' show shapeKinds;
+import '../model/tool_visibility.dart';
 import '../render/page_painter.dart'
     show
         StampBatch,
@@ -95,6 +96,7 @@ class PenToolbar extends StatefulWidget {
     this.stickySelected = false,
     this.onSticky,
     this.onImage,
+    this.hidden = const {},
   });
 
   /// Width of everything but the slot list: padding, grip, [+], the divider,
@@ -111,6 +113,9 @@ class PenToolbar extends StatefulWidget {
 
   /// Width of the vertical bar: one slot cell.
   static const verticalWidth = KkjLight.componentsPenSlotHitSize;
+
+  /// How much shorter the bar is for each button left out.
+  static const buttonAlong = _hit;
 
   final List<Pen> slots;
   final int selectedSlot;
@@ -183,6 +188,9 @@ class PenToolbar extends StatefulWidget {
 
   /// [이미지]: opens the gallery / camera choice. Null disables it.
   final VoidCallback? onImage;
+
+  /// Tool ids (spec/tool-visibility.md) whose buttons are left out.
+  final Set<String> hidden;
 
   @override
   State<PenToolbar> createState() => _PenToolbarState();
@@ -442,173 +450,182 @@ class _PenToolbarState extends State<PenToolbar> {
                 child: ColoredBox(color: Kk.colorBorderHairline),
               ),
             ),
-            Builder(
-              builder: (_) {
-                final partial = widget.eraserMode == EraserMode.partial;
-                final mode = partial
-                    ? l10n.eraserModePartial
-                    : l10n.eraserModeStroke;
-                return Semantics(
-                  value: mode,
-                  child: IconButton(
-                    key: widget.eraserKey,
-                    tooltip: '${l10n.eraserTool} ($mode)',
-                    isSelected: widget.eraserSelected,
-                    constraints: const BoxConstraints(
-                      minWidth: _hit,
-                      minHeight: _hit,
-                    ),
-                    style: _compact.copyWith(
-                      backgroundColor: WidgetStatePropertyAll(
-                        widget.eraserSelected ? Kk.colorAccentSoft : null,
+            if (!widget.hidden.contains('eraser'))
+              Builder(
+                builder: (_) {
+                  final partial = widget.eraserMode == EraserMode.partial;
+                  final mode = partial
+                      ? l10n.eraserModePartial
+                      : l10n.eraserModeStroke;
+                  return Semantics(
+                    value: mode,
+                    child: IconButton(
+                      key: widget.eraserKey,
+                      tooltip: '${l10n.eraserTool} ($mode)',
+                      isSelected: widget.eraserSelected,
+                      constraints: const BoxConstraints(
+                        minWidth: _hit,
+                        minHeight: _hit,
                       ),
+                      style: _compact.copyWith(
+                        backgroundColor: WidgetStatePropertyAll(
+                          widget.eraserSelected ? Kk.colorAccentSoft : null,
+                        ),
+                      ),
+                      iconSize: _icon,
+                      icon: _EraserIcon(partial: partial),
+                      onPressed: widget.onEraser,
                     ),
-                    iconSize: _icon,
-                    icon: _EraserIcon(partial: partial),
-                    onPressed: widget.onEraser,
+                  );
+                },
+              ),
+            if (!widget.hidden.contains('lasso'))
+              IconButton(
+                tooltip: l10n.lassoTool,
+                isSelected: widget.lassoSelected,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
+                ),
+                style: _compact.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    widget.lassoSelected ? Kk.colorAccentSoft : null,
                   ),
-                );
-              },
-            ),
-            IconButton(
-              tooltip: l10n.lassoTool,
-              isSelected: widget.lassoSelected,
-              constraints: const BoxConstraints(
-                minWidth: _hit,
-                minHeight: _hit,
-              ),
-              style: _compact.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  widget.lassoSelected ? Kk.colorAccentSoft : null,
                 ),
+                iconSize: _icon,
+                icon: const Icon(Icons.highlight_alt),
+                onPressed: widget.onLasso,
               ),
-              iconSize: _icon,
-              icon: const Icon(Icons.highlight_alt),
-              onPressed: widget.onLasso,
-            ),
-            IconButton(
-              tooltip: l10n.textTool,
-              isSelected: widget.textSelected,
-              constraints: const BoxConstraints(
-                minWidth: _hit,
-                minHeight: _hit,
-              ),
-              style: _compact.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  widget.textSelected ? Kk.colorAccentSoft : null,
+            if (!widget.hidden.contains('text'))
+              IconButton(
+                tooltip: l10n.textTool,
+                isSelected: widget.textSelected,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
                 ),
-              ),
-              iconSize: _icon,
-              icon: const Icon(Icons.text_fields),
-              onPressed: widget.onText,
-            ),
-            IconButton(
-              key: widget.shapeKey,
-              tooltip: l10n.shapeTool,
-              isSelected: widget.shapeSelected,
-              constraints: const BoxConstraints(
-                minWidth: _hit,
-                minHeight: _hit,
-              ),
-              style: _compact.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  widget.shapeSelected ? Kk.colorAccentSoft : null,
+                style: _compact.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    widget.textSelected ? Kk.colorAccentSoft : null,
+                  ),
                 ),
+                iconSize: _icon,
+                icon: const Icon(Icons.text_fields),
+                onPressed: widget.onText,
               ),
-              iconSize: _icon,
-              // Each shape is filled with the toolbar face (the accent soft
-              // when selected) so the one in front hides the overlap.
-              icon: _ToolGlyph(
-                'shapes',
-                fill: widget.shapeSelected
-                    ? Color.alphaBlend(
-                        Kk.colorAccentSoft,
-                        Kk.componentsToolbarBackground,
-                      )
-                    : Kk.componentsToolbarBackground,
-              ),
-              onPressed: widget.onShape,
-            ),
-            IconButton(
-              key: widget.fillKey,
-              tooltip: l10n.fillTool,
-              isSelected: widget.fillSelected,
-              constraints: const BoxConstraints(
-                minWidth: _hit,
-                minHeight: _hit,
-              ),
-              style: _compact.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  widget.fillSelected ? Kk.colorAccentSoft : null,
+            if (!widget.hidden.contains('shape'))
+              IconButton(
+                key: widget.shapeKey,
+                tooltip: l10n.shapeTool,
+                isSelected: widget.shapeSelected,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
                 ),
-              ),
-              iconSize: _icon,
-              icon: const Icon(Icons.format_color_fill),
-              onPressed: widget.onFill,
-            ),
-            IconButton(
-              key: widget.eyedropperKey,
-              tooltip: l10n.eyedropperTool,
-              isSelected: widget.eyedropperSelected,
-              constraints: const BoxConstraints(
-                minWidth: _hit,
-                minHeight: _hit,
-              ),
-              style: _compact.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  widget.eyedropperSelected ? Kk.colorAccentSoft : null,
+                style: _compact.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    widget.shapeSelected ? Kk.colorAccentSoft : null,
+                  ),
                 ),
-              ),
-              iconSize: _icon,
-              icon: const Icon(Icons.colorize),
-              onPressed: widget.onEyedropper,
-            ),
-            IconButton(
-              key: widget.laserKey,
-              tooltip: l10n.laserTool,
-              isSelected: widget.laserSelected,
-              constraints: const BoxConstraints(
-                minWidth: _hit,
-                minHeight: _hit,
-              ),
-              style: _compact.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  widget.laserSelected ? Kk.colorAccentSoft : null,
+                iconSize: _icon,
+                // Each shape is filled with the toolbar face (the accent soft
+                // when selected) so the one in front hides the overlap.
+                icon: _ToolGlyph(
+                  'shapes',
+                  fill: widget.shapeSelected
+                      ? Color.alphaBlend(
+                          Kk.colorAccentSoft,
+                          Kk.componentsToolbarBackground,
+                        )
+                      : Kk.componentsToolbarBackground,
                 ),
+                onPressed: widget.onShape,
               ),
-              iconSize: _icon,
-              icon: const Icon(Icons.flare),
-              onPressed: widget.onLaser,
-            ),
-            IconButton(
-              tooltip: l10n.stickyTool,
-              isSelected: widget.stickySelected,
-              constraints: const BoxConstraints(
-                minWidth: _hit,
-                minHeight: _hit,
-              ),
-              disabledColor: Kk.colorInkDisabled,
-              style: _compact.copyWith(
-                backgroundColor: WidgetStatePropertyAll(
-                  widget.stickySelected ? Kk.colorAccentSoft : null,
+            if (!widget.hidden.contains('fill'))
+              IconButton(
+                key: widget.fillKey,
+                tooltip: l10n.fillTool,
+                isSelected: widget.fillSelected,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
                 ),
+                style: _compact.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    widget.fillSelected ? Kk.colorAccentSoft : null,
+                  ),
+                ),
+                iconSize: _icon,
+                icon: const Icon(Icons.format_color_fill),
+                onPressed: widget.onFill,
               ),
-              iconSize: _icon,
-              icon: const Icon(Icons.sticky_note_2_outlined),
-              onPressed: widget.onSticky,
-            ),
-            IconButton(
-              tooltip: l10n.imageTool,
-              constraints: const BoxConstraints(
-                minWidth: _hit,
-                minHeight: _hit,
+            if (!widget.hidden.contains('pick'))
+              IconButton(
+                key: widget.eyedropperKey,
+                tooltip: l10n.eyedropperTool,
+                isSelected: widget.eyedropperSelected,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
+                ),
+                style: _compact.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    widget.eyedropperSelected ? Kk.colorAccentSoft : null,
+                  ),
+                ),
+                iconSize: _icon,
+                icon: const Icon(Icons.colorize),
+                onPressed: widget.onEyedropper,
               ),
-              disabledColor: Kk.colorInkDisabled,
-              iconSize: _icon,
-              style: _compact,
-              icon: const Icon(Icons.image_outlined),
-              onPressed: widget.onImage,
-            ),
+            if (!widget.hidden.contains('laser'))
+              IconButton(
+                key: widget.laserKey,
+                tooltip: l10n.laserTool,
+                isSelected: widget.laserSelected,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
+                ),
+                style: _compact.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    widget.laserSelected ? Kk.colorAccentSoft : null,
+                  ),
+                ),
+                iconSize: _icon,
+                icon: const Icon(Icons.flare),
+                onPressed: widget.onLaser,
+              ),
+            if (!widget.hidden.contains('sticky'))
+              IconButton(
+                tooltip: l10n.stickyTool,
+                isSelected: widget.stickySelected,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
+                ),
+                disabledColor: Kk.colorInkDisabled,
+                style: _compact.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    widget.stickySelected ? Kk.colorAccentSoft : null,
+                  ),
+                ),
+                iconSize: _icon,
+                icon: const Icon(Icons.sticky_note_2_outlined),
+                onPressed: widget.onSticky,
+              ),
+            if (!widget.hidden.contains('image'))
+              IconButton(
+                tooltip: l10n.imageTool,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
+                ),
+                disabledColor: Kk.colorInkDisabled,
+                iconSize: _icon,
+                style: _compact,
+                icon: const Icon(Icons.image_outlined),
+                onPressed: widget.onImage,
+              ),
           ],
         ),
       ),
@@ -1105,6 +1122,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
     final isShape = widget.shapeKind != null;
     final pen = isShape ? ref.watch(shapePenProvider) : slots[i];
     final recent = ref.watch(recentPenColorsProvider);
+    final kindsOn = enabledPens(ref.watch(toolsOffProvider));
     final canDelete = slots.length > 1;
     final on = pen.usePressure;
     final notifier = ref.read(penSlotsProvider.notifier);
@@ -1272,7 +1290,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                       if (isShape)
                         for (final k in shapeKinds) shapeButton(k)
                       else
-                        for (final k in _kindRow1)
+                        for (final k in _kindRow1.where(kindsOn.contains))
                           switchButton(k, _kindName(l10n, k)),
                     ],
                   ),
@@ -1280,7 +1298,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                 if (!isShape)
                   Row(
                     children: [
-                      for (final k in _kindRow2)
+                      for (final k in _kindRow2.where(kindsOn.contains))
                         switchButton(k, _kindName(l10n, k)),
                     ],
                   ),
@@ -2006,8 +2024,7 @@ const _kindRow2 = [
   'spray',
 ];
 
-/// Name of a puck tool: a pen kind, or one of eraser, shape, fill, pick,
-/// lasso, text.
+/// Name of a pen kind or a tool.
 String puckToolName(AppLocalizations l10n, String tool) => switch (tool) {
   'eraser' => l10n.eraserTool,
   'shape' => l10n.shapeTool,
@@ -2015,6 +2032,9 @@ String puckToolName(AppLocalizations l10n, String tool) => switch (tool) {
   'pick' => l10n.eyedropperTool,
   'lasso' => l10n.lassoTool,
   'text' => l10n.textTool,
+  'image' => l10n.imageTool,
+  'laser' => l10n.laserTool,
+  'sticky' => l10n.stickyTool,
   _ => _kindName(l10n, tool),
 };
 
@@ -2032,6 +2052,9 @@ Widget puckGlyph(String tool, Color color) {
     'pick' => Icon(Icons.colorize, size: 24, color: color),
     'lasso' => Icon(Icons.highlight_alt, size: 24, color: color),
     'text' => Icon(Icons.text_fields, size: 24, color: color),
+    'image' => Icon(Icons.image_outlined, size: 24, color: color),
+    'laser' => Icon(Icons.flare, size: 24, color: color),
+    'sticky' => Icon(Icons.sticky_note_2_outlined, size: 24, color: color),
     _ => CustomPaint(
       size: const Size(24 * 24 / 36, 24),
       painter: ToolIconPainter(penIcon(tool, '#000000', 1).silhouette, color),

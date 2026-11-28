@@ -1367,5 +1367,7 @@
   "puckItemValue": "{name}, {value}. Double tap to adjust",
   "@puckItemValue": {"placeholders": {"name": {"type": "String"}, "value": {"type": "String"}}},
   "puckItemUnavailable": "{name}, unavailable",
-  "@puckItemUnavailable": {"placeholders": {"name": {"type": "String"}}}
+  "@puckItemUnavailable": {"placeholders": {"name": {"type": "String"}}},
+  "toolVisibilityTitle": "Show or hide tools",
+  "toolVisibilityLastPen": "At least one pen kind stays on"
 }

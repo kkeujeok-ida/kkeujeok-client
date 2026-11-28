@@ -1,7 +1,8 @@
 // tools.offList / tools.slots (spec/tool-visibility.md).
 import 'pen.dart';
 
-const _otherTools = {
+/// The tools that are not pen kinds, in the order of the settings list.
+const otherTools = {
   'eraser',
   'lasso',
   'text',
@@ -13,7 +14,7 @@ const _otherTools = {
   'sticky',
 };
 
-bool _isKnown(String id) => penTools.contains(id) || _otherTools.contains(id);
+bool _isKnown(String id) => penTools.contains(id) || otherTools.contains(id);
 
 /// The stored value as a list of off ids; unknown ids are kept.
 List<String> readOffList(Object? stored) =>
@@ -27,6 +28,11 @@ List<String> enabledPens(List<String> off) {
   ];
   return on.isEmpty ? ['pen'] : on;
 }
+
+/// True when [id] (a pen kind or a tool) is not offered.
+bool isToolOff(List<String> off, String id) => penTools.contains(id)
+    ? !enabledPens(off).contains(id)
+    : otherTools.contains(id) && off.contains(id);
 
 /// False for an unknown id and for the only pen kind that is on.
 bool canDisable(List<String> off, String id) {

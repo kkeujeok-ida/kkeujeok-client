@@ -13,6 +13,7 @@ import '../model/curve.dart';
 import '../model/ids.dart';
 import '../model/pressure_curve.dart';
 import '../model/pen.dart';
+import '../model/tool_visibility.dart';
 import '../storage/brush_file.dart';
 import 'brush_stamp_settings.dart';
 import 'export_save.dart';
@@ -601,7 +602,10 @@ class _PenPresetsState extends ConsumerState<PenPresets> {
                 ),
               ],
             ),
-            for (final p in _presets) ...[
+            // A preset of a kind that is off would hide the slot.
+            for (final p in _presets.where(
+              (p) => !isToolOff(ref.watch(toolsOffProvider), p.tool),
+            )) ...[
               const SizedBox(height: KkjTokens.spacing1),
               Semantics(
                 customSemanticsActions: {

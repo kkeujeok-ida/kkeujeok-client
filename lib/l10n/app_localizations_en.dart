@@ -2509,4 +2509,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String puckItemUnavailable(String name) {
     return '$name, unavailable';
   }
+
+  @override
+  String get toolVisibilityTitle => 'Show or hide tools';
+
+  @override
+  String get toolVisibilityLastPen => 'At least one pen kind stays on';
 }

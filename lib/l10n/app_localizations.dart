@@ -4465,6 +4465,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name}, unavailable'**
   String puckItemUnavailable(String name);
+
+  /// No description provided for @toolVisibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide tools'**
+  String get toolVisibilityTitle;
+
+  /// No description provided for @toolVisibilityLastPen.
+  ///
+  /// In en, this message translates to:
+  /// **'At least one pen kind stays on'**
+  String get toolVisibilityLastPen;
 }
 
 class _AppLocalizationsDelegate

@@ -62,6 +62,8 @@ import '../storage/gesture_store.dart';
 import '../storage/tool_size_store.dart';
 import '../storage/left_handed_store.dart';
 import '../storage/favorites_store.dart';
+import '../storage/tools_off_store.dart';
+import '../model/tool_visibility.dart';
 import '../storage/puck_pos_store.dart';
 import '../model/favorites.dart';
 import '../model/smooth.dart';
@@ -990,6 +992,26 @@ final penSlotsStoreProvider = Provider<PenSlotsStore>(
   (ref) => PenSlotsStore(null),
 );
 
+/// Overridden in main() with the opened preferences.
+final toolsOffStoreProvider = Provider<ToolsOffStore>(
+  (ref) => ToolsOffStore(null),
+);
+
+/// The ids of the tools turned off: a device setting, stored at once.
+class ToolsOffNotifier extends Notifier<List<String>> {
+  @override
+  List<String> build() => ref.read(toolsOffStoreProvider).read();
+
+  void set(String id, bool off) {
+    state = setToolOff(state, id, off);
+    ref.read(toolsOffStoreProvider).write(state);
+  }
+}
+
+final toolsOffProvider = NotifierProvider<ToolsOffNotifier, List<String>>(
+  ToolsOffNotifier.new,
+);
+
 /// Index of the selected pen slot: session state, never stored.
 class SelectedPenSlotNotifier extends Notifier<int> {
   @override
@@ -1058,6 +1080,13 @@ class PenSlotsNotifier extends Notifier<List<Pen>> {
     _put([...state, src.withUsePressure(src.usePressure)]);
     _select(i);
     return i;
+  }
+
+  /// Appends the default slot of [kind] and selects it.
+  void addDefault(String kind) {
+    final i = state.length, d = defaultPenOf(kind);
+    _put([...state, d.withUsePressure(d.usePressure)]);
+    _select(i);
   }
 
   /// [to] is the index the slot ends up at. The same slot stays selected.

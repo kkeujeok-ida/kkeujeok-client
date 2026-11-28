@@ -21,6 +21,7 @@ import 'pen_input_diagnostic.dart';
 import 'pen_palette_editor.dart';
 import 'pressure_curve_section.dart';
 import 'providers.dart';
+import 'tool_visibility_screen.dart';
 import 'unsent_widgets.dart';
 
 /// "로그아웃할까요?": pops `true` on confirm. Cancel (also back) has the focus.
@@ -728,6 +729,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         },
       ),
       'penPalette': const PenPaletteEditor(),
+      'toolVisibility': action(
+        l10n.toolVisibilityTitle,
+        () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const ToolVisibilityScreen()),
+        ),
+      ),
       'help': action(
         l10n.helpTitle,
         () => Navigator.of(context)
@@ -799,6 +806,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'puckDwell': l10n.puckDwell,
       'puckReset': l10n.puckReset,
       'penPalette': l10n.palettePenTitle,
+      'toolVisibility': l10n.toolVisibilityTitle,
       'help': l10n.helpTitle,
       'privacy': l10n.privacyPolicy,
       'exportLog': l10n.syncLogExport,

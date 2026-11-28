@@ -76,6 +76,7 @@ import 'layer_panel.dart';
 import 'note_order.dart';
 import 'page_layout.dart';
 import '../model/puck_pos.dart';
+import '../model/tool_visibility.dart';
 import 'pen_toolbar.dart';
 import '../storage/hint_store.dart';
 import 'export_save.dart';
@@ -867,11 +868,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           'stickyId': id,
           'color': c,
         }),
-        onDelete: () => _stickyOp({
-          'op': 'removeStroke',
-          'pageId': pageId,
-          'strokeId': id,
-        }),
+        onDelete: () =>
+            _stickyOp({'op': 'removeStroke', 'pageId': pageId, 'strokeId': id}),
       ),
     );
   }
@@ -1940,7 +1938,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         'brush',
         l10n.puckItemBrush,
         imm,
-        (c) => puckGlyph(_tool == _Tool.pen ? pen.tool : 'pen', c),
+        (c) => puckGlyph(
+          _tool == _Tool.pen || _isOff('pen') ? pen.tool : 'pen',
+          c,
+        ),
         current: _tool == _Tool.pen,
       ),
       item(
@@ -2018,7 +2019,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       label: sizeText == null
           ? l10n.puckLabelBare(name)
           : l10n.puckLabel(name, sizeText, (opacity * 100).round()),
-      items: items,
+      items: [
+        for (final i in items)
+          if (!_isOff(i.id == 'eyedropper' ? 'pick' : i.id)) i,
+      ],
       busy: () => _pointer != null,
       onApply: _puckApply,
       rangeOf: (id) {
@@ -4759,8 +4763,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   bool _topFits(Size win, EdgeInsets pad) => topFits(
     win.width - pad.horizontal - 2 * KkjTokens.spacing3,
-    PenToolbar.fixedWidth + _slotCell,
+    PenToolbar.fixedWidth - _hiddenAlong + _slotCell,
   );
+
+  /// The length the buttons of the tools that are off take away from the bar.
+  double get _hiddenAlong =>
+      otherTools.where(_isOff).length * PenToolbar.buttonAlong;
 
   /// A vertical bar stays under the back button and the more menu.
   EdgeInsets _vIn(EdgeInsets pad) =>
@@ -4770,11 +4778,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   double _maxSlots(bool vertical, Size win, EdgeInsets pad, bool inRow) {
     const gap = KkjTokens.spacing3;
     final room = vertical
-        ? win.height - _vIn(pad).vertical - 2 * gap - PenToolbar.fixedHeight
+        ? win.height -
+              _vIn(pad).vertical -
+              2 * gap -
+              PenToolbar.fixedHeight +
+              _hiddenAlong
         : win.width -
               pad.horizontal -
               2 * gap -
-              PenToolbar.fixedWidth -
+              PenToolbar.fixedWidth +
+              _hiddenAlong -
               (inRow ? 192 : 0);
     // The "tools shown at once" setting; a smaller window wins.
     return math.min(
@@ -4784,15 +4797,18 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   Size _barSize(bool vertical, Size win, EdgeInsets pad, {bool inRow = false}) {
-    final n = ref.read(penSlotsProvider).length;
+    final n = _toolSlots.visible.length;
     final item = vertical ? _toolbarHeight : _slotCell;
     final len = math.min(
       n * item,
       math.max(_maxSlots(vertical, win, pad, inRow), item),
     );
     return vertical
-        ? Size(PenToolbar.verticalWidth, PenToolbar.fixedHeight + len)
-        : Size(PenToolbar.fixedWidth + len, _toolbarHeight);
+        ? Size(
+            PenToolbar.verticalWidth,
+            PenToolbar.fixedHeight - _hiddenAlong + len,
+          )
+        : Size(PenToolbar.fixedWidth - _hiddenAlong + len, _toolbarHeight);
   }
 
   /// Where the bar sits: docked at an edge, or floating (kept on screen).
@@ -4973,7 +4989,45 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _lastSlot[ref.read(penSlotsProvider)[i].tool] = i;
   }
 
+  // ---- tool visibility (spec/tool-visibility.md) --------------------------
+
+  bool _isOff(String id) => isToolOff(ref.read(toolsOffProvider), id);
+
+  /// The shown slots and the one to select, as indexes of the whole list.
+  ({List<int> visible, int? selected, String? add}) get _toolSlots => toolSlots(
+    [for (final p in ref.read(penSlotsProvider)) p.tool],
+    ref.read(toolsOffProvider),
+    ref.read(selectedPenSlotProvider),
+  );
+
+  // The off list the tool mode was last checked against. Only a change drops
+  // the mode: a paste may select with the lasso while it is off.
+  List<String>? _offSeen;
+
+  /// After a frame: leave a mode that was turned off, and never keep a hidden
+  /// slot selected.
+  void _fitTools() {
+    final off = ref.read(toolsOffProvider);
+    final changed = !identical(off, _offSeen);
+    _offSeen = off;
+    final drop = changed && _tool != _Tool.pen && _isOff(_tool.name);
+    if (!drop && _toolSlots.selected == ref.read(selectedPenSlotProvider)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (drop) _setTool(_Tool.pen);
+      final now = _toolSlots;
+      if (now.add case final kind?) {
+        _slots.addDefault(kind);
+      } else {
+        _slots.select(now.selected!);
+      }
+    });
+  }
+
   int? _lastOf(String tool) {
+    if (_isOff(tool)) return null;
     final slots = ref.read(penSlotsProvider);
     final l = _lastSlot[tool];
     if (l != null && l < slots.length && slots[l].tool == tool) return l;
@@ -5043,11 +5097,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           PhysicalKeyboardKey.digit9: '9',
         }[e.physicalKey] ??
         '';
-    final slots = ref.read(penSlotsProvider);
     int? slot;
     if (c.length == 1 && '123456789'.contains(c)) {
-      slot = int.parse(c) - 1;
-      if (slot >= slots.length) return ignored;
+      // 1-9 count the shown slots.
+      final visible = _toolSlots.visible, n = int.parse(c) - 1;
+      if (n >= visible.length) return ignored;
+      slot = visible[n];
     } else if (c == 'p' || c == 'h') {
       slot = _lastOf(c == 'p' ? 'pen' : 'highlighter');
       if (slot == null) return ignored;
@@ -5059,11 +5114,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       return KeyEventResult.handled;
     }
     switch (c) {
-      case 'l':
+      case 'l' when !_isOff('lasso'):
         _setTool(_Tool.lasso);
-      case 'e' when !_readOnly:
+      case 'e' when !_readOnly && !_isOff('eraser'):
         _setTool(_Tool.eraser);
-      case 't' when !_readOnly:
+      case 't' when !_readOnly && !_isOff('text'):
         _setTool(_Tool.text);
       default:
         return ignored;
@@ -6462,6 +6517,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
     final tbPos = ref.watch(toolbarPosProvider);
     ref.watch(visibleToolsProvider); // _maxSlots reads it
+    ref.watch(toolsOffProvider);
+    ref.watch(penSlotsProvider);
+    ref.watch(selectedPenSlotProvider);
+    _fitTools();
+    final shownSlots = _toolSlots.visible;
 
     final stored = ref.watch(pageViewModeProvider);
     final phone = isPhone(MediaQuery.sizeOf(context));
@@ -6875,8 +6935,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       canZoomIn: (_vp?.scale ?? 1) < PageViewport.zoomMax,
                       onZoomOut: () => _zoomBy(1 / _zoomStep),
                       onZoomIn: () => _zoomBy(_zoomStep),
-                      onFitWidth: () =>
-                          _goTo(_fitWidthHere(), _Fit.width),
+                      onFitWidth: () => _goTo(_fitWidthHere(), _Fit.width),
                       onFitPage: () => _goTo(_laidOut(_Fit.page), _Fit.page),
                       viewMode: viewMode,
                       phone: phone,
@@ -6994,8 +7053,20 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                     onKeyEvent: _key,
                     child: PenToolbar(
                       key: _toolbarKey,
-                      slots: ref.watch(penSlotsProvider),
-                      selectedSlot: ref.watch(selectedPenSlotProvider),
+                      // Only the shown slots; the callbacks map back to the
+                      // indexes of the whole list.
+                      slots: [
+                        for (final i in shownSlots)
+                          ref.read(penSlotsProvider)[i],
+                      ],
+                      selectedSlot: math.max(
+                        0,
+                        shownSlots.indexOf(ref.read(selectedPenSlotProvider)),
+                      ),
+                      hidden: {
+                        for (final id in otherTools)
+                          if (_isOff(id)) id,
+                      },
                       vertical: tbPos.vertical,
                       fromRight:
                           tbPos.dock == ToolbarDock.right ||
@@ -7019,9 +7090,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       onHandleLongPressMoveUpdate: _dragMove,
                       onHandleLongPressEnd: _dragEnd,
                       onHandleLongPressCancel: _dragCancel,
-                      onSlotTap: _slotTap,
+                      onSlotTap: (i) => _slotTap(shownSlots[i]),
                       onAdd: _addSlot,
-                      onMove: _slots.move,
+                      onMove: (from, to) =>
+                          _slots.move(shownSlots[from], shownSlots[to]),
                       eraserSelected: _tool == _Tool.eraser,
                       eraserMode: ref.watch(eraserSettingsProvider).mode,
                       eraserKey: _eraserBtn,

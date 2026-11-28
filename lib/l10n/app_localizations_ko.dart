@@ -2403,4 +2403,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String puckItemUnavailable(String name) {
     return '$name, 사용할 수 없음';
   }
+
+  @override
+  String get toolVisibilityTitle => '도구 켜고 끄기';
+
+  @override
+  String get toolVisibilityLastPen => '펜 종류는 하나 이상 켜져 있어야 합니다';
 }
