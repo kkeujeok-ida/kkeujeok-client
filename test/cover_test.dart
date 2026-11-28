@@ -45,11 +45,45 @@ Note _note(int n, {String? coverId}) => createNote(
 ).note!;
 
 void main() {
-  testWidgets('index lists the seven covers in order', (t) async {
+  testWidgets('index lists the built-in covers in order, each with its file', (
+    t,
+  ) async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final list = await t.runAsync(() => c.read(coverIndexProvider.future));
-    expect(list!.map((e) => e.id), ['linen', 'midnight', 'sage', 'coral', 'ocean', 'slate', 'rose']);
+    expect(list!.map((e) => e.id), [
+      'linen',
+      'midnight',
+      'sage',
+      'coral',
+      'ocean',
+      'slate',
+      'rose',
+      'bear-peek',
+      'bear',
+      'cloud',
+      'little-cloud',
+      'sprout-hill',
+      'sprout',
+      'night-cloud',
+      'moon',
+      'mountain',
+      'blossom',
+      'pencil',
+      'ribbon',
+      'sparkle',
+      'shooting-star',
+      'sakura',
+      'lily',
+      'galaxy',
+    ]);
+    for (final e in list) {
+      expect(
+        File('lib/design_tokens/covers/${e.file}').existsSync(),
+        isTrue,
+        reason: e.file,
+      );
+    }
   });
 
   testWidgets('selected tile reads "Cover, Sage, selected"', (t) async {
