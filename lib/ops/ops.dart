@@ -1125,7 +1125,8 @@ OpResult _inSticky(Note note, Map<String, dynamic> op, Ctx ctx) {
         (e) =>
             (e as Map)['id'] == inner['strokeId'] &&
             e['type'] != 'stroke' &&
-            e['type'] != 'fill',
+            e['type'] != 'fill' &&
+            e['type'] != 'sticky',
       )) {
     return const OpResult.error('strokeNotFound');
   }

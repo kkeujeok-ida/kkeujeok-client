@@ -1201,7 +1201,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final b = _liveBlank();
     if (b == null) return;
     final els = _pages.firstWhere((p) => p['id'] == b.$1)['elements'] as List;
-    _select(b.$1, {for (final e in els) (e as Map)['id'] as String});
+    _select(b.$1, {
+      for (final e in els)
+        if ((e as Map)['type'] != 'sticky') e['id'] as String,
+    });
   }
 
   // The aspect lock of the selection menu: UI state only, kept when the
