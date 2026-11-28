@@ -2589,4 +2589,168 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketSave => 'Save';
+
+  @override
+  String get marketSetNickname => 'Set nickname';
+
+  @override
+  String get marketUpload => 'Upload';
+
+  @override
+  String get marketUploadClose => 'Close';
+
+  @override
+  String get marketUploadKind => 'Kind';
+
+  @override
+  String get marketUploadKindBrush => 'Brush';
+
+  @override
+  String get marketUploadKindPaper => 'Paper';
+
+  @override
+  String get marketUploadKindCover => 'Cover';
+
+  @override
+  String get marketUploadItem => 'Item to upload';
+
+  @override
+  String get marketUploadNoItems => 'You have no items of this kind.';
+
+  @override
+  String get marketUploadPickFile => 'Choose a file';
+
+  @override
+  String marketUploadPicked(Object name) {
+    return 'Chosen file: $name';
+  }
+
+  @override
+  String get marketUploadName => 'Title';
+
+  @override
+  String get marketUploadDescription => 'Description';
+
+  @override
+  String get marketUploadPhotos => 'Promo photos (1 to 5)';
+
+  @override
+  String get marketUploadAddPhoto => 'Add photos';
+
+  @override
+  String marketUploadRemovePhoto(Object n) {
+    return 'Remove photo $n';
+  }
+
+  @override
+  String marketUploadPhotoAlt(Object m, Object n, Object title) {
+    return '$title photo $n/$m';
+  }
+
+  @override
+  String get marketUploadPreparing => 'Getting ready';
+
+  @override
+  String get marketUploadRights => 'I made this or have the right to share it';
+
+  @override
+  String get marketUploadPublish => 'Publish';
+
+  @override
+  String get marketUploadPublishing => 'Uploading';
+
+  @override
+  String get marketUploadDone => 'Published';
+
+  @override
+  String get marketUploadUnapplied =>
+      'The earlier version was already published. Your changes were not applied.';
+
+  @override
+  String get marketUploadDiscard => 'What you entered will be lost. Close?';
+
+  @override
+  String get marketUploadDiscardBusy =>
+      'Still uploading. It may be published even if you close. Close?';
+
+  @override
+  String get marketUploadKeep => 'Keep editing';
+
+  @override
+  String marketUploadPhotoError(Object message) {
+    return 'Promo photos: $message';
+  }
+
+  @override
+  String get marketErrorTooLarge =>
+      'The file is too large. Brushes up to 5MB, paper and covers up to 2MB.';
+
+  @override
+  String get marketErrorBadIcon => 'The brush icon cannot be used.';
+
+  @override
+  String get marketErrorUnsupported =>
+      'Only PNG or JPEG images can be uploaded.';
+
+  @override
+  String get marketErrorTooSmall =>
+      'The image is too small. Each side must be at least 64 pixels.';
+
+  @override
+  String get marketErrorTooManyPixels =>
+      'The image is too large. Each side must be 4096 pixels or less.';
+
+  @override
+  String get marketErrorNotOnDevice =>
+      'An image it needs is not on this device, so it cannot be uploaded.';
+
+  @override
+  String get marketErrorBadPhoto =>
+      'This photo cannot be read or is too small.';
+
+  @override
+  String get marketErrorBadPhotoCount => 'Add 1 to 5 photos.';
+
+  @override
+  String get marketErrorBadTitle =>
+      'A title is 1 to 60 characters with no line break.';
+
+  @override
+  String get marketErrorBadDescription =>
+      'A description is at most 1000 characters.';
+
+  @override
+  String get marketErrorRightsRequired => 'Please confirm your rights.';
+
+  @override
+  String get marketErrorBlocked => 'You are blocked from uploading.';
+
+  @override
+  String get marketErrorServiceFull => 'Uploads are not available right now';
+
+  @override
+  String get marketErrorUserQuotaExceeded =>
+      'You have used all 200MB of upload space';
+
+  @override
+  String get marketErrorUploadRateLimited =>
+      'Too many uploads. Please try again later.';
+
+  @override
+  String get marketErrorTermsRequired =>
+      'The terms changed. Close this and agree again.';
+
+  @override
+  String get marketErrorNicknameRequired =>
+      'A nickname is needed. Close this and open it again.';
+
+  @override
+  String get marketErrorProductIdTaken =>
+      'Could not publish. Please try again.';
+
+  @override
+  String get marketFailed => 'Something went wrong. Please try again.';
+
+  @override
+  String get marketSignInAgain => 'Please sign in again.';
 }

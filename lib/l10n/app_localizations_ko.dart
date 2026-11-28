@@ -2481,4 +2481,153 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get marketSave => '저장';
+
+  @override
+  String get marketSetNickname => '닉네임 정하기';
+
+  @override
+  String get marketUpload => '업로드';
+
+  @override
+  String get marketUploadClose => '닫기';
+
+  @override
+  String get marketUploadKind => '종류';
+
+  @override
+  String get marketUploadKindBrush => '브러시';
+
+  @override
+  String get marketUploadKindPaper => '속지';
+
+  @override
+  String get marketUploadKindCover => '표지';
+
+  @override
+  String get marketUploadItem => '올릴 항목';
+
+  @override
+  String get marketUploadNoItems => '앱에 있는 항목이 없어요.';
+
+  @override
+  String get marketUploadPickFile => '파일에서 고르기';
+
+  @override
+  String marketUploadPicked(Object name) {
+    return '고른 파일: $name';
+  }
+
+  @override
+  String get marketUploadName => '제목';
+
+  @override
+  String get marketUploadDescription => '설명';
+
+  @override
+  String get marketUploadPhotos => '홍보 사진 (1~5장)';
+
+  @override
+  String get marketUploadAddPhoto => '사진 추가';
+
+  @override
+  String marketUploadRemovePhoto(Object n) {
+    return '사진 $n 빼기';
+  }
+
+  @override
+  String marketUploadPhotoAlt(Object m, Object n, Object title) {
+    return '$title 사진 $n/$m';
+  }
+
+  @override
+  String get marketUploadPreparing => '준비하는 중이에요';
+
+  @override
+  String get marketUploadRights => '직접 만들었거나 나눌 권리가 있어요';
+
+  @override
+  String get marketUploadPublish => '게시하기';
+
+  @override
+  String get marketUploadPublishing => '올리는 중이에요';
+
+  @override
+  String get marketUploadDone => '게시했어요';
+
+  @override
+  String get marketUploadUnapplied => '이전 내용으로 이미 게시됐어요. 바꾼 내용은 반영되지 않았어요.';
+
+  @override
+  String get marketUploadDiscard => '입력한 내용이 사라져요. 닫을까요?';
+
+  @override
+  String get marketUploadDiscardBusy => '올리는 중이에요. 닫아도 게시될 수 있어요. 닫을까요?';
+
+  @override
+  String get marketUploadKeep => '계속 입력';
+
+  @override
+  String marketUploadPhotoError(Object message) {
+    return '홍보 사진: $message';
+  }
+
+  @override
+  String get marketErrorTooLarge => '파일이 너무 커요. 브러시는 5MB, 속지·표지는 2MB까지예요.';
+
+  @override
+  String get marketErrorBadIcon => '브러시 아이콘을 쓸 수 없어요.';
+
+  @override
+  String get marketErrorUnsupported => 'PNG 또는 JPEG 이미지만 올릴 수 있어요.';
+
+  @override
+  String get marketErrorTooSmall => '이미지가 너무 작아요. 가로와 세로가 64픽셀 이상이어야 해요.';
+
+  @override
+  String get marketErrorTooManyPixels => '이미지가 너무 커요. 가로와 세로가 4096픽셀 이하여야 해요.';
+
+  @override
+  String get marketErrorNotOnDevice => '이 기기에 필요한 이미지가 없어서 올릴 수 없어요.';
+
+  @override
+  String get marketErrorBadPhoto => '읽을 수 없거나 너무 작은 사진이에요.';
+
+  @override
+  String get marketErrorBadPhotoCount => '사진은 1~5장이에요.';
+
+  @override
+  String get marketErrorBadTitle => '제목은 줄바꿈 없이 1~60자예요.';
+
+  @override
+  String get marketErrorBadDescription => '설명은 1000자까지 쓸 수 있어요.';
+
+  @override
+  String get marketErrorRightsRequired => '권리 확인에 체크해 주세요.';
+
+  @override
+  String get marketErrorBlocked => '차단되어 업로드할 수 없어요.';
+
+  @override
+  String get marketErrorServiceFull => '지금은 업로드할 수 없어요';
+
+  @override
+  String get marketErrorUserQuotaExceeded => '업로드 용량 200MB를 모두 썼어요';
+
+  @override
+  String get marketErrorUploadRateLimited => '업로드를 너무 자주 했어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get marketErrorTermsRequired => '약관이 바뀌었어요. 팝업을 닫고 다시 동의해 주세요.';
+
+  @override
+  String get marketErrorNicknameRequired => '닉네임이 필요해요. 팝업을 닫고 다시 열어 주세요.';
+
+  @override
+  String get marketErrorProductIdTaken => '게시하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get marketFailed => '처리하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get marketSignInAgain => '다시 로그인해 주세요.';
 }

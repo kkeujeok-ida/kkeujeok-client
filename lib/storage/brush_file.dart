@@ -50,17 +50,64 @@ Future<List<int>?> buildBrushFile({
   return json == null ? null : gzip.encode(utf8.encode(jsonEncode(json)));
 }
 
-/// Checks [bytes] as a brush file and, when it passes, stores its assets.
-Future<BrushFileResult> importBrushFile(
-  List<int> bytes,
-  AssetStore store,
-) async {
+class _Chunks implements Sink<List<int>> {
+  _Chunks(this.onChunk);
+  final void Function(List<int>) onChunk;
+
+  @override
+  void add(List<int> chunk) => onChunk(chunk);
+
+  @override
+  void close() {}
+}
+
+/// gunzip that stops past [max] bytes (null), so a gzip bomb is not held in
+/// memory; throws on bytes that are not gzip.
+List<int>? _gunzip(List<int> bytes, int? max) {
+  if (max == null) return gzip.decode(bytes);
+  final out = BytesBuilder();
+  var over = false;
+  try {
+    gzip.decoder.startChunkedConversion(
+        _Chunks((chunk) {
+          out.add(chunk);
+          if (out.length > max) {
+            over = true;
+            throw const FormatException('too large');
+          }
+        }),
+      )
+      ..add(bytes)
+      ..close();
+  } catch (_) {
+    if (!over) rethrow;
+  }
+  return over ? null : out.takeBytes();
+}
+
+/// The input of the `check` rules from the bytes of a brush file; stores
+/// nothing. `unpackedSize` is `maxRaw + 1` past the cap.
+Future<
+  ({
+    String container,
+    int gzipSize,
+    int unpackedSize,
+    Object? json,
+    Map<String, BrushAssetFacts?> facts,
+    Map<String, List<int>> data,
+    Set<String> blank,
+  })
+>
+readBrushFile(List<int> bytes, {int? maxRaw}) async {
   var container = 'ok';
   Object? json;
+  var unpackedSize = 0;
   if (bytes.length <= brushFileMaxBytes) {
     try {
-      final raw = gzip.decode(bytes);
+      final raw = _gunzip(bytes, maxRaw);
+      unpackedSize = raw?.length ?? maxRaw! + 1;
       try {
+        if (raw == null) throw const FormatException('too large');
         json = jsonDecode(utf8.decode(raw));
       } catch (_) {
         container = 'notJson';
@@ -118,10 +165,29 @@ Future<BrushFileResult> importBrushFile(
       );
     }
   }
-  final r = brushPackageCheck(
+  return (
     container: container,
     gzipSize: bytes.length,
+    unpackedSize: unpackedSize,
     json: json,
+    facts: facts,
+    data: decoded,
+    blank: blank,
+  );
+}
+
+/// Checks [bytes] as a brush file and, when it passes, stores its assets.
+Future<BrushFileResult> importBrushFile(
+  List<int> bytes,
+  AssetStore store,
+) async {
+  final read = await readBrushFile(bytes);
+  final facts = read.facts, data = read.data;
+  final blank = read.blank;
+  final r = brushPackageCheck(
+    container: read.container,
+    gzipSize: read.gzipSize,
+    json: read.json,
     facts: facts,
   );
   if (r['ok'] != true) return _fail(r);
@@ -144,7 +210,7 @@ Future<BrushFileResult> importBrushFile(
         facts[h]!.width,
         facts[h]!.height,
       )['ext']!;
-      await store.write(decoded[h]!, ext);
+      await store.write(data[h]!, ext);
     }
   } catch (_) {
     return _fail({'ok': false, 'error': 'storeFailed'});

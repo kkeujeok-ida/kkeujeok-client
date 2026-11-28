@@ -1,0 +1,608 @@
+// Story 64.9: the upload popup (spec/market.md `POST /v1/products`).
+// Everything entered stays through a failure, and one popup keeps one
+// `productId`, so a retry cannot make a second product.
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show compute, listEquals;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../design_tokens/build/tokens.dart';
+import '../l10n/app_localizations.dart';
+import '../model/ids.dart';
+import '../storage/user_assets.dart';
+import '../ui/custom_assets.dart';
+import '../ui/providers.dart';
+import 'api.dart';
+import 'upload_photos.dart';
+import 'upload_sources.dart';
+import 'validation.dart';
+
+/// How the popup closed. [unapplied]: an earlier send had been published, so
+/// the later changes are not in it. [stale]: the screen behind must load again.
+enum UploadResult { done, unapplied, stale }
+
+const _maxPhotos = 5;
+const _maxDescription = 1000;
+const _staleCodes = {'termsRequired', 'nicknameRequired', 'blocked'};
+
+/// The words of an upload error code (the same as the web's).
+String uploadErrorText(AppLocalizations l, String code) => switch (code) {
+  'tooLarge' => l.marketErrorTooLarge,
+  'badIcon' => l.marketErrorBadIcon,
+  'unsupported' => l.marketErrorUnsupported,
+  'tooSmall' => l.marketErrorTooSmall,
+  'tooManyPixels' => l.marketErrorTooManyPixels,
+  'notOnDevice' => l.marketErrorNotOnDevice,
+  'badPhoto' => l.marketErrorBadPhoto,
+  'badPhotoCount' => l.marketErrorBadPhotoCount,
+  'badTitle' => l.marketErrorBadTitle,
+  'badDescription' => l.marketErrorBadDescription,
+  'rightsRequired' => l.marketErrorRightsRequired,
+  'blocked' => l.marketErrorBlocked,
+  'serviceFull' => l.marketErrorServiceFull,
+  'userQuotaExceeded' => l.marketErrorUserQuotaExceeded,
+  'rateLimited' => l.marketErrorUploadRateLimited,
+  'termsRequired' => l.marketErrorTermsRequired,
+  'nicknameRequired' => l.marketErrorNicknameRequired,
+  'productIdTaken' => l.marketErrorProductIdTaken,
+  'offline' => l.marketOffline,
+  'unauthorized' => l.marketSignInAgain,
+  // The brush file codes have the app's words already.
+  'unsupportedVersion' => l.brushFileNewer,
+  'notGzip' ||
+  'notJson' ||
+  'wrongFormat' ||
+  'badTool' ||
+  'badName' ||
+  'badBrush' => l.brushFileInvalid,
+  'badAssets' ||
+  'tooManyAssets' ||
+  'assetMissing' ||
+  'hashMismatch' ||
+  'assetRejected' => l.brushFileAssetBad,
+  _ => l.marketFailed,
+};
+
+TextEditingValue _cut(TextEditingValue value) {
+  final text = String.fromCharCodes(value.text.runes.take(_maxDescription));
+  return TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(
+      offset: value.selection.end.clamp(0, text.length),
+    ),
+  );
+}
+
+String _itemErrorText(AppLocalizations l, MarketItem item) {
+  final text = uploadErrorText(l, item.error!);
+  if (item.error != 'assetRejected') return text;
+  final reason = switch (item.reason) {
+    'tooLarge' => l.brushImageTooLarge,
+    'tooManyPixels' => l.brushImageTooManyPixels,
+    'unreadable' => l.brushImageUnreadable,
+    'blank' => l.brushImageBlank,
+    _ => l.brushImageUnsupported,
+  };
+  return '$text $reason';
+}
+
+class UploadDialog extends ConsumerStatefulWidget {
+  const UploadDialog({super.key, required this.api});
+
+  final MarketApi api;
+
+  @override
+  ConsumerState<UploadDialog> createState() => _UploadDialogState();
+}
+
+class _UploadDialogState extends ConsumerState<UploadDialog> {
+  String _productId = newId();
+
+  /// What the first send under [_productId] carried.
+  List<Object?>? _firstSent;
+
+  /// Some send under [_productId] got no clear answer: it may be stored.
+  bool _unknownSent = false;
+  MarketKind _kind = MarketKind.brush;
+  late final _presets = ref.read(penSlotsStoreProvider).readPresets();
+
+  /// The chosen preset id, image hash or `file`; [_item] is its checked bytes.
+  String _choice = '';
+  MarketItem? _item;
+  int _pick = 0; // only the newest choice counts
+  final _title = TextEditingController();
+  final _description = TextEditingController();
+  final _photos = <({String id, Uint8List bytes})>[];
+  String? _photoError;
+  int _shrinking = 0;
+  bool _rights = false;
+  bool _busy = false;
+  bool _asking = false;
+  bool _stale = false;
+  ({String code, String? field})? _error;
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _description.dispose();
+    super.dispose();
+  }
+
+  bool get _dirty =>
+      _choice.isNotEmpty ||
+      _title.text.isNotEmpty ||
+      _description.text.isNotEmpty ||
+      _photos.isNotEmpty ||
+      _shrinking > 0 ||
+      _rights;
+
+  bool get _ready =>
+      _item?.file != null &&
+      _title.text.trim().isNotEmpty &&
+      _photos.isNotEmpty &&
+      _shrinking == 0 &&
+      _rights;
+
+  void _edit(VoidCallback change) => setState(() {
+    change();
+    _error = null;
+  });
+
+  /// ×, a tap outside and Android back all come here.
+  Future<void> _requestClose() async {
+    if (_asking) return;
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context)!;
+    if (_dirty) {
+      final l = AppLocalizations.of(context);
+      _asking = true;
+      final close = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          content: Text(
+            _busy ? l.marketUploadDiscardBusy : l.marketUploadDiscard,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l.marketUploadKeep),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l.marketUploadClose),
+            ),
+          ],
+        ),
+      );
+      _asking = false;
+      if (close != true || !route.isActive) return;
+    }
+    navigator.pop(_stale ? UploadResult.stale : null);
+  }
+
+  Future<void> _choose(
+    String choice,
+    Future<MarketItem> Function() make,
+  ) async {
+    final mine = ++_pick;
+    _edit(() {
+      _choice = choice;
+      _item = null;
+    });
+    MarketItem item;
+    try {
+      item = await make();
+    } catch (_) {
+      item = (file: null, error: 'failed', reason: null);
+    }
+    if (mounted && mine == _pick) setState(() => _item = item);
+  }
+
+  Future<void> _pickFile() async {
+    final kind = _kind;
+    final List<MarketFile> files;
+    try {
+      files = await ref.read(marketPickerProvider)(kind);
+    } catch (_) {
+      if (mounted) {
+        _edit(() => _item = (file: null, error: 'failed', reason: null));
+      }
+      return;
+    }
+    if (!mounted || files.isEmpty || kind != _kind) return;
+    await _choose('file', () => checkItem(kind, files.first));
+  }
+
+  Future<void> _addPhotos() async {
+    final List<MarketFile> files;
+    try {
+      files = await ref.read(marketPickerProvider)(
+        MarketKind.cover,
+        photos: true,
+      );
+    } catch (_) {
+      if (mounted) _edit(() => _photoError = 'badPhoto');
+      return;
+    }
+    if (!mounted || files.isEmpty) return;
+    final room = _maxPhotos - _photos.length - _shrinking;
+    final taken = files.take(room < 0 ? 0 : room).toList();
+    _edit(() {
+      _photoError = files.length > taken.length ? 'badPhotoCount' : null;
+      _shrinking += taken.length;
+    });
+    for (final f in taken) {
+      Uint8List? small;
+      try {
+        small = await compute(shrinkPhoto, f.bytes);
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _shrinking--;
+        if (small != null) {
+          _photos.add((id: newId(), bytes: small));
+        } else {
+          _photoError = 'badPhoto';
+        }
+      });
+    }
+  }
+
+  Future<void> _publish() async {
+    final file = _item?.file;
+    if (!_ready || _busy || file == null) return;
+    final title = marketText('title', _title.text);
+    final description = marketText('description', _description.text);
+    for (final check in [title, description]) {
+      if (check['ok'] != true) {
+        setState(() => _error = (code: check['error'] as String, field: null));
+        return;
+      }
+    }
+    // Byte lists compare by identity: another file or photo is a change.
+    final sending = [
+      _kind,
+      file.bytes,
+      title['value'],
+      description['value'],
+      for (final p in _photos) p.bytes,
+    ];
+    final changed = !listEquals(_firstSent ??= sending, sending);
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context)!;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final existing = await widget.api.upload(
+        meta: {
+          'productId': _productId,
+          'kind': _kind.name,
+          'title': title['value'],
+          'description': description['value'],
+          'rightsConfirmed': _rights,
+        },
+        file: file,
+        photos: [for (final p in _photos) p.bytes],
+      );
+      if (!mounted || !route.isActive) return;
+      navigator.popUntil((r) => r == route); // an open "close?" goes too
+      navigator.pop(
+        existing && changed ? UploadResult.unapplied : UploadResult.done,
+      );
+    } on MarketException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'productIdTaken') {
+        _productId = newId(); // that id can never succeed
+        _firstSent = null;
+        _unknownSent = false;
+      } else if (e.code == 'offline' || e.code == 'server') {
+        _unknownSent = true;
+      } else if (!_unknownSent) {
+        _firstSent = null; // refused: nothing was created
+      }
+      if (_staleCodes.contains(e.code)) _stale = true;
+      setState(() {
+        _error = (code: e.code, field: e.field);
+        _busy = false;
+      });
+    }
+  }
+
+  Future<void> _signIn() async {
+    setState(() => _busy = true);
+    var ok = false;
+    try {
+      ok = await widget.api.signIn();
+    } on MarketException catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (ok) _error = null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    const gap = SizedBox(height: KkjTokens.spacing4);
+    Widget live(String text, [TextStyle? style]) => Semantics(
+      liveRegion: true,
+      container: true,
+      child: Text(text, style: style),
+    );
+    Widget alert(String text) =>
+        live(text, TextStyle(color: theme.colorScheme.error));
+    Widget section(String title, List<Widget> children) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: theme.textTheme.titleSmall),
+        ),
+        const SizedBox(height: KkjTokens.spacing2),
+        ...children,
+      ],
+    );
+    Widget choice(
+      String label,
+      bool selected,
+      VoidCallback onTap, [
+      Widget? art,
+    ]) => ChoiceChip(
+      avatar: art,
+      label: Text(label),
+      selected: selected,
+      onSelected: _busy ? null : (_) => onTap(),
+    );
+    Widget chips(List<Widget> children) => Wrap(
+      spacing: KkjTokens.spacing2,
+      runSpacing: KkjTokens.spacing2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: children,
+    );
+
+    final store = ref.read(assetStoreProvider);
+    final kind = _kind;
+    final List<Widget> appItems;
+    if (kind == MarketKind.brush) {
+      appItems = [
+        for (final p in _presets)
+          choice(
+            p.name,
+            _choice == p.id,
+            () => _choose(p.id, () => presetItem(p, store)),
+          ),
+      ];
+    } else {
+      final list = kind == MarketKind.paper
+          ? CustomKind.paper
+          : CustomKind.cover;
+      final mine =
+          ref.watch(userAssetListProvider(list)).value ?? const <UserAsset>[];
+      appItems = [
+        for (final (i, a) in mine.indexed)
+          choice(
+            userAssetName(l, a, i),
+            _choice == a.hash,
+            () => _choose(a.hash, () => userItem(kind, a, store)),
+            UserImage(a.hash),
+          ),
+      ];
+    }
+    final error = _error;
+    final item = _item;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_requestClose());
+      },
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: KkjTokens.spacing6,
+          vertical: KkjTokens.spacing5,
+        ),
+        child: SizedBox(
+          width: double.maxFinite,
+          height: double.maxFinite,
+          child: Padding(
+            padding: const EdgeInsets.all(KkjTokens.spacing5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          l.marketUpload,
+                          style: theme.textTheme.titleLarge,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: l.marketUploadClose,
+                      icon: const Icon(Icons.close),
+                      onPressed: _requestClose,
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        section(l.marketUploadKind, [
+                          chips([
+                            for (final k in MarketKind.values)
+                              choice(
+                                switch (k) {
+                                  MarketKind.brush => l.marketUploadKindBrush,
+                                  MarketKind.paper => l.marketUploadKindPaper,
+                                  MarketKind.cover => l.marketUploadKindCover,
+                                },
+                                _kind == k,
+                                () {
+                                  if (_kind == k) return;
+                                  _edit(() {
+                                    _pick++;
+                                    _kind = k;
+                                    _choice = '';
+                                    _item = null;
+                                  });
+                                },
+                              ),
+                          ]),
+                        ]),
+                        gap,
+                        section(l.marketUploadItem, [
+                          chips([
+                            ...appItems,
+                            if (appItems.isEmpty) Text(l.marketUploadNoItems),
+                            OutlinedButton(
+                              onPressed: _busy ? null : _pickFile,
+                              child: Text(l.marketUploadPickFile),
+                            ),
+                          ]),
+                          if (_choice == 'file' && item?.file != null)
+                            Text(l.marketUploadPicked(item!.file!.name)),
+                          if (item?.error != null)
+                            alert(_itemErrorText(l, item!)),
+                        ]),
+                        gap,
+                        TextField(
+                          controller: _title,
+                          enabled: !_busy,
+                          decoration: InputDecoration(
+                            labelText: l.marketUploadName,
+                          ),
+                          onChanged: (_) => _edit(() {}),
+                        ),
+                        gap,
+                        TextField(
+                          controller: _description,
+                          enabled: !_busy,
+                          minLines: 3,
+                          maxLines: 6,
+                          // Counted in code points, as the server does.
+                          inputFormatters: [
+                            TextInputFormatter.withFunction(
+                              (_, next) =>
+                                  next.text.runes.length <= _maxDescription
+                                  ? next
+                                  : _cut(next),
+                            ),
+                          ],
+                          decoration: InputDecoration(
+                            labelText: l.marketUploadDescription,
+                          ),
+                          onChanged: (_) => _edit(() {}),
+                        ),
+                        gap,
+                        section(l.marketUploadPhotos, [
+                          chips([
+                            for (final (i, p) in _photos.indexed)
+                              Row(
+                                key: ValueKey(p.id),
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Image.memory(
+                                    p.bytes,
+                                    width: KkjTokens.spacing7,
+                                    height: KkjTokens.spacing7,
+                                    cacheWidth: 200,
+                                    fit: BoxFit.cover,
+                                    semanticLabel: l.marketUploadPhotoAlt(
+                                      _title.text,
+                                      i + 1,
+                                      _photos.length,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: l.marketUploadRemovePhoto(i + 1),
+                                    icon: const Icon(Icons.close),
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _edit(() {
+                                            _photos.remove(p);
+                                            _photoError = null;
+                                          }),
+                                  ),
+                                ],
+                              ),
+                            if (_photos.length < _maxPhotos)
+                              OutlinedButton(
+                                onPressed: _busy ? null : _addPhotos,
+                                child: Text(l.marketUploadAddPhoto),
+                              ),
+                          ]),
+                          if (_shrinking > 0) live(l.marketUploadPreparing),
+                          if (_photoError != null)
+                            alert(uploadErrorText(l, _photoError!)),
+                        ]),
+                        gap,
+                        CheckboxListTile(
+                          value: _rights,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(l.marketUploadRights),
+                          onChanged: _busy
+                              ? null
+                              : (v) => _edit(() => _rights = v ?? false),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // Outside the scroll: always in sight after [게시하기].
+                if (error != null)
+                  alert(
+                    error.field == 'photos'
+                        ? l.marketUploadPhotoError(
+                            uploadErrorText(l, error.code),
+                          )
+                        : uploadErrorText(l, error.code),
+                  ),
+                if (error?.code == 'unauthorized')
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: _busy ? null : _signIn,
+                      child: Text(l.signInWithGoogle),
+                    ),
+                  ),
+                if (_busy) ...[
+                  live(l.marketUploadPublishing),
+                  LinearProgressIndicator(
+                    semanticsLabel: l.marketUploadPublishing,
+                  ),
+                ],
+                const SizedBox(height: KkjTokens.spacing3),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(
+                        0,
+                        KkjTokens.spacingHitMinAndroid,
+                      ),
+                    ),
+                    onPressed: _ready && !_busy ? _publish : null,
+                    child: Text(l.marketUploadPublish),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

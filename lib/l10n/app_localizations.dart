@@ -4615,6 +4615,288 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get marketSave;
+
+  /// No description provided for @marketSetNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Set nickname'**
+  String get marketSetNickname;
+
+  /// No description provided for @marketUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload'**
+  String get marketUpload;
+
+  /// No description provided for @marketUploadClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get marketUploadClose;
+
+  /// No description provided for @marketUploadKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Kind'**
+  String get marketUploadKind;
+
+  /// No description provided for @marketUploadKindBrush.
+  ///
+  /// In en, this message translates to:
+  /// **'Brush'**
+  String get marketUploadKindBrush;
+
+  /// No description provided for @marketUploadKindPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get marketUploadKindPaper;
+
+  /// No description provided for @marketUploadKindCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get marketUploadKindCover;
+
+  /// No description provided for @marketUploadItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Item to upload'**
+  String get marketUploadItem;
+
+  /// No description provided for @marketUploadNoItems.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no items of this kind.'**
+  String get marketUploadNoItems;
+
+  /// No description provided for @marketUploadPickFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a file'**
+  String get marketUploadPickFile;
+
+  /// No description provided for @marketUploadPicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Chosen file: {name}'**
+  String marketUploadPicked(Object name);
+
+  /// No description provided for @marketUploadName.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get marketUploadName;
+
+  /// No description provided for @marketUploadDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get marketUploadDescription;
+
+  /// No description provided for @marketUploadPhotos.
+  ///
+  /// In en, this message translates to:
+  /// **'Promo photos (1 to 5)'**
+  String get marketUploadPhotos;
+
+  /// No description provided for @marketUploadAddPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Add photos'**
+  String get marketUploadAddPhoto;
+
+  /// No description provided for @marketUploadRemovePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove photo {n}'**
+  String marketUploadRemovePhoto(Object n);
+
+  /// No description provided for @marketUploadPhotoAlt.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} photo {n}/{m}'**
+  String marketUploadPhotoAlt(Object m, Object n, Object title);
+
+  /// No description provided for @marketUploadPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting ready'**
+  String get marketUploadPreparing;
+
+  /// No description provided for @marketUploadRights.
+  ///
+  /// In en, this message translates to:
+  /// **'I made this or have the right to share it'**
+  String get marketUploadRights;
+
+  /// No description provided for @marketUploadPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish'**
+  String get marketUploadPublish;
+
+  /// No description provided for @marketUploadPublishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading'**
+  String get marketUploadPublishing;
+
+  /// No description provided for @marketUploadDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Published'**
+  String get marketUploadDone;
+
+  /// No description provided for @marketUploadUnapplied.
+  ///
+  /// In en, this message translates to:
+  /// **'The earlier version was already published. Your changes were not applied.'**
+  String get marketUploadUnapplied;
+
+  /// No description provided for @marketUploadDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'What you entered will be lost. Close?'**
+  String get marketUploadDiscard;
+
+  /// No description provided for @marketUploadDiscardBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Still uploading. It may be published even if you close. Close?'**
+  String get marketUploadDiscardBusy;
+
+  /// No description provided for @marketUploadKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get marketUploadKeep;
+
+  /// No description provided for @marketUploadPhotoError.
+  ///
+  /// In en, this message translates to:
+  /// **'Promo photos: {message}'**
+  String marketUploadPhotoError(Object message);
+
+  /// No description provided for @marketErrorTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is too large. Brushes up to 5MB, paper and covers up to 2MB.'**
+  String get marketErrorTooLarge;
+
+  /// No description provided for @marketErrorBadIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'The brush icon cannot be used.'**
+  String get marketErrorBadIcon;
+
+  /// No description provided for @marketErrorUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Only PNG or JPEG images can be uploaded.'**
+  String get marketErrorUnsupported;
+
+  /// No description provided for @marketErrorTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'The image is too small. Each side must be at least 64 pixels.'**
+  String get marketErrorTooSmall;
+
+  /// No description provided for @marketErrorTooManyPixels.
+  ///
+  /// In en, this message translates to:
+  /// **'The image is too large. Each side must be 4096 pixels or less.'**
+  String get marketErrorTooManyPixels;
+
+  /// No description provided for @marketErrorNotOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'An image it needs is not on this device, so it cannot be uploaded.'**
+  String get marketErrorNotOnDevice;
+
+  /// No description provided for @marketErrorBadPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'This photo cannot be read or is too small.'**
+  String get marketErrorBadPhoto;
+
+  /// No description provided for @marketErrorBadPhotoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add 1 to 5 photos.'**
+  String get marketErrorBadPhotoCount;
+
+  /// No description provided for @marketErrorBadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A title is 1 to 60 characters with no line break.'**
+  String get marketErrorBadTitle;
+
+  /// No description provided for @marketErrorBadDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'A description is at most 1000 characters.'**
+  String get marketErrorBadDescription;
+
+  /// No description provided for @marketErrorRightsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please confirm your rights.'**
+  String get marketErrorRightsRequired;
+
+  /// No description provided for @marketErrorBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You are blocked from uploading.'**
+  String get marketErrorBlocked;
+
+  /// No description provided for @marketErrorServiceFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploads are not available right now'**
+  String get marketErrorServiceFull;
+
+  /// No description provided for @marketErrorUserQuotaExceeded.
+  ///
+  /// In en, this message translates to:
+  /// **'You have used all 200MB of upload space'**
+  String get marketErrorUserQuotaExceeded;
+
+  /// No description provided for @marketErrorUploadRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many uploads. Please try again later.'**
+  String get marketErrorUploadRateLimited;
+
+  /// No description provided for @marketErrorTermsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'The terms changed. Close this and agree again.'**
+  String get marketErrorTermsRequired;
+
+  /// No description provided for @marketErrorNicknameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'A nickname is needed. Close this and open it again.'**
+  String get marketErrorNicknameRequired;
+
+  /// No description provided for @marketErrorProductIdTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not publish. Please try again.'**
+  String get marketErrorProductIdTaken;
+
+  /// No description provided for @marketFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong. Please try again.'**
+  String get marketFailed;
+
+  /// No description provided for @marketSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again.'**
+  String get marketSignInAgain;
 }
 
 class _AppLocalizationsDelegate

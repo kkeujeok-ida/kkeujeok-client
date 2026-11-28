@@ -73,7 +73,9 @@ class _NicknameDialogState extends State<NicknameDialog> {
       canPop: !_busy, // a save in flight would be lost from view
       child: AlertDialog(
         scrollable: true,
-        title: Text(l.marketChangeNickname),
+        title: Text(
+          widget.initial.isEmpty ? l.marketSetNickname : l.marketChangeNickname,
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -1,4 +1,4 @@
-// Story 64.7: market entry (terms gate, top bar, profile menu).
+// Story 64.7: market entry (terms gate, top bar, profile menu); 64.9: [+] upload.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +11,7 @@ import '../ui/providers.dart';
 import '../ui/snack.dart';
 import 'api.dart';
 import 'nickname_dialog.dart';
+import 'upload_dialog.dart';
 
 const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
 
@@ -48,6 +49,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
   Timer? _timer;
   String _termsVersion = '';
   String? _nickname;
+  bool _blocked = false;
 
   @override
   void initState() {
@@ -76,9 +78,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
       final terms = await _api.terms();
       if (!mounted) return;
       if (terms.accepted) {
-        final nickname = await _api.nickname();
+        final me = await _api.me();
         if (!mounted) return;
-        _nickname = nickname;
+        _nickname = me.nickname;
+        _blocked = me.blocked;
       }
       _termsVersion = terms.version;
       _show(terms.accepted ? _View.ready : _View.terms);
@@ -133,16 +136,39 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     if (!ok) messenger.showSnackBar(appSnackBar(content: Text(failed)));
   }
 
-  Future<void> _changeNickname() async {
+  /// False: cancelled, or the screen had to load again.
+  Future<bool> _changeNickname() async {
     final result = await showDialog<NicknameResult>(
       context: context,
       builder: (_) => NicknameDialog(api: _api, initial: _nickname ?? ''),
     );
-    if (!mounted || result == null) return;
+    if (!mounted || result == null) return false;
     if (result.nickname == null) {
       await _load(); // the terms changed under us
-    } else {
-      setState(() => _nickname = result.nickname);
+      return false;
+    }
+    setState(() => _nickname = result.nickname);
+    return true;
+  }
+
+  Future<void> _upload() async {
+    if (_nickname == null && !await _changeNickname()) return;
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l = AppLocalizations.of(context);
+    final result = await showDialog<UploadResult>(
+      context: context,
+      builder: (_) => UploadDialog(api: _api),
+    );
+    final notice = switch (result) {
+      UploadResult.done => l.marketUploadDone,
+      UploadResult.unapplied => l.marketUploadUnapplied,
+      _ => null,
+    };
+    if (notice != null) {
+      messenger.showSnackBar(appSnackBar(content: Text(notice)));
+    } else if (result == UploadResult.stale && mounted) {
+      await _load();
     }
   }
 
@@ -153,7 +179,16 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(l.market),
-        actions: [if (_view == _View.ready) _profile(l, termsUri)],
+        actions: [
+          if (_view == _View.ready) ...[
+            IconButton(
+              tooltip: _blocked ? l.marketErrorBlocked : l.marketUpload,
+              icon: const Icon(Icons.add),
+              onPressed: _blocked ? null : _upload,
+            ),
+            _profile(l, termsUri),
+          ],
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -305,7 +340,16 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
           ),
         ],
       ),
-      _View.ready => Text(l.marketEmpty, textAlign: TextAlign.center),
+      _View.ready => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_blocked) ...[
+            Text(l.marketErrorBlocked, textAlign: TextAlign.center),
+            const SizedBox(height: KkjTokens.spacing4),
+          ],
+          Text(l.marketEmpty, textAlign: TextAlign.center),
+        ],
+      ),
     };
   }
 }

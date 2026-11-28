@@ -25,9 +25,15 @@ const marketTimeout = Duration(seconds: 90);
 /// [code] is a server error code, `offline`, `unauthorized` or `server`
 /// (anything else that went wrong).
 class MarketException implements Exception {
-  const MarketException(this.code);
+  const MarketException(this.code, [this.field]);
   final String code;
+
+  /// The upload part a validation code is about.
+  final String? field;
 }
+
+/// Up to 7.5 MB over a slow line, then re-encoded by a small server.
+const marketUploadTimeout = Duration(minutes: 5);
 
 typedef IdTokenSource = Future<IdToken?> Function({bool interactive});
 
@@ -51,7 +57,7 @@ class MarketApi {
   Future<void> health() => _send('GET', '/health', auth: false);
 
   Future<({String version, bool accepted})> terms() async {
-    final j = await _send('GET', '/v1/terms');
+    final j = (await _send('GET', '/v1/terms')).json;
     if (j case {'version': final String v, 'accepted': final bool a}) {
       return (version: v, accepted: a);
     }
@@ -61,16 +67,49 @@ class MarketApi {
   Future<void> consent(String version) =>
       _send('POST', '/v1/terms/consent', body: {'version': version});
 
-  /// The nickname of `GET /v1/me`; null when none is set.
-  Future<String?> nickname() async {
-    final j = await _send('GET', '/v1/me');
-    if (j case {'nickname': final String? n}) return n;
+  /// `GET /v1/me`; the nickname is null when none is set.
+  Future<({String? nickname, bool blocked})> me() async {
+    final j = (await _send('GET', '/v1/me')).json;
+    if (j case {'nickname': final String? n}) {
+      return (nickname: n, blocked: (j as Map)['blocked'] == true);
+    }
+    throw const MarketException('server');
+  }
+
+  /// `POST /v1/products`. True: the server already had this `productId` (200)
+  /// and changed nothing.
+  Future<bool> upload({
+    required Map<String, Object?> meta,
+    required ({String name, Uint8List bytes}) file,
+    required List<Uint8List> photos,
+  }) async {
+    final r = await _send(
+      'POST',
+      '/v1/products',
+      // Built per attempt: a sent multipart request cannot be sent again.
+      multipart: (uri) => http.MultipartRequest('POST', uri)
+        ..fields['meta'] = jsonEncode(meta)
+        ..files.addAll([
+          http.MultipartFile.fromBytes('file', file.bytes, filename: file.name),
+          for (final (i, p) in photos.indexed)
+            http.MultipartFile.fromBytes(
+              'photos',
+              p,
+              filename: 'photo${i + 1}.${p.first == 0x89 ? 'png' : 'jpg'}',
+            ),
+        ]),
+    );
+    if (r.json case {'productId': String _}) return r.status == 200;
     throw const MarketException('server');
   }
 
   /// The stored form of [value].
   Future<String> setNickname(String value) async {
-    final j = await _send('PUT', '/v1/me/nickname', body: {'nickname': value});
+    final j = (await _send(
+      'PUT',
+      '/v1/me/nickname',
+      body: {'nickname': value},
+    )).json;
     if (j case {'nickname': final String n}) return n;
     throw const MarketException('server');
   }
@@ -92,11 +131,12 @@ class MarketApi {
     }
   }
 
-  Future<Object?> _send(
+  Future<({int status, Object? json})> _send(
     String method,
     String path, {
     Map<String, String>? body,
     bool auth = true,
+    http.BaseRequest Function(Uri)? multipart,
   }) async {
     final base = Uri.tryParse(baseUrl.replaceFirst(RegExp(r'/+$'), ''));
     // Dart sockets ignore Android's cleartext block, so release checks here.
@@ -107,14 +147,14 @@ class MarketApi {
     }
     final uri = base.replace(path: '${base.path}$path');
     for (var retried = false; ; retried = true) {
-      final request = http.Request(method, uri)
-        ..followRedirects = false; // the token goes to this host only
+      final request = multipart?.call(uri) ?? http.Request(method, uri);
+      request.followRedirects = false; // the token goes to this host only
       if (auth) {
         final token = _token ??= await _fetch();
         if (token == null) throw const MarketException('unauthorized');
         request.headers['authorization'] = 'Bearer $token';
       }
-      if (body != null) {
+      if (body != null && request is http.Request) {
         request.headers['content-type'] = 'application/json';
         request.body = jsonEncode(body);
       }
@@ -123,7 +163,7 @@ class MarketApi {
         response = await client
             .send(request)
             .then(http.Response.fromStream)
-            .timeout(marketTimeout);
+            .timeout(multipart == null ? marketTimeout : marketUploadTimeout);
       } on TimeoutException {
         throw const MarketException('server');
       } catch (_) {
@@ -140,9 +180,14 @@ class MarketApi {
       } on FormatException {
         throw const MarketException('server');
       }
-      if (response.statusCode == 200) return json;
-      if (json case {'error': {'code': final String code}}) {
-        throw MarketException(code);
+      final status = response.statusCode;
+      if (status == 200 || status == 201) return (status: status, json: json);
+      if (json case {'error': final Map error}) {
+        final code = error['code'], field = error['field'];
+        // A 5xx other than serviceFull does not say whether it was stored.
+        if (code is String && (status < 500 || status == 507)) {
+          throw MarketException(code, field is String ? field : null);
+        }
       }
       throw const MarketException('server');
     }
