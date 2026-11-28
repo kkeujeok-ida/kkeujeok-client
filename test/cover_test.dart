@@ -70,7 +70,6 @@ void main() {
       'ribbon',
       'sparkle',
       'shooting-star',
-      'sakura',
       'lily',
       'galaxy',
     ]);
