@@ -106,6 +106,26 @@ class GoogleAuthGateway implements AuthGateway {
     return (await client.authorizationForScopes(_scopes))?.accessToken;
   }
 
+  /// Reads only: the Drive session ([_client], [_account]) is not touched.
+  @override
+  Future<IdToken?> idToken({bool interactive = false}) async {
+    await _ready();
+    final GoogleSignInAccount? a;
+    try {
+      a = interactive
+          ? await GoogleSignIn.instance.authenticate()
+          : await GoogleSignIn.instance.attemptLightweightAuthentication();
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return null;
+      rethrow;
+    }
+    // Another account's token would act on the market as that person.
+    final expected = _account?.sub;
+    if (a == null || (expected != null && a.id != expected)) return null;
+    final token = a.authentication.idToken;
+    return token == null ? null : (token: token, sub: a.id);
+  }
+
   @override
   Future<void> signOut() async {
     _client = null;

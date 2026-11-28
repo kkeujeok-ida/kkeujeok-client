@@ -1,0 +1,150 @@
+// The only code that calls the market server (AD-30). HTTP API: spec/market.md.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+
+import '../drive/auth_gateway.dart' show IdToken;
+
+/// Server address from `--dart-define-from-file` (MARKET_API_URL).
+final marketApiUrlProvider = Provider<String>(
+  (ref) => const String.fromEnvironment('MARKET_API_URL'),
+);
+
+final marketHttpProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// Long enough for a sleeping server to wake.
+const marketTimeout = Duration(seconds: 90);
+
+/// [code] is a server error code, `offline`, `unauthorized` or `server`
+/// (anything else that went wrong).
+class MarketException implements Exception {
+  const MarketException(this.code);
+  final String code;
+}
+
+typedef IdTokenSource = Future<IdToken?> Function({bool interactive});
+
+/// One market visit: the ID token lives in this object only.
+class MarketApi {
+  MarketApi({
+    required this.baseUrl,
+    required this.client,
+    required this.idToken,
+  });
+
+  final String baseUrl;
+  final http.Client client;
+  final IdTokenSource idToken;
+  String? _token;
+  String? _sub; // the account of this visit, pinned by its first token
+
+  /// Set when the screen closes: no Google sheet may appear after that.
+  bool closed = false;
+
+  Future<void> health() => _send('GET', '/health', auth: false);
+
+  Future<({String version, bool accepted})> terms() async {
+    final j = await _send('GET', '/v1/terms');
+    if (j case {'version': final String v, 'accepted': final bool a}) {
+      return (version: v, accepted: a);
+    }
+    throw const MarketException('server');
+  }
+
+  Future<void> consent(String version) =>
+      _send('POST', '/v1/terms/consent', body: {'version': version});
+
+  /// The nickname of `GET /v1/me`; null when none is set.
+  Future<String?> nickname() async {
+    final j = await _send('GET', '/v1/me');
+    if (j case {'nickname': final String? n}) return n;
+    throw const MarketException('server');
+  }
+
+  /// The stored form of [value].
+  Future<String> setNickname(String value) async {
+    final j = await _send('PUT', '/v1/me/nickname', body: {'nickname': value});
+    if (j case {'nickname': final String n}) return n;
+    throw const MarketException('server');
+  }
+
+  /// The account chooser, for the sign-in button. False: no usable token
+  /// (cancelled, or another account).
+  Future<bool> signIn() async =>
+      (_token = await _fetch(interactive: true)) != null;
+
+  Future<String?> _fetch({bool interactive = false}) async {
+    if (closed) return null;
+    try {
+      final t = await idToken(interactive: interactive);
+      // A retried write must never go out as someone else.
+      if (t == null || t.sub != (_sub ??= t.sub)) return null;
+      return t.token;
+    } catch (_) {
+      throw const MarketException('server');
+    }
+  }
+
+  Future<Object?> _send(
+    String method,
+    String path, {
+    Map<String, String>? body,
+    bool auth = true,
+  }) async {
+    final base = Uri.tryParse(baseUrl.replaceFirst(RegExp(r'/+$'), ''));
+    // Dart sockets ignore Android's cleartext block, so release checks here.
+    if (base == null ||
+        base.host.isEmpty ||
+        !(base.scheme == 'https' || (!kReleaseMode && base.scheme == 'http'))) {
+      throw const MarketException('server');
+    }
+    final uri = base.replace(path: '${base.path}$path');
+    for (var retried = false; ; retried = true) {
+      final request = http.Request(method, uri)
+        ..followRedirects = false; // the token goes to this host only
+      if (auth) {
+        final token = _token ??= await _fetch();
+        if (token == null) throw const MarketException('unauthorized');
+        request.headers['authorization'] = 'Bearer $token';
+      }
+      if (body != null) {
+        request.headers['content-type'] = 'application/json';
+        request.body = jsonEncode(body);
+      }
+      final http.Response response;
+      try {
+        response = await client
+            .send(request)
+            .then(http.Response.fromStream)
+            .timeout(marketTimeout);
+      } on TimeoutException {
+        throw const MarketException('server');
+      } catch (_) {
+        throw const MarketException('offline');
+      }
+      if (response.statusCode == 401) {
+        _token = null;
+        if (auth && !retried) continue;
+        throw const MarketException('unauthorized');
+      }
+      Object? json;
+      try {
+        json = jsonDecode(utf8.decode(response.bodyBytes));
+      } on FormatException {
+        throw const MarketException('server');
+      }
+      if (response.statusCode == 200) return json;
+      if (json case {'error': {'code': final String code}}) {
+        throw MarketException(code);
+      }
+      throw const MarketException('server');
+    }
+  }
+}

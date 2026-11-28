@@ -2515,4 +2515,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolVisibilityLastPen => 'At least one pen kind stays on';
+
+  @override
+  String get market => 'Market';
+
+  @override
+  String get marketWaking => 'Waking the server. This takes about a minute.';
+
+  @override
+  String get marketOffline => 'The market opens when you are online.';
+
+  @override
+  String get marketError => 'Could not open the market. Try again in a moment.';
+
+  @override
+  String get marketLoginExpired =>
+      'Your sign-in expired. Sign in again with the account that holds your notes.';
+
+  @override
+  String get marketTermsTitle => 'Market terms';
+
+  @override
+  String get marketTermsLicense =>
+      'You may use received files personally, and what you make with them is free to use. Do not redistribute the files.';
+
+  @override
+  String get marketTermsUpload =>
+      'Upload only what you have the right to share. Uploads are public at once.';
+
+  @override
+  String get marketTermsData =>
+      'The server stores your Google account identifier, email, nickname, terms consent, market activity, and the files, photos, titles and descriptions you upload. Notes are never sent.';
+
+  @override
+  String get marketTermsDelete =>
+      'A deleted product is hidden at once and erased after 30 days. Files already received remain.';
+
+  @override
+  String get marketTermsLink => 'Terms';
+
+  @override
+  String get marketTermsFull => 'Full terms';
+
+  @override
+  String get marketAgree => 'Agree';
+
+  @override
+  String get marketLinkFailed => 'Could not open the page. Try again.';
+
+  @override
+  String get marketEmpty => 'Browsing products is not available yet.';
+
+  @override
+  String get marketProfile => 'Profile menu';
+
+  @override
+  String get marketNoNickname => 'No nickname';
+
+  @override
+  String get marketChangeNickname => 'Change nickname';
+
+  @override
+  String get marketNicknameLabel => 'Nickname';
+
+  @override
+  String get marketNicknameBad => 'Use 2 to 20 letters, digits, _ or -.';
+
+  @override
+  String get marketNicknameTaken => 'That nickname is taken.';
+
+  @override
+  String get marketRateLimited => 'Too many changes. Try again later.';
+
+  @override
+  String get marketSave => 'Save';
 }

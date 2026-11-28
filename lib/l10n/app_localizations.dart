@@ -4477,6 +4477,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'At least one pen kind stays on'**
   String get toolVisibilityLastPen;
+
+  /// No description provided for @market.
+  ///
+  /// In en, this message translates to:
+  /// **'Market'**
+  String get market;
+
+  /// No description provided for @marketWaking.
+  ///
+  /// In en, this message translates to:
+  /// **'Waking the server. This takes about a minute.'**
+  String get marketWaking;
+
+  /// No description provided for @marketOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'The market opens when you are online.'**
+  String get marketOffline;
+
+  /// No description provided for @marketError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the market. Try again in a moment.'**
+  String get marketError;
+
+  /// No description provided for @marketLoginExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Your sign-in expired. Sign in again with the account that holds your notes.'**
+  String get marketLoginExpired;
+
+  /// No description provided for @marketTermsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Market terms'**
+  String get marketTermsTitle;
+
+  /// No description provided for @marketTermsLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'You may use received files personally, and what you make with them is free to use. Do not redistribute the files.'**
+  String get marketTermsLicense;
+
+  /// No description provided for @marketTermsUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload only what you have the right to share. Uploads are public at once.'**
+  String get marketTermsUpload;
+
+  /// No description provided for @marketTermsData.
+  ///
+  /// In en, this message translates to:
+  /// **'The server stores your Google account identifier, email, nickname, terms consent, market activity, and the files, photos, titles and descriptions you upload. Notes are never sent.'**
+  String get marketTermsData;
+
+  /// No description provided for @marketTermsDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'A deleted product is hidden at once and erased after 30 days. Files already received remain.'**
+  String get marketTermsDelete;
+
+  /// No description provided for @marketTermsLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Terms'**
+  String get marketTermsLink;
+
+  /// No description provided for @marketTermsFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full terms'**
+  String get marketTermsFull;
+
+  /// No description provided for @marketAgree.
+  ///
+  /// In en, this message translates to:
+  /// **'Agree'**
+  String get marketAgree;
+
+  /// No description provided for @marketLinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the page. Try again.'**
+  String get marketLinkFailed;
+
+  /// No description provided for @marketEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Browsing products is not available yet.'**
+  String get marketEmpty;
+
+  /// No description provided for @marketProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile menu'**
+  String get marketProfile;
+
+  /// No description provided for @marketNoNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'No nickname'**
+  String get marketNoNickname;
+
+  /// No description provided for @marketChangeNickname.
+  ///
+  /// In en, this message translates to:
+  /// **'Change nickname'**
+  String get marketChangeNickname;
+
+  /// No description provided for @marketNicknameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Nickname'**
+  String get marketNicknameLabel;
+
+  /// No description provided for @marketNicknameBad.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 2 to 20 letters, digits, _ or -.'**
+  String get marketNicknameBad;
+
+  /// No description provided for @marketNicknameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'That nickname is taken.'**
+  String get marketNicknameTaken;
+
+  /// No description provided for @marketRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many changes. Try again later.'**
+  String get marketRateLimited;
+
+  /// No description provided for @marketSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get marketSave;
 }
 
 class _AppLocalizationsDelegate

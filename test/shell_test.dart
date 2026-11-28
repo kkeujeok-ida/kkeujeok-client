@@ -7,7 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show Response;
+import 'package:http/testing.dart';
 import 'package:kkeujeok/drive/auth_gateway.dart';
+import 'package:kkeujeok/market/api.dart';
+import 'package:kkeujeok/market/market_screen.dart';
 import 'package:kkeujeok/storage/language_store.dart';
 import 'package:kkeujeok/storage/new_note_defaults_store.dart';
 import 'package:kkeujeok/storage/note_data.dart';
@@ -199,6 +203,33 @@ void main() {
         ),
       );
       expect(size.height, greaterThanOrEqualTo(48));
+    });
+  });
+
+  group('market', () {
+    testWidgets('sits above Trash; nothing is asked until it opens', (t) async {
+      var requests = 0;
+      await pumpApp(
+        t,
+        overrides: [
+          marketApiUrlProvider.overrideWithValue('https://api.test'),
+          marketHttpProvider.overrideWithValue(
+            MockClient((_) async {
+              requests++;
+              return Response('', 503);
+            }),
+          ),
+        ],
+      );
+      expect(
+        t.getCenter(find.text('Market')).dy,
+        lessThan(t.getCenter(find.text('Trash')).dy),
+      );
+      expect(requests, 0);
+      await t.tap(find.text('Market'));
+      await t.pumpAndSettle();
+      expect(find.byType(MarketScreen), findsOneWidget);
+      expect(requests, 1);
     });
   });
 

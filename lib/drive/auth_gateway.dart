@@ -20,6 +20,9 @@ class AuthAccount {
   final String email;
 }
 
+/// A Google ID token and the `sub` of the account it names.
+typedef IdToken = ({String token, String sub});
+
 /// The only door to the Google sign-in plugin, so widgets and state can be
 /// tested with a fake and plugin changes stay in one place.
 abstract interface class AuthGateway {
@@ -43,6 +46,12 @@ abstract interface class AuthGateway {
   /// failure throws, so it is not mistaken for a missing grant. Never
   /// stored or logged by the caller; asked again for every call.
   Future<String?> accessToken();
+
+  /// A Google ID token for the market server (audience = the web client ID) of
+  /// the signed-in account. Null means the person has to sign in again; a
+  /// plugin failure throws. [interactive] shows the account chooser. The caller
+  /// keeps it in memory only and never logs it.
+  Future<IdToken?> idToken({bool interactive = false});
 
   /// Ends the session. Notes on the device are not touched. Throws when the
   /// plugin fails; the caller still treats the session as ended.

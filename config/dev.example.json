@@ -1,4 +1,5 @@
 {
   "GOOGLE_SERVER_CLIENT_ID": "",
-  "PRIVACY_URL": ""
+  "PRIVACY_URL": "",
+  "MARKET_API_URL": ""
 }

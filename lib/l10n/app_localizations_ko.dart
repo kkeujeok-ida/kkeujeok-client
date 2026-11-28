@@ -2409,4 +2409,76 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get toolVisibilityLastPen => '펜 종류는 하나 이상 켜져 있어야 합니다';
+
+  @override
+  String get market => '마켓';
+
+  @override
+  String get marketWaking => '서버를 깨우는 중이에요. 1분쯤 걸려요';
+
+  @override
+  String get marketOffline => '인터넷에 연결되면 마켓을 열 수 있어요';
+
+  @override
+  String get marketError => '마켓을 열지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+
+  @override
+  String get marketLoginExpired => '로그인이 만료됐어요. 노트를 쓰는 계정으로 다시 로그인해 주세요.';
+
+  @override
+  String get marketTermsTitle => '마켓 약관 동의';
+
+  @override
+  String get marketTermsLicense =>
+      '받은 파일은 개인적으로 쓸 수 있고, 그것으로 만든 결과물은 자유롭게 쓸 수 있어요. 파일을 다시 배포하면 안 돼요.';
+
+  @override
+  String get marketTermsUpload => '나눌 권리가 있는 것만 올릴 수 있고, 올린 상품은 바로 공개돼요.';
+
+  @override
+  String get marketTermsData =>
+      '서버는 Google 계정 식별자, 이메일, 닉네임, 약관 동의, 마켓 활동, 올린 파일과 사진, 제목, 설명을 저장해요. 노트는 보내지 않아요.';
+
+  @override
+  String get marketTermsDelete =>
+      '삭제한 상품은 바로 숨겨지고 30일 뒤에 완전히 삭제돼요. 이미 받은 파일은 남아요.';
+
+  @override
+  String get marketTermsLink => '약관';
+
+  @override
+  String get marketTermsFull => '약관 전문';
+
+  @override
+  String get marketAgree => '동의';
+
+  @override
+  String get marketLinkFailed => '페이지를 열지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get marketEmpty => '상품 둘러보기는 아직 준비 중이에요.';
+
+  @override
+  String get marketProfile => '프로필 메뉴';
+
+  @override
+  String get marketNoNickname => '닉네임 없음';
+
+  @override
+  String get marketChangeNickname => '닉네임 바꾸기';
+
+  @override
+  String get marketNicknameLabel => '닉네임';
+
+  @override
+  String get marketNicknameBad => '글자, 숫자, _, - 로 2~20자를 써 주세요.';
+
+  @override
+  String get marketNicknameTaken => '이미 쓰는 닉네임이에요.';
+
+  @override
+  String get marketRateLimited => '너무 자주 바꿨어요. 잠시 뒤 다시 시도해 주세요.';
+
+  @override
+  String get marketSave => '저장';
 }

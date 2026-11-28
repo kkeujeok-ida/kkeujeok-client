@@ -66,6 +66,18 @@ class FakeAuthGateway implements AuthGateway {
   /// [accessToken] throws (a transient failure) instead of answering.
   bool tokenError = false;
 
+  /// What [idToken] answers, in order (the last repeats).
+  List<String?> idTokens = ['id-token'];
+  final Map<String, String> idSubs = {}; // the account of a token, if not sub-a
+  final List<bool> idTokenCalls = []; // the `interactive` of each call
+
+  @override
+  Future<IdToken?> idToken({bool interactive = false}) async {
+    idTokenCalls.add(interactive);
+    final t = idTokens.length > 1 ? idTokens.removeAt(0) : idTokens.first;
+    return t == null ? null : (token: t, sub: idSubs[t] ?? 'sub-a');
+  }
+
   @override
   Future<void> signOut() async {
     signOutCalls++;

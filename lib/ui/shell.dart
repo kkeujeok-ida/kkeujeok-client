@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
+import '../market/market_screen.dart';
 import 'folder_sidebar.dart';
 import 'library.dart';
 import 'settings.dart';
@@ -40,6 +41,12 @@ class _ShellState extends State<Shell> {
     nav.push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
   }
 
+  void _openMarket() {
+    final nav = Navigator.of(context);
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) nav.pop();
+    nav.push(MaterialPageRoute<void>(builder: (_) => const MarketScreen()));
+  }
+
   // The trash is a folder-like place of the library: the sidebar stays and
   // picking any folder leaves it (Story 23.2).
   bool _trashOpen = false;
@@ -69,6 +76,7 @@ class _ShellState extends State<Shell> {
       width: _sidebarWidth,
       color: sidebarColor,
       onSettings: _openSettings,
+      onMarket: _openMarket,
       onTrash: _openTrash,
       trashOpen: _trashOpen,
       onFolderSelected: _folderSelected,
@@ -103,6 +111,12 @@ class _ShellState extends State<Shell> {
                   onPressed: _openDrawer,
                 ),
                 const Spacer(),
+                IconButton(
+                  tooltip: l10n.market,
+                  constraints: _hitBox,
+                  icon: const Icon(Icons.storefront_outlined),
+                  onPressed: _openMarket,
+                ),
                 IconButton(
                   tooltip: l10n.trash,
                   constraints: _hitBox,
@@ -158,6 +172,7 @@ class _Sidebar extends StatelessWidget {
     required this.width,
     required this.color,
     required this.onSettings,
+    required this.onMarket,
     required this.onTrash,
     required this.trashOpen,
     required this.onFolderSelected,
@@ -166,6 +181,7 @@ class _Sidebar extends StatelessWidget {
   final double width;
   final Color color;
   final VoidCallback onSettings;
+  final VoidCallback onMarket;
   final VoidCallback onTrash;
   final bool trashOpen;
   final VoidCallback onFolderSelected;
@@ -197,71 +213,74 @@ class _Sidebar extends StatelessWidget {
                 hideSelection: trashOpen,
               ),
             ),
-            Semantics(
-              button: true,
-              label: l10n.trash,
-              excludeSemantics: true,
-              onTap: onTrash,
-              child: Material(
-                color: trashOpen
-                    ? theme.colorScheme.secondaryContainer
-                    : Colors.transparent,
-                child: InkWell(
-                  onTap: onTrash,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: KkjTokens.spacingHitMinAndroid,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KkjTokens.spacing4,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.delete_outline,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: KkjTokens.spacing3),
-                          Text(l10n.trash, style: theme.textTheme.bodyMedium),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            _SidebarItem(
+              icon: Icons.storefront_outlined,
+              label: l10n.market,
+              onTap: onMarket,
             ),
-            Semantics(
-              button: true,
+            _SidebarItem(
+              icon: Icons.delete_outline,
+              label: l10n.trash,
+              onTap: onTrash,
+              selected: trashOpen,
+            ),
+            _SidebarItem(
+              icon: Icons.settings_outlined,
               label: l10n.settings,
-              excludeSemantics: true,
               onTap: onSettings,
-              child: InkWell(
-                onTap: onSettings,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: KkjTokens.spacingHitMinAndroid,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: KkjTokens.spacing4,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.settings_outlined,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: KkjTokens.spacing3),
-                        Text(l10n.settings, style: theme.textTheme.bodyMedium),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
             ),
             const SizedBox(height: KkjTokens.spacing2),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  const _SidebarItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: selected
+            ? theme.colorScheme.secondaryContainer
+            : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: KkjTokens.spacingHitMinAndroid,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: KkjTokens.spacing4,
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: KkjTokens.spacing3),
+                  Text(label, style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
