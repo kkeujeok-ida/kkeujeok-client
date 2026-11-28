@@ -92,16 +92,18 @@ class PenToolbar extends StatefulWidget {
     this.laserSelected = false,
     this.laserKey,
     this.onLaser,
+    this.stickySelected = false,
+    this.onSticky,
     this.onImage,
   });
 
   /// Width of everything but the slot list: padding, grip, [+], the divider,
-  /// undo, redo, eraser, lasso, text, laser and image. These never shrink or fold
-  /// away.
-  static const fixedWidth = 413.0;
+  /// undo, redo, eraser, lasso, text, laser, sticky and image. These never
+  /// shrink or fold away.
+  static const fixedWidth = 447.0;
 
   /// The same for the vertical bar (the [+] is 34 tall, not 48).
-  static const fixedHeight = 399.0;
+  static const fixedHeight = 433.0;
 
   /// Length of one slot along a horizontal bar (tighter than the 48 dp cell
   /// the vertical bar is wide).
@@ -174,6 +176,10 @@ class PenToolbar extends StatefulWidget {
   final bool laserSelected;
   final GlobalKey? laserKey;
   final VoidCallback? onLaser;
+
+  /// [스티커 메모]: a tap picks the tool; it has no settings. Null disables it.
+  final bool stickySelected;
+  final VoidCallback? onSticky;
 
   /// [이미지]: opens the gallery / camera choice. Null disables it.
   final VoidCallback? onImage;
@@ -263,7 +269,8 @@ class _PenToolbarState extends State<PenToolbar> {
         !widget.textSelected &&
         !widget.shapeSelected &&
         !widget.fillSelected &&
-        !widget.laserSelected;
+        !widget.laserSelected &&
+        !widget.stickySelected;
     final selected = active && i == widget.selectedSlot;
     final color = _colorName(l10n, pen);
     final width = pen.width.toStringAsFixed(1);
@@ -574,6 +581,23 @@ class _PenToolbarState extends State<PenToolbar> {
               onPressed: widget.onLaser,
             ),
             IconButton(
+              tooltip: l10n.stickyTool,
+              isSelected: widget.stickySelected,
+              constraints: const BoxConstraints(
+                minWidth: _hit,
+                minHeight: _hit,
+              ),
+              disabledColor: Kk.colorInkDisabled,
+              style: _compact.copyWith(
+                backgroundColor: WidgetStatePropertyAll(
+                  widget.stickySelected ? Kk.colorAccentSoft : null,
+                ),
+              ),
+              iconSize: _icon,
+              icon: const Icon(Icons.sticky_note_2_outlined),
+              onPressed: widget.onSticky,
+            ),
+            IconButton(
               tooltip: l10n.imageTool,
               constraints: const BoxConstraints(
                 minWidth: _hit,
@@ -612,6 +636,7 @@ String penColorName(AppLocalizations l10n, String key) => switch (key) {
   'purple' => l10n.colorPurple,
   'pink' => l10n.colorPink,
   'brown' => l10n.colorBrown,
+  'white' => l10n.colorWhite,
   'sky' => l10n.colorSky,
   'lavender' => l10n.colorLavender,
   _ => l10n.colorCustom,

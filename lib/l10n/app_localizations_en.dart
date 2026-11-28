@@ -963,6 +963,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get eyedropperTool => 'Eyedropper';
 
   @override
+  String get stickyTool => 'Sticky note';
+
+  @override
+  String get stickyOptions => 'Sticky note options';
+
+  @override
+  String get stickyDelete => 'Delete sticky note';
+
+  @override
+  String get colorWhite => 'White';
+
+  @override
   String get laserTool => 'Laser pointer';
 
   @override

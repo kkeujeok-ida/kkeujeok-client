@@ -1766,6 +1766,30 @@ abstract class AppLocalizations {
   /// **'Eyedropper'**
   String get eyedropperTool;
 
+  /// No description provided for @stickyTool.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky note'**
+  String get stickyTool;
+
+  /// No description provided for @stickyOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sticky note options'**
+  String get stickyOptions;
+
+  /// No description provided for @stickyDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete sticky note'**
+  String get stickyDelete;
+
+  /// No description provided for @colorWhite.
+  ///
+  /// In en, this message translates to:
+  /// **'White'**
+  String get colorWhite;
+
   /// No description provided for @laserTool.
   ///
   /// In en, this message translates to:

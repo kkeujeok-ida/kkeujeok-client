@@ -43,6 +43,7 @@ import '../model/pen_only.dart';
 import '../model/layers.dart';
 import '../model/select.dart';
 import '../model/shape.dart';
+import '../model/sticky.dart';
 import '../model/tape_hit.dart';
 import '../model/straighten.dart';
 import '../model/text_layout.dart';
@@ -68,6 +69,7 @@ import 'conflict_sheet.dart';
 import 'page_overview.dart';
 import 'dock_dialog.dart';
 import 'eraser_dialog.dart';
+import 'sticky_dialog.dart';
 import 'laser.dart';
 import 'fill_dialog.dart';
 import 'layer_panel.dart';
@@ -133,7 +135,29 @@ bool _stylusSeen = false;
 @visibleForTesting
 void resetStylusSeen() => _stylusSeen = false;
 
-enum _Tool { pen, lasso, text, eraser, shape, fill, pick, laser }
+enum _Tool { pen, lasso, text, eraser, shape, fill, pick, laser, sticky }
+
+/// A press on a sticky's band, corner or ⋯ (spec/sticky.md): [from] and
+/// [screen] are the press (document, screen), [rect] the place shown now.
+class _StickyDrag {
+  _StickyDrag(this.pageId, this.sticky, this.part, this.from, this.screen)
+    : rect = stickyRect(sticky);
+
+  final String pageId;
+  final Map<String, dynamic> sticky;
+  final StickyPart part;
+  final Offset from, screen;
+  Rect rect;
+  bool moved = false;
+
+  Map<String, dynamic> get shown => {
+    ...sticky,
+    'x': rect.left,
+    'y': rect.top,
+    'width': rect.width,
+    'height': rect.height,
+  };
+}
 
 enum _XKind { move, scale, rotate, width, reshape }
 
@@ -211,6 +235,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         !_erasing &&
         !_lassoing &&
         _xf == null &&
+        _sd == null &&
         _selPinchPreview() == null) {
       return;
     }
@@ -666,11 +691,188 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         : {..._openTapes, id},
   );
 
+  // ---- sticky notes (spec/sticky.md) -------------------------------------
+
+  _StickyDrag? _sd;
+
+  /// The sticky part under a document point, with its page.
+  ({int page, Map<String, dynamic> sticky, StickyPart part})? _stickyAt(
+    Offset doc,
+  ) {
+    final slack = stickyHitPx / _vp!.scale;
+    final rects = _geometry().rects;
+    for (var i = 0; i < _pages.length; i++) {
+      if (!rects[i].inflate(slack).contains(doc)) continue;
+      final hit = stickyHit(
+        _pages[i]['elements'] as List,
+        doc - rects[i].topLeft,
+        slack,
+      );
+      if (hit != null) return (page: i, sticky: hit.sticky, part: hit.part);
+    }
+    return null;
+  }
+
+  bool _stickyCovered(Offset doc) {
+    final i = _pageAt(doc);
+    return i >= 0 &&
+        stickyCovers(
+          _pages[i]['elements'] as List,
+          doc - _geometry().rects[i].topLeft,
+        );
+  }
+
+  /// Takes a press on a band, corner or ⋯: the tool does not get it.
+  bool _beginSticky(PointerDownEvent e, Offset doc) {
+    if (_tool == _Tool.laser || _tool == _Tool.lasso || _pointer != null) {
+      return false;
+    }
+    final hit = _stickyAt(doc);
+    if (hit == null || hit.part == StickyPart.body) return false;
+    final pageId = _pages[hit.page]['id'] as String;
+    if (!_canEditPage(pageId)) return false;
+    _tapeTap = null;
+    _pointer = e.pointer;
+    _strokePageId = pageId;
+    _sd = _StickyDrag(pageId, hit.sticky, hit.part, doc, e.localPosition);
+    _tick.value++;
+    return true;
+  }
+
+  void _moveSticky(Offset local) {
+    final d = _sd!;
+    // A tap with a little jitter changes nothing.
+    d.moved = d.moved || (local - d.screen).distance > 4;
+    final i = _pages.indexWhere((p) => p['id'] == d.pageId);
+    if (!d.moved || i < 0) return;
+    d.rect = stickyDrag(
+      stickyRect(d.sticky),
+      d.part,
+      _vp!.toPage(local) - d.from,
+      (_pages[i]['width'] as num).toDouble(),
+      (_pages[i]['height'] as num).toDouble(),
+    );
+    _tick.value++;
+  }
+
+  void _finishSticky(Offset local) {
+    _moveSticky(local);
+    final d = _sd!;
+    _discardStroke();
+    if (_mode == _Mode.pen || _mode == _Mode.touchStroke) _mode = _Mode.none;
+    final id = d.sticky['id'] as String;
+    if (d.part == StickyPart.more) {
+      if (!d.moved) unawaited(_stickyMenu(d.pageId, id));
+    } else if (d.rect != stickyRect(d.sticky)) {
+      _stickyOp({
+        'op': 'editSticky',
+        'pageId': d.pageId,
+        'stickyId': id,
+        'x': d.rect.left,
+        'y': d.rect.top,
+        'width': d.rect.width,
+        'height': d.rect.height,
+      });
+    }
+  }
+
+  /// One undoable sticky operation; false when nothing was done.
+  bool _stickyOp(Map<String, dynamic> op) {
+    if (!mounted || _leaving || !_canEditPage(op['pageId'] as String)) {
+      return false;
+    }
+    final err = _history.doOp(op, _ctx());
+    if (err == 'pageReadOnly') {
+      _blocked();
+    } else if (err != null && err != 'stickyNotFound') {
+      _snack(AppLocalizations.of(context).strokeNotAdded);
+    }
+    setState(() {});
+    _tick.value++;
+    if (err == null) _commit();
+    return err == null;
+  }
+
+  void _createSticky(String pageId, Offset doc) {
+    final i = _pages.indexWhere((p) => p['id'] == pageId);
+    if (i < 0) return;
+    final r = stickyCreateAt(
+      doc - _geometry().rects[i].topLeft,
+      (_pages[i]['width'] as num).toDouble(),
+      (_pages[i]['height'] as num).toDouble(),
+    );
+    _stickyOp({
+      'op': 'createSticky',
+      'pageId': pageId,
+      'sticky': {
+        'id': newId(),
+        'type': 'sticky',
+        'x': r.left,
+        'y': r.top,
+        'width': r.width,
+        'height': r.height,
+        'color': stickyDefaultColor,
+        'elements': <dynamic>[],
+      },
+    });
+  }
+
+  Map? _storedSticky(String pageId, String id) {
+    for (final e in (_pageById(pageId)?['elements'] as List?) ?? const []) {
+      if ((e as Map)['id'] == id && isValidSticky(e)) return e;
+    }
+    return null;
+  }
+
+  /// The ⋯ bubble: colors and delete.
+  Future<void> _stickyMenu(String pageId, String id) async {
+    final s = _storedSticky(pageId, id);
+    if (s == null ||
+        _leaving ||
+        _tool == _Tool.laser ||
+        _tool == _Tool.lasso ||
+        !_canEditPage(pageId)) {
+      return;
+    }
+    PenBubbleAnchor anchor() {
+      final now = _storedSticky(pageId, id);
+      final i = _pages.indexWhere((p) => p['id'] == pageId);
+      final at = now == null || i < 0
+          ? _size.center(Offset.zero)
+          : _vp!.offset +
+                (_geometry().rects[i].topLeft +
+                        stickyMoreCenter(stickyRect(now))) *
+                    _vp!.scale;
+      final r = Rect.fromCircle(center: at, radius: stickyHitPx);
+      return PenBubbleAnchor(r, r, vertical: false);
+    }
+
+    await showDialog<void>(
+      context: context,
+      useSafeArea: false,
+      builder: (_) => StickyDialog(
+        anchor: anchor,
+        color: s['color'] as String,
+        onColor: (c) => _stickyOp({
+          'op': 'editSticky',
+          'pageId': pageId,
+          'stickyId': id,
+          'color': c,
+        }),
+        onDelete: () => _stickyOp({
+          'op': 'removeStroke',
+          'pageId': pageId,
+          'strokeId': id,
+        }),
+      ),
+    );
+  }
+
   /// The topmost tape under a screen point, or null.
   String? _tapeUnder(Offset local) {
     final doc = _vp!.toPage(local);
     final at = _pageAt(doc);
-    if (at < 0) return null;
+    if (at < 0 || _stickyCovered(doc)) return null;
     final o = _geometry().rects[at].topLeft;
     final p = doc - o;
     return tapeAt(_pages[at]['elements'] as List, (p.dx, p.dy));
@@ -1648,8 +1850,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _Tool.fill => ('fill', ref.watch(fillColorProvider), null),
       _Tool.lasso => ('lasso', pen.color, null),
       _Tool.pick => ('pick', pen.color, null),
-      // Not reachable with the puck: it has no laser item.
-      _Tool.laser => ('lasso', pen.color, null),
+      // Not reachable with the puck: it has no laser or sticky item.
+      _Tool.laser || _Tool.sticky => ('lasso', pen.color, null),
     };
     final opacity = _tool == _Tool.pen
         ? brushResolve(pen.tool, pen.brush).opacity
@@ -3803,7 +4005,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   // While erasing nothing is drawn live: the struck strokes show translucent
   // (see [_erasePreview]) and go away on up.
-  Map<String, dynamic>? _live() => _pointer == null || _erasing
+  Map<String, dynamic>? _live() => _pointer == null || _erasing || _sd != null
       ? null
       : _shaping
       ? _shapeLive()
@@ -4228,6 +4430,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         _tool == _Tool.lasso ||
             _tool == _Tool.eraser ||
             _tool == _Tool.laser ||
+            _tool == _Tool.sticky ||
             !(e.kind == PointerDeviceKind.touch ||
                 e.kind == PointerDeviceKind.stylus ||
                 e.kind == PointerDeviceKind.mouse)
@@ -4284,6 +4487,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         _firstDown = e.timeStamp;
         final p = _vp!.toPage(e.localPosition);
         final at = _pageAt(p);
+        // A finger works a sticky's handles in pen only mode too.
+        if (_beginSticky(e, p)) {
+          _mode = _Mode.touchStroke;
+          return;
+        }
         if (_beginXform(e)) {
           _mode = _Mode.ignored;
           setState(() {});
@@ -4295,7 +4503,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                 _tool == _Tool.text ||
                 _tool == _Tool.fill ||
                 _tool == _Tool.pick ||
-                _tool == _Tool.laser) &&
+                _tool == _Tool.laser ||
+                _tool == _Tool.sticky) &&
             // The laser points outside the pages too.
             (at >= 0 || _tool == _Tool.laser)) {
           _mode = _Mode.touchStroke;
@@ -4791,12 +5000,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     _discardStroke();
     _mode = _Mode.none;
+    final p = _vp!.toPage(e.localPosition);
+    if (_beginSticky(e, p)) {
+      _mode = _Mode.pen;
+      return;
+    }
     if (_beginXform(e)) {
       _mode = _Mode.pen;
       setState(() {});
       return;
     }
-    final p = _vp!.toPage(e.localPosition);
     final at = _pageAt(p);
     if (at < 0 && _tool != _Tool.laser) {
       if (_tool == _Tool.lasso) _clearSelection(); // a tap in the margin
@@ -4843,13 +5056,18 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         e.kind == PointerDeviceKind.invertedStylus ||
         (e.kind == PointerDeviceKind.stylus &&
             e.buttons & (kPrimaryStylusButton | kSecondaryStylusButton) != 0);
-    if (_tool == _Tool.text || (_tool == _Tool.fill && !stylusErase)) {
-      // A tap on a blank spot makes a box (or fills) when the press ends.
-      _textTap = (
-        pointer: e.pointer,
-        pageId: target['id'] as String,
-        page: doc,
-      );
+    if (_tool == _Tool.text ||
+        _tool == _Tool.sticky ||
+        (_tool == _Tool.fill && !stylusErase)) {
+      // A tap on a blank spot makes a box or a sticky (or fills) when the
+      // press ends. On a sticky it does nothing.
+      if (!_stickyCovered(doc)) {
+        _textTap = (
+          pointer: e.pointer,
+          pageId: target['id'] as String,
+          page: doc,
+        );
+      }
       if (_mode == _Mode.touchStroke) _mode = _Mode.touchIdle;
       return;
     }
@@ -4999,6 +5217,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _lassoPts.clear();
     final dragged = _xf != null;
     _xf = null;
+    _sd = null;
     if (dragged && mounted) setState(() {});
     _tick.value++;
     _strokeEnded(null);
@@ -5299,6 +5518,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       return;
     }
     if (e.pointer != _pointer) return;
+    if (_sd != null) {
+      _moveSticky(e.localPosition);
+      return;
+    }
     if (_xf != null) {
       _xf!.last = e.localPosition;
       _tick.value++;
@@ -5385,7 +5608,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (tt != null && tt.pointer == e.pointer) {
       _textTap = null;
       if (tapped && !_leaving) {
-        if (_tool == _Tool.fill) {
+        if (_tool == _Tool.sticky) {
+          _createSticky(tt.pageId, tt.page);
+        } else if (_tool == _Tool.fill) {
           unawaited(_fillTapped(tt));
         } else {
           _textTapped(tt);
@@ -5397,6 +5622,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       _laser.up();
     }
     if (!_leaving && vp != null && e.pointer == _pointer) {
+      if (_sd != null) {
+        _finishSticky(e.localPosition);
+        _release(e.pointer);
+        return;
+      }
       if (_xf != null) {
         _finishXform(e.localPosition);
         _release(e.pointer);
@@ -5449,6 +5679,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
           tool: _tool.name,
           onTarget:
               _xf != null ||
+              _sd != null ||
+              _stickyCovered(_vp!.toPage(_tapAt)) ||
               _tapeUnder(_tapAt) != null ||
               _textTap?.pointer == e.pointer ||
               _textAtDoc(_vp!.toPage(_tapAt)) != null,
@@ -5501,7 +5733,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     if (e.pointer == _laser.pointer) _laser.cancel();
     if (e.pointer == _pointer) {
-      e.kind == PointerDeviceKind.touch || _lassoing || _erasing || _xf != null
+      e.kind == PointerDeviceKind.touch ||
+              _lassoing ||
+              _erasing ||
+              _xf != null ||
+              _sd != null
           ? _discardStroke() // a cancelled finger leaves no ink
           : _finish();
     }
@@ -5528,7 +5764,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   /// Ends the stroke with the points so far (also for a cancel).
   void _finish() {
     if (_pointer == null) return;
-    if (_xf != null) {
+    if (_xf != null || _sd != null) {
       _discardStroke(); // leaving mid-drag: no half-done change
       return;
     }
@@ -5624,7 +5860,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final vp = _vp;
     final doc = vp?.toPage(local);
     final i = doc == null ? -1 : _pageAt(doc);
-    if (doc == null || i < 0) {
+    if (doc == null || i < 0 || _stickyCovered(doc)) {
       _clearSelection();
       return;
     }
@@ -5685,7 +5921,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       ]);
     } else {
       final p = _lassoPts.first - _origin;
-      final hit = selectTap(els, (p.dx, p.dy), 6);
+      final hit = _stickyCovered(_lassoPts.first)
+          ? null
+          : selectTap(els, (p.dx, p.dy), 6);
       ids = hit == null ? [] : [hit];
     }
     _pointer = null;
@@ -5922,6 +6160,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                                 open: l10n.tapeOpenSemantics,
                               ),
                               onTapeTap: _toggleTape,
+                              stickyDraft: () =>
+                                  _sd?.pageId == id ? _sd!.shown : null,
+                              stickyMenuLabel: l10n.stickyOptions,
+                              onStickyMenu: _canEditPage(id)
+                                  ? (sid) => _stickyMenu(id, sid)
+                                  : null,
                               part: PaintPart.base,
                               repaint: _baseTick,
                             ),
@@ -5965,6 +6209,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                                   open: l10n.tapeOpenSemantics,
                                 ),
                                 onTapeTap: _toggleTape,
+                                stickyDraft: () =>
+                                    _sd?.pageId == id ? _sd!.shown : null,
+                                stickyMenuLabel: l10n.stickyOptions,
+                                onStickyMenu: _canEditPage(id)
+                                    ? (sid) => _stickyMenu(id, sid)
+                                    : null,
                                 part: PaintPart.live,
                               ),
                               _tick,
@@ -6005,6 +6255,12 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                             open: l10n.tapeOpenSemantics,
                           ),
                           onTapeTap: _toggleTape,
+                          stickyDraft: () =>
+                              _sd?.pageId == id ? _sd!.shown : null,
+                          stickyMenuLabel: l10n.stickyOptions,
+                          onStickyMenu: _canEditPage(id)
+                              ? (sid) => _stickyMenu(id, sid)
+                              : null,
                           repaint: _tick,
                         ),
                       ),
@@ -6623,6 +6879,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       laserSelected: _tool == _Tool.laser,
                       laserKey: _laserBtn,
                       onLaser: _laserTap,
+                      stickySelected: _tool == _Tool.sticky,
+                      onSticky: readOnly || receiving || locked
+                          ? null
+                          : () => _setTool(_Tool.sticky),
                       slotFocus: _slotFocus,
                       canUndo: !readOnly && !locked && _history.undoDepth > 0,
                       canRedo: !readOnly && !locked && _history.redoDepth > 0,

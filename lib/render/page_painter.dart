@@ -1,7 +1,7 @@
 import 'dart:convert' show jsonEncode;
 import 'dart:math' as math;
 import 'dart:typed_data' show Float64List;
-import 'dart:ui' as ui show Gradient, Image, ImageShader;
+import 'dart:ui' as ui show ClipOp, Gradient, Image, ImageShader;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -11,10 +11,12 @@ import '../model/brush_advanced.dart';
 import '../model/curve.dart' show opacityPressureCurve;
 import '../model/invert.dart';
 import '../model/layers.dart';
-import '../model/note.dart' show effectivePaper, isCustomBackground;
+import '../model/note.dart'
+    show effectivePaper, isCustomBackground, isValidSticky;
 import '../model/pressure_curve.dart';
 import '../model/shape.dart' show shapeRings;
 import '../model/smooth.dart';
+import '../model/sticky.dart';
 import '../ui/kk.dart';
 import 'asset_images.dart';
 import 'brush_assets.dart';
@@ -1160,6 +1162,9 @@ class PagePainter extends CustomPainter {
     this.part = PaintPart.all,
     this.tapeLabels,
     this.onTapeTap,
+    this.stickyDraft,
+    this.stickyMenuLabel,
+    this.onStickyMenu,
     bool? invert,
     Listenable? repaint,
   }) : invert = invert ?? Kk.allDark,
@@ -1217,6 +1222,13 @@ class PagePainter extends CustomPainter {
   final ({String closed, String open})? tapeLabels;
   final void Function(String id)? onTapeTap;
 
+  /// The sticky being moved or resized as it reads now: drawn in its place.
+  final Map<String, dynamic>? Function()? stickyDraft;
+
+  /// Semantics of a sticky's ⋯ button; null gives it no node.
+  final String? stickyMenuLabel;
+  final void Function(String id)? onStickyMenu;
+
   Map<String, dynamic>? _bg; // page is fixed for this painter
 
   @override
@@ -1237,11 +1249,12 @@ class PagePainter extends CustomPainter {
       ..scale(vp.scale)
       ..clipRect(Rect.fromLTWH(0, 0, w, h));
 
-    final inv = invert && pageInverts(page);
+    var inv = invert && pageInverts(page);
     _darkPaper = !isPdfBackground(page['background']) &&
         !isCustomBackground(page['background']) &&
         effectivePaper(page['paper']) == 'black';
     if (part == PaintPart.live) {
+      _clipOffStickies(canvas);
       _paintLive(canvas, inv);
       canvas.restore();
       return;
@@ -1485,9 +1498,95 @@ class PagePainter extends CustomPainter {
     }
     final d = draft?.call();
     if (d != null && drawableText(d)) paintTextBox(canvas, d, invert: inv);
+    // Above every layer, in array order. A sticky is never inverted, so its
+    // content is not either.
+    final pageInv = inv, pageDark = _darkPaper;
+    inv = false;
+    _darkPaper = false;
+    for (final s in _stickies()) {
+      final r = stickyRect(s);
+      _paintStickyBase(canvas, r, parseColor(s['color']));
+      canvas
+        ..save()
+        ..clipRect(r)
+        ..translate(r.left, r.top);
+      for (final k in s['elements'] as List) {
+        if (drawableStroke(k) || drawableText(k)) paintOne(k);
+      }
+      canvas.restore();
+      _paintStickyControls(canvas, r);
+    }
+    inv = pageInv;
+    _darkPaper = pageDark;
     cache.keepOnly(ids);
-    if (part != PaintPart.base) _paintLive(canvas, inv);
+    if (part != PaintPart.base) {
+      _clipOffStickies(canvas);
+      _paintLive(canvas, inv);
+    }
     canvas.restore();
+  }
+
+  /// The well-formed stickies as shown now.
+  List<Map<String, dynamic>> _stickies() {
+    final d = stickyDraft?.call();
+    return [
+      for (final e in page['elements'] as List)
+        if (isValidSticky(e))
+          d != null && d['id'] == (e as Map)['id']
+              ? d
+              : e as Map<String, dynamic>,
+    ];
+  }
+
+  // The stroke being drawn goes under the stickies, like the stored one.
+  void _clipOffStickies(Canvas canvas) {
+    for (final s in _stickies()) {
+      canvas.clipRect(stickyRect(s), clipOp: ui.ClipOp.difference);
+    }
+  }
+
+  static void _paintStickyBase(Canvas c, Rect r, Color color) {
+    c
+      ..drawRect(r, Paint()..color = color)
+      ..drawRect(
+        Rect.fromLTWH(r.left, r.top, r.width, stickyBand),
+        Paint()..color = const Color(0x14000000),
+      );
+  }
+
+  static void _paintStickyControls(Canvas c, Rect r) {
+    final more = stickyMoreCenter(r);
+    c.drawCircle(more, 8, Paint()..color = const Color(0x1A000000));
+    final dot = Paint()..color = const Color(0x8C000000);
+    for (final dx in const [-4.0, 0.0, 4.0]) {
+      c.drawCircle(more.translate(dx, 0), 1.2, dot);
+    }
+    final mark = Paint()
+      ..color = const Color(0x59000000)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    for (final (x, y, sx, sy) in [
+      (r.left, r.top, 1.0, 1.0),
+      (r.right, r.top, -1.0, 1.0),
+      (r.left, r.bottom, 1.0, -1.0),
+      (r.right, r.bottom, -1.0, -1.0),
+    ]) {
+      final cx = x + 3 * sx, cy = y + 3 * sy;
+      c.drawPath(
+        Path()
+          ..moveTo(cx + 8 * sx, cy)
+          ..lineTo(cx, cy)
+          ..lineTo(cx, cy + 8 * sy),
+        mark,
+      );
+    }
+    c.drawRect(
+      r,
+      Paint()
+        ..color = const Color(0x33000000)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1,
+    );
   }
 
   /// The stroke being drawn, built from [LiveCache]; clears the cache when
@@ -1561,6 +1660,23 @@ class PagePainter extends CustomPainter {
           if (!(w.isFinite && h.isFinite && w > 0 && h > 0)) return const [];
           final vp = viewport ?? PageViewport.fit(size, w, h, EdgeInsets.zero);
           return [
+            if (onStickyMenu != null)
+              for (final s in _stickies())
+                CustomPainterSemantics(
+                  key: ValueKey(s['id']),
+                  rect: Rect.fromCircle(
+                    center:
+                        vp.offset +
+                        stickyMoreCenter(stickyRect(s)) * vp.scale,
+                    radius: stickyHitPx,
+                  ),
+                  properties: SemanticsProperties(
+                    button: true,
+                    label: stickyMenuLabel,
+                    textDirection: TextDirection.ltr,
+                    onTap: () => onStickyMenu!(s['id'] as String),
+                  ),
+                ),
             for (final e in page['elements'] as List)
               if (drawableImage(e))
                 () {

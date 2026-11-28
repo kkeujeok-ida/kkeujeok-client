@@ -905,6 +905,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get eyedropperTool => '스포이트';
 
   @override
+  String get stickyTool => '스티커 메모';
+
+  @override
+  String get stickyOptions => '스티커 메모 옵션';
+
+  @override
+  String get stickyDelete => '스티커 메모 삭제';
+
+  @override
+  String get colorWhite => '흰색';
+
+  @override
   String get laserTool => '레이저 포인터';
 
   @override
