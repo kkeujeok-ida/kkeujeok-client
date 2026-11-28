@@ -318,7 +318,7 @@ Map<String, dynamic> exportPlan(
       final children = <Map<String, dynamic>>[];
       for (final k in (s['elements'] as List).cast<Map<String, dynamic>>()) {
         // strokes and text boxes only; one wholly outside the note is left out
-        if ((k['type'] == 'stroke' || k['type'] == 'text') &&
+        if ((isValidStroke(k) || k['type'] == 'text') &&
             _visible(k, s['width'] as num, s['height'] as num)) {
           add(k, children);
         }
