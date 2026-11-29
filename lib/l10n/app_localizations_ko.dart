@@ -2424,6 +2424,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get toolVisibilityLastPen => '펜 종류는 하나 이상 켜져 있어야 합니다';
 
   @override
+  String get paperVisibilityTitle => '속지 켜고 끄기';
+
+  @override
+  String get coverVisibilityTitle => '표지 켜고 끄기';
+
+  @override
   String get market => '마켓';
 
   @override

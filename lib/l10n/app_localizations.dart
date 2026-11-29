@@ -4502,6 +4502,18 @@ abstract class AppLocalizations {
   /// **'At least one pen kind stays on'**
   String get toolVisibilityLastPen;
 
+  /// No description provided for @paperVisibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide page backgrounds'**
+  String get paperVisibilityTitle;
+
+  /// No description provided for @coverVisibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide covers'**
+  String get coverVisibilityTitle;
+
   /// No description provided for @market.
   ///
   /// In en, this message translates to:

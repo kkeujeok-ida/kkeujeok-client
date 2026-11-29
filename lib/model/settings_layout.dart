@@ -21,6 +21,8 @@ const _sections = <(String, List<String>)>[
       'visibleTools',
       'penPalette',
       'toolVisibility',
+      'paperVisibility',
+      'coverVisibility',
       'noteDock',
       'canvasDock',
       'puckDwell',

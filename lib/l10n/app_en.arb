@@ -1374,6 +1374,8 @@
   "@puckItemUnavailable": {"placeholders": {"name": {"type": "String"}}},
   "toolVisibilityTitle": "Show or hide tools",
   "toolVisibilityLastPen": "At least one pen kind stays on",
+  "paperVisibilityTitle": "Show or hide page backgrounds",
+  "coverVisibilityTitle": "Show or hide covers",
   "market": "Market",
   "marketWaking": "Waking the server. This takes about a minute.",
   "marketOffline": "The market opens when you are online.",

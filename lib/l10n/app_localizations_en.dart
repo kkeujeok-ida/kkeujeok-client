@@ -2530,6 +2530,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolVisibilityLastPen => 'At least one pen kind stays on';
 
   @override
+  String get paperVisibilityTitle => 'Show or hide page backgrounds';
+
+  @override
+  String get coverVisibilityTitle => 'Show or hide covers';
+
+  @override
   String get market => 'Market';
 
   @override

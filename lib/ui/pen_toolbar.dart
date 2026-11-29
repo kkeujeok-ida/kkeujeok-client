@@ -15,6 +15,7 @@ import '../model/brush.dart';
 import '../model/brush_advanced.dart';
 import '../model/eraser.dart';
 import '../model/pen.dart';
+import '../model/tool_icon.dart';
 import '../model/pen_palette.dart';
 import '../model/shape.dart' show shapeKinds;
 import '../model/tool_visibility.dart';
@@ -788,7 +789,7 @@ class _DashPainter extends CustomPainter {
   bool shouldRepaint(_DashPainter old) => old.on != on;
 }
 
-class _PenSlot extends StatelessWidget {
+class _PenSlot extends ConsumerWidget {
   const _PenSlot({
     required this.pen,
     required this.selected,
@@ -808,7 +809,11 @@ class _PenSlot extends StatelessWidget {
   static const _edge = -3.0; // an unselected nib's start past the dock edge
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mine = slotBrush(
+      ref.watch(libraryRecordsProvider).value ?? const [],
+      pen,
+    );
     final icon = penIcon(
       pen.tool,
       pen.color,
@@ -822,6 +827,7 @@ class _PenSlot extends StatelessWidget {
         Theme.of(context).colorScheme.onSurface,
         body: parseColor(icon.bodyColor),
         grain: icon.grain,
+        custom: mine?.icon,
       ),
     );
     // Straight-line drawing is on: a ruler drawn in the nib's own frame, glued
@@ -1126,10 +1132,10 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
     final off = ref.watch(toolsOffProvider);
     final kindsOn = enabledPens(off);
     // A brush of a kind that is off would hide the slot, like a preset.
+    final records = ref.watch(libraryRecordsProvider).value ?? const [];
+    final mine = isShape ? null : slotBrush(records, pen);
     final received = [
-      for (final b in receivedBrushes(
-        ref.watch(libraryRecordsProvider).value ?? const [],
-      ))
+      for (final b in receivedBrushes(records))
         if (!off.contains(b.id) && kindsOn.contains(b.preset.tool)) b,
     ];
     final canDelete = slots.length > 1;
@@ -1192,7 +1198,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
     ];
 
     Widget switchButton(String tool, String text) {
-      final active = pen.tool == tool;
+      final active = mine == null && pen.tool == tool;
       return Expanded(
         child: Semantics(
           button: true,
@@ -1219,6 +1225,40 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                       theme.colorScheme.onSurface,
                     ),
                   ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Icon only, like the kinds; the name is semantics.
+    Widget receivedButton(ReceivedBrush b) {
+      final active = mine?.id == b.id;
+      void pickIt() => notifier.pickReceived(i, b.preset);
+      return Semantics(
+        button: true,
+        inMutuallyExclusiveGroup: true,
+        checked: active,
+        label: b.name,
+        onTap: pickIt,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: b.name,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
+            onTap: pickIt,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: active ? Kk.colorAccentSoft : null,
+                borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
+              ),
+              child: SizedBox(
+                width: _cell,
+                height: _cell,
+                child: Center(
+                  child: ReceivedBrushIcon(b, theme.colorScheme.onSurface),
                 ),
               ),
             ),
@@ -1314,21 +1354,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                 if (!isShape && received.isNotEmpty)
                   Wrap(
                     spacing: KkjTokens.spacing2,
-                    children: [
-                      for (final b in received)
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(0, _cell),
-                            foregroundColor: theme.colorScheme.onSurface,
-                          ),
-                          icon: ReceivedBrushIcon(
-                            b,
-                            theme.colorScheme.onSurface,
-                          ),
-                          label: Text(b.name),
-                          onPressed: () => notifier.applyPreset(i, b.preset),
-                        ),
-                    ],
+                    children: [for (final b in received) receivedButton(b)],
                   ),
                 const SizedBox(height: KkjTokens.spacing3),
                 Row(
@@ -1337,7 +1363,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                       Semantics(
                         header: true,
                         child: Text(
-                          _kindName(l10n, pen.tool),
+                          mine?.name ?? _kindName(l10n, pen.tool),
                           style: theme.textTheme.titleMedium,
                         ),
                       ),
@@ -2083,7 +2109,7 @@ String puckToolName(AppLocalizations l10n, String tool) => switch (tool) {
 
 /// The 24 dp glyph of a puck [tool] (see [puckToolName]) in [color]: the
 /// outline only, so it reads on any fill (spec/toolbar-draw.md "Look").
-Widget puckGlyph(String tool, Color color) {
+Widget puckGlyph(String tool, Color color, [ToolIcon? custom]) {
   Widget paint(String id) => CustomPaint(
     size: const Size.square(24),
     painter: ToolIconPainter(id, color),
@@ -2100,7 +2126,11 @@ Widget puckGlyph(String tool, Color color) {
     'sticky' => Icon(Icons.sticky_note_2_outlined, size: 24, color: color),
     _ => CustomPaint(
       size: const Size(24 * 24 / 36, 24),
-      painter: ToolIconPainter(penIcon(tool, '#000000', 1).silhouette, color),
+      painter: ToolIconPainter(
+        penIcon(tool, '#000000', 1).silhouette,
+        color,
+        custom: custom,
+      ),
     ),
   };
 }

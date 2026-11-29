@@ -56,6 +56,16 @@ ReceivedBrush _brush(Map<String, Object?> r) {
   );
 }
 
+/// The received brush a pen slot holds; null for a built-in kind or a removed
+/// record.
+ReceivedBrush? slotBrush(List<Map<String, Object?>> records, Pen pen) {
+  if (pen.market == null) return null;
+  for (final b in receivedBrushes(records)) {
+    if (b.id == pen.market && b.preset.tool == pen.tool) return b;
+  }
+  return null;
+}
+
 /// The received papers or covers a picker adds after the device's [mine].
 List<({String hash, String name})> receivedImages(
   List<Map<String, Object?>> records,

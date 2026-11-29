@@ -9,6 +9,7 @@ import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/note.dart';
 import '../model/note_title.dart';
+import '../model/tool_visibility.dart' show artShown;
 import '../storage/user_assets.dart';
 import 'choice_row.dart';
 import 'custom_assets.dart';
@@ -77,7 +78,9 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
   void initState() {
     super.initState();
     final d = ref.read(newNoteDefaultsStoreProvider).read();
-    _background = d.background;
+    _background = artShown(ref.read(toolsOffProvider), 'paper', d.background)
+        ? d.background
+        : 'plain';
     _orientation = d.orientation;
     _paper = d.paper;
   }
@@ -142,6 +145,7 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
       'black': l10n.paperBlack,
     };
     final landscape = _orientation == 'landscape';
+    final off = ref.watch(toolsOffProvider);
     final myPapers =
         ref.watch(userAssetListProvider(CustomKind.paper)).value ??
         const <UserAsset>[];
@@ -227,57 +231,77 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
                           }
                         }),
                         for (final e in backgrounds.entries)
-                          ChoiceItem(
-                            id: e.key,
-                            name: e.value,
-                            art: PaperPreview(
-                              kind: e.key,
-                              paper: _paper,
-                              landscape: landscape,
+                          if (artShown(
+                            off,
+                            'paper',
+                            e.key,
+                            _background == e.key,
+                          ))
+                            ChoiceItem(
+                              id: e.key,
+                              name: e.value,
+                              art: PaperPreview(
+                                kind: e.key,
+                                paper: _paper,
+                                landscape: landscape,
+                              ),
+                              selected:
+                                  _customPaper == null && _background == e.key,
+                              onTap: () => setState(() {
+                                _background = e.key;
+                                _customPaper = null;
+                              }),
                             ),
-                            selected:
-                                _customPaper == null && _background == e.key,
-                            onTap: () => setState(() {
-                              _background = e.key;
-                              _customPaper = null;
-                            }),
-                          ),
                         for (final (i, a) in myPapers.indexed)
-                          ChoiceItem(
-                            id: a.hash,
-                            name: userAssetName(l10n, a, i),
-                            art: UserImage(a.hash),
-                            selected: _customPaper == a.hash,
-                            userIndex: i,
-                            onTap: () => setState(() => _customPaper = a.hash),
-                            onRename: () => renameUserAsset(
-                              context,
-                              ref,
-                              CustomKind.paper,
-                              a,
-                              userAssetName(l10n, a, i),
+                          if (artShown(
+                            off,
+                            'paper',
+                            a.hash,
+                            _customPaper == a.hash,
+                          ))
+                            ChoiceItem(
+                              id: a.hash,
+                              name: userAssetName(l10n, a, i),
+                              art: UserImage(a.hash),
+                              selected: _customPaper == a.hash,
+                              userIndex: i,
+                              onTap: () =>
+                                  setState(() => _customPaper = a.hash),
+                              onRename: () => renameUserAsset(
+                                context,
+                                ref,
+                                CustomKind.paper,
+                                a,
+                                userAssetName(l10n, a, i),
+                              ),
+                              onDelete: () async {
+                                if (await deleteUserAsset(
+                                      context,
+                                      ref,
+                                      CustomKind.paper,
+                                      a.hash,
+                                    ) &&
+                                    _customPaper == a.hash &&
+                                    mounted) {
+                                  setState(() => _customPaper = null);
+                                }
+                              },
                             ),
-                            onDelete: () async {
-                              if (await deleteUserAsset(
-                                    context,
-                                    ref,
-                                    CustomKind.paper,
-                                    a.hash,
-                                  ) &&
-                                  _customPaper == a.hash &&
-                                  mounted) {
-                                setState(() => _customPaper = null);
-                              }
-                            },
-                          ),
                         for (final r in receivedPapers)
-                          ChoiceItem(
-                            id: r.hash,
-                            name: r.name,
-                            art: UserImage(r.hash),
-                            selected: _customPaper == r.hash,
-                            onTap: () => setState(() => _customPaper = r.hash),
-                          ),
+                          if (artShown(
+                            off,
+                            'paper',
+                            r.hash,
+                            _customPaper == r.hash,
+                          ))
+                            ChoiceItem(
+                              id: r.hash,
+                              name: r.name,
+                              art: UserImage(r.hash),
+                              selected: _customPaper == r.hash,
+                              onTap: () =>
+                                  setState(() => _customPaper = r.hash),
+                            ),
                       ],
                     ),
                   ),

@@ -19,6 +19,7 @@ import 'receive.dart';
 const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
 const _gap = KkjTokens.spacing5;
 const _cardMinWidth = 224.0; // DESIGN.md market-card.width-min
+const _sidebarFrom = 720.0, _sidebarWidth = 200.0; // as in settings
 const _queryMax = 100; // code points (spec/market.md `q`)
 
 /// The market screen must handle these: sign-in or terms.
@@ -64,51 +65,56 @@ class _MarketBrowseState extends State<MarketBrowse> {
         ? null
         : String.fromCharCodes(text.runes.take(_queryMax));
     final grid = _list || _kind != null || q != null;
+    final wide = MediaQuery.sizeOf(context).width >= _sidebarFrom;
     Widget tab(String? kind, String label) {
       final selected = kind == _kind;
+      final mark = selected ? Kk.colorAccent : Colors.transparent;
       return Semantics(
         selected: selected,
         child: TextButton(
           style: TextButton.styleFrom(
             minimumSize: _hit,
+            alignment: wide ? Alignment.centerLeft : Alignment.center,
             foregroundColor: selected
                 ? Kk.colorInkPrimary
                 : Kk.colorInkSecondary,
+            backgroundColor: wide && selected ? Kk.colorAccentSoft : null,
           ),
           onPressed: () => _select(kind),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(label),
-              Container(
-                width: KkjTokens.spacing4,
-                height: 3,
-                color: selected ? Kk.colorAccent : Colors.transparent,
-              ),
-            ],
-          ),
+          child: wide
+              ? Text(label)
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(label),
+                    Container(
+                      width: KkjTokens.spacing4,
+                      height: 3,
+                      color: mark,
+                    ),
+                  ],
+                ),
         ),
       );
     }
 
-    return Column(
+    final tabs = [
+      tab(null, l.marketTabAll),
+      tab('brush', l.marketUploadKindBrush),
+      tab('paper', l.marketUploadKindPaper),
+      tab('cover', l.marketUploadKindCover),
+    ];
+    final main = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: KkjTokens.spacing4),
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: Kk.colorBorderHairline)),
+        if (!wide)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: KkjTokens.spacing4),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: Kk.colorBorderHairline)),
+            ),
+            child: Wrap(spacing: KkjTokens.spacing3, children: tabs),
           ),
-          child: Wrap(
-            spacing: KkjTokens.spacing3,
-            children: [
-              tab(null, l.marketTabAll),
-              tab('brush', l.marketUploadKindBrush),
-              tab('paper', l.marketUploadKindPaper),
-              tab('cover', l.marketUploadKindCover),
-            ],
-          ),
-        ),
         if (widget.blocked)
           Padding(
             padding: const EdgeInsets.only(top: KkjTokens.spacing3),
@@ -160,6 +166,24 @@ class _MarketBrowseState extends State<MarketBrowse> {
             onLeave: widget.onLeave,
           ),
         ),
+      ],
+    );
+    // The same subtree either way, so a rotation keeps the loaded pages.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (wide)
+          SizedBox(
+            width: _sidebarWidth,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(KkjTokens.spacing3),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: tabs,
+              ),
+            ),
+          ),
+        Expanded(key: const ValueKey('market-main'), child: main),
       ],
     );
   }

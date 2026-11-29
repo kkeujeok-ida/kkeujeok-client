@@ -591,14 +591,18 @@ void main() {
     final box = ProviderScope.containerOf(
       t.element(find.byType(PenEditDialog)),
     );
-    await t.tap(find.text('Chalk'));
+    expect(find.text('Chalk'), findsNothing); // the icon only
+    await t.tap(find.byTooltip('Chalk'));
     await t.pumpAndSettle();
     final pen = box.read(penSlotsProvider)[0];
-    expect((pen.tool, pen.width), ('pencil', 1.5));
+    expect((pen.tool, pen.width, pen.market), ('pencil', 1.5, _brushId));
+    // Its own tool's button leaves it.
+    expect(pen.withTool('pencil').market, isNull);
+    expect(pen.withTool('pencil').brush, isNull);
 
     box.read(toolsOffProvider.notifier).set(_brushId, true);
     await t.pumpAndSettle();
-    expect(find.text('Chalk'), findsNothing);
+    expect(find.byTooltip('Chalk'), findsNothing);
     expect(box.read(penSlotsProvider)[0].tool, 'pencil');
   });
 

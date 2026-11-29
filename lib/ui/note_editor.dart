@@ -82,6 +82,7 @@ import 'pen_toolbar.dart';
 import '../storage/hint_store.dart';
 import 'export_save.dart';
 import 'providers.dart';
+import 'received.dart';
 import 'selection_menu.dart';
 import 'view_options.dart';
 import 'sync_banner.dart';
@@ -1916,6 +1917,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         : 1.0;
     final name = puckToolName(l10n, tool);
     final sizeText = size == null ? null : puckSizeText(size);
+    // A received brush keeps its own icon here too.
+    final own = slotBrush(
+      ref.watch(libraryRecordsProvider).value ?? const [],
+      pen,
+    )?.icon;
     PuckItem item(
       String id,
       String label,
@@ -1942,6 +1948,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         (c) => puckGlyph(
           _tool == _Tool.pen || _isOff('pen') ? pen.tool : 'pen',
           c,
+          _tool == _Tool.pen ? own : null,
         ),
         current: _tool == _Tool.pen,
       ),
@@ -2013,7 +2020,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     return DrawingPuck(
       key: _puckKey,
       viewport: win,
-      icon: (ink) => puckGlyph(tool, ink),
+      icon: (ink) => puckGlyph(tool, ink, _tool == _Tool.pen ? own : null),
       color: parseColor(color),
       opacity: opacity,
       sizeText: sizeText,

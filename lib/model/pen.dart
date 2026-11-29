@@ -88,6 +88,7 @@ class Pen {
     required this.usePressure,
     this.brush,
     this.lineMode = false,
+    this.market,
   });
 
   final String tool; // one of [penTools]
@@ -103,6 +104,10 @@ class Pen {
   /// device slot property, not in the note; it stays when the kind changes.
   final bool lineMode;
 
+  /// The `productId` of the received brush picked into this slot. A device slot
+  /// property, never written to strokes.
+  final String? market;
+
   bool get isHighlighter => tool == 'highlighter';
 
   /// Key of the ko/en color name in the UI.
@@ -115,7 +120,9 @@ class Pen {
     bool? usePressure,
     Map<String, Object?>? brush,
     bool? lineMode,
+    String? market,
     bool dropBrush = false,
+    bool dropMarket = false,
   }) => Pen(
     tool: tool ?? this.tool,
     color: color ?? this.color,
@@ -123,6 +130,7 @@ class Pen {
     usePressure: usePressure ?? this.usePressure,
     brush: dropBrush ? null : (brush ?? this.brush),
     lineMode: lineMode ?? this.lineMode,
+    market: dropMarket ? null : (market ?? this.market),
   );
 
   Pen withUsePressure(bool v) => _with(usePressure: v);
@@ -133,6 +141,8 @@ class Pen {
       _with(brush: b, dropBrush: b == null);
 
   Pen withColor(String hex) => _with(color: hex);
+
+  Pen withMarket(String id) => _with(market: id);
 
   /// Kept in the tool's range, in steps of 0.1.
   Pen withWidth(double v) {
@@ -146,7 +156,8 @@ class Pen {
   /// default palette, else the palette's first. The same kind resets only the width.
   Pen withTool(String t) {
     final d = defaultPenOf(t);
-    if (t == tool) return _with(width: d.width);
+    // Leaving a received brush drops its settings, also for its own tool.
+    if (t == tool && market == null) return _with(width: d.width);
     final c = color.toLowerCase();
     final keep =
         paletteFamily(t) == paletteFamily(tool) ||
@@ -157,6 +168,7 @@ class Pen {
       width: d.width,
       usePressure: d.usePressure,
       dropBrush: true,
+      dropMarket: true,
     );
   }
 
@@ -167,6 +179,7 @@ class Pen {
     'usePressure': usePressure,
     if (brush != null) 'brush': brush!,
     if (lineMode) 'lineMode': true,
+    if (market != null) 'market': market!,
   };
 }
 

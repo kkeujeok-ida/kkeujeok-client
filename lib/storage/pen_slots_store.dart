@@ -86,6 +86,7 @@ class PenSlotsStore {
       usePressure: up,
       brush: b is Map && b.isNotEmpty ? b.cast<String, Object?>() : null,
       lineMode: m['lineMode'] == true,
+      market: m['market'] is String ? m['market'] as String : null,
     );
   }
 

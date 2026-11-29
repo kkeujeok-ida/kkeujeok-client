@@ -193,6 +193,18 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final termsUri = marketTermsUri(privacyUri(ref.watch(privacyUrlProvider)));
+    final searching = _view == _View.ready && _query != null;
+    // Back, in the bar or of the system, closes the search before the market.
+    return PopScope(
+      canPop: !searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(() => _query = null);
+      },
+      child: _scaffold(l, termsUri),
+    );
+  }
+
+  Widget _scaffold(AppLocalizations l, Uri? termsUri) {
     return Scaffold(
       appBar: AppBar(
         title: _view == _View.ready && _query != null

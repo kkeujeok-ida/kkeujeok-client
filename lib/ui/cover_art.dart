@@ -10,6 +10,7 @@ import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../library/library_rules.dart';
 import '../model/custom_rules.dart' show userCoverPrefix;
+import '../model/tool_visibility.dart' show artShown;
 import '../storage/user_assets.dart';
 import 'choice_row.dart';
 import 'custom_assets.dart';
@@ -71,6 +72,9 @@ class CoverChoice extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final covers = ref.watch(coverIndexProvider).value ?? const [];
+    final off = ref.watch(toolsOffProvider);
+    bool shown(String key, String id) =>
+        artShown(off, 'cover', key, id == selected);
     final users =
         ref.watch(userAssetListProvider(CustomKind.cover)).value ?? const [];
     final received = receivedImages(
@@ -100,45 +104,48 @@ class CoverChoice extends ConsumerWidget {
         }),
         item(null, l.coverNone, const Center(child: Icon(Icons.block))),
         for (final c in covers)
-          item(c.id, coverName(context, c), CoverArt(c.file)),
+          if (shown(c.id, c.id))
+            item(c.id, coverName(context, c), CoverArt(c.file)),
         for (final (i, a) in users.indexed)
-          ChoiceItem(
-            id: a.hash,
-            name: userAssetName(l, a, i),
-            art: UserImage(a.hash),
-            selected: '$userCoverPrefix${a.hash}' == selected,
-            semanticLabel: userAssetName(l, a, i),
-            userIndex: i,
-            onTap: () => onChanged('$userCoverPrefix${a.hash}'),
-            onRename: () => renameUserAsset(
-              context,
-              ref,
-              CustomKind.cover,
-              a,
-              userAssetName(l, a, i),
+          if (shown(a.hash, '$userCoverPrefix${a.hash}'))
+            ChoiceItem(
+              id: a.hash,
+              name: userAssetName(l, a, i),
+              art: UserImage(a.hash),
+              selected: '$userCoverPrefix${a.hash}' == selected,
+              semanticLabel: userAssetName(l, a, i),
+              userIndex: i,
+              onTap: () => onChanged('$userCoverPrefix${a.hash}'),
+              onRename: () => renameUserAsset(
+                context,
+                ref,
+                CustomKind.cover,
+                a,
+                userAssetName(l, a, i),
+              ),
+              onDelete: () async {
+                final id = '$userCoverPrefix${a.hash}';
+                if (await deleteUserAsset(
+                      context,
+                      ref,
+                      CustomKind.cover,
+                      a.hash,
+                    ) &&
+                    id == selected) {
+                  onChanged(null);
+                }
+              },
             ),
-            onDelete: () async {
-              final id = '$userCoverPrefix${a.hash}';
-              if (await deleteUserAsset(
-                    context,
-                    ref,
-                    CustomKind.cover,
-                    a.hash,
-                  ) &&
-                  id == selected) {
-                onChanged(null);
-              }
-            },
-          ),
         for (final r in received)
-          ChoiceItem(
-            id: r.hash,
-            name: r.name,
-            art: UserImage(r.hash),
-            selected: '$userCoverPrefix${r.hash}' == selected,
-            semanticLabel: r.name,
-            onTap: () => onChanged('$userCoverPrefix${r.hash}'),
-          ),
+          if (shown(r.hash, '$userCoverPrefix${r.hash}'))
+            ChoiceItem(
+              id: r.hash,
+              name: r.name,
+              art: UserImage(r.hash),
+              selected: '$userCoverPrefix${r.hash}' == selected,
+              semanticLabel: r.name,
+              onTap: () => onChanged('$userCoverPrefix${r.hash}'),
+            ),
       ],
     );
   }

@@ -19,8 +19,23 @@ final _brushId = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 );
 
+/// `paper:<id>` and `cover:<id>`; the plain background is always on.
+final _artId = RegExp(r'^(paper|cover):.');
+
 bool _isKnown(String id) =>
-    penTools.contains(id) || otherTools.contains(id) || _brushId.hasMatch(id);
+    penTools.contains(id) ||
+    otherTools.contains(id) ||
+    _brushId.hasMatch(id) ||
+    (_artId.hasMatch(id) && id != 'paper:plain');
+
+/// Whether a picker offers this page background or cover ([kind] `paper` or
+/// `cover`): it is on, or it is the current choice.
+bool artShown(
+  List<String> off,
+  String kind,
+  String id, [
+  bool chosen = false,
+]) => chosen || !off.contains('$kind:$id');
 
 /// The stored value as a list of off ids; unknown ids are kept.
 List<String> readOffList(Object? stored) =>

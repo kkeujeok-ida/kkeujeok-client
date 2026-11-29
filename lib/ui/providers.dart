@@ -1106,6 +1106,10 @@ class PenSlotsNotifier extends Notifier<List<Pen>> {
   Future<void> applyPreset(int index, BrushPreset p) =>
       _edit(index, (pen) => applyBrushPreset(pen, p));
 
+  /// A received brush as the slot's tool: its settings, and which one it is.
+  Future<void> pickReceived(int index, BrushPreset p) =>
+      _edit(index, (pen) => applyBrushPreset(pen, p).withMarket(p.id));
+
   Future<void> setBrush(int index, Map<String, Object?>? brush) =>
       _edit(index, (p) => p.withBrush(brush));
 

@@ -20,6 +20,7 @@ import 'choice_row.dart';
 import 'custom_assets.dart';
 import 'providers.dart';
 import 'received.dart';
+import '../model/tool_visibility.dart' show artShown;
 
 /// What the overview needs from the editor that owns the note: its pages, and
 /// page operations that go through the note's history and save queue.
@@ -862,6 +863,8 @@ class _PaperPickerDialog extends ConsumerWidget {
       CustomKind.paper,
       mine,
     );
+    final off = ref.watch(toolsOffProvider);
+    bool shown(String id, bool chosen) => artShown(off, 'paper', id, chosen);
     final names = {
       'plain': l.backgroundPlain,
       'lined': l.backgroundLined,
@@ -898,17 +901,18 @@ class _PaperPickerDialog extends ConsumerWidget {
               artSize: size,
               items: [
                 for (final b in _backgroundNames)
-                  ChoiceItem(
-                    id: b,
-                    name: names[b]!,
-                    art: PaperPreview(
-                      kind: b,
-                      paper: paper,
-                      landscape: landscape,
+                  if (shown(b, pattern == b))
+                    ChoiceItem(
+                      id: b,
+                      name: names[b]!,
+                      art: PaperPreview(
+                        kind: b,
+                        paper: paper,
+                        landscape: landscape,
+                      ),
+                      selected: pattern == b,
+                      onTap: () => pick(b),
                     ),
-                    selected: pattern == b,
-                    onTap: () => pick(b),
-                  ),
               ],
             ),
             const SizedBox(height: KkjTokens.spacing3),
@@ -942,31 +946,39 @@ class _PaperPickerDialog extends ConsumerWidget {
                       moveUserAsset(ref, CustomKind.paper, f, t),
                   items: [
                     for (final (i, a) in mine.indexed)
-                      ChoiceItem(
-                        id: a.hash,
-                        name: userAssetName(l, a, i),
-                        art: UserImage(a.hash),
-                        selected:
-                            isCustomBackground(bg) && bg['asset'] == a.hash,
-                        userIndex: i,
-                        onTap: () => pick('custom:${a.hash}'),
-                        onRename: () => renameUserAsset(
-                          context,
-                          ref,
-                          CustomKind.paper,
-                          a,
-                          userAssetName(l, a, i),
+                      if (shown(
+                        a.hash,
+                        isCustomBackground(bg) && bg['asset'] == a.hash,
+                      ))
+                        ChoiceItem(
+                          id: a.hash,
+                          name: userAssetName(l, a, i),
+                          art: UserImage(a.hash),
+                          selected:
+                              isCustomBackground(bg) && bg['asset'] == a.hash,
+                          userIndex: i,
+                          onTap: () => pick('custom:${a.hash}'),
+                          onRename: () => renameUserAsset(
+                            context,
+                            ref,
+                            CustomKind.paper,
+                            a,
+                            userAssetName(l, a, i),
+                          ),
                         ),
-                      ),
                     for (final r in received)
-                      ChoiceItem(
-                        id: r.hash,
-                        name: r.name,
-                        art: UserImage(r.hash),
-                        selected:
-                            isCustomBackground(bg) && bg['asset'] == r.hash,
-                        onTap: () => pick('custom:${r.hash}'),
-                      ),
+                      if (shown(
+                        r.hash,
+                        isCustomBackground(bg) && bg['asset'] == r.hash,
+                      ))
+                        ChoiceItem(
+                          id: r.hash,
+                          name: r.name,
+                          art: UserImage(r.hash),
+                          selected:
+                              isCustomBackground(bg) && bg['asset'] == r.hash,
+                          onTap: () => pick('custom:${r.hash}'),
+                        ),
                   ],
                 ),
               ),

@@ -23,6 +23,8 @@ import 'pen_palette_editor.dart';
 import 'pressure_curve_section.dart';
 import 'providers.dart';
 import 'tool_visibility_screen.dart';
+import 'art_visibility_screen.dart';
+import '../storage/user_assets.dart';
 import 'unsent_widgets.dart';
 
 const _githubUrl = 'https://github.com/kkeujeok-ida';
@@ -771,6 +773,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           MaterialPageRoute<void>(builder: (_) => const ToolVisibilityScreen()),
         ),
       ),
+      for (final (id, title, kind) in [
+        ('paperVisibility', l10n.paperVisibilityTitle, CustomKind.paper),
+        ('coverVisibility', l10n.coverVisibilityTitle, CustomKind.cover),
+      ])
+        id: action(
+          title,
+          () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => ArtVisibilityScreen(kind)),
+          ),
+        ),
       'help': action(
         l10n.helpTitle,
         () => Navigator.of(context)
@@ -877,6 +889,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'puckReset': l10n.puckReset,
       'penPalette': l10n.palettePenTitle,
       'toolVisibility': l10n.toolVisibilityTitle,
+      'paperVisibility': l10n.paperVisibilityTitle,
+      'coverVisibility': l10n.coverVisibilityTitle,
       'help': l10n.helpTitle,
       'privacy': l10n.privacyPolicy,
       'exportLog': l10n.syncLogExport,
