@@ -1495,5 +1495,14 @@
   "marketMineDiscardBusy": "Still saving. The changes may be saved even if you close. Close?",
   "marketMineBlocked": "You are blocked from editing. You can still delete.",
   "marketErrorNotFound": "This product is no longer available",
-  "marketLoading": "Loading"
+  "marketLoading": "Loading",
+  "marketReport": "Report",
+  "marketReportTitle": "Report",
+  "marketReportCopyright": "Copyright",
+  "marketReportInappropriate": "Inappropriate",
+  "marketReportSpam": "Spam",
+  "marketReportOther": "Other",
+  "marketReportDescription": "Description (optional)",
+  "marketReportSend": "Send",
+  "marketReportSent": "Report received"
 }

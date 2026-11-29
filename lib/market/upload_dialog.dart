@@ -71,6 +71,11 @@ String uploadErrorText(AppLocalizations l, String code) => switch (code) {
   _ => l.marketFailed,
 };
 
+/// A description is counted in code points, as the server does.
+final descriptionFormatter = TextInputFormatter.withFunction(
+  (_, next) => next.text.runes.length <= _maxDescription ? next : _cut(next),
+);
+
 TextEditingValue _cut(TextEditingValue value) {
   final text = String.fromCharCodes(value.text.runes.take(_maxDescription));
   return TextEditingValue(
@@ -736,15 +741,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                           enabled: !_busy,
                           minLines: 3,
                           maxLines: 6,
-                          // Counted in code points, as the server does.
-                          inputFormatters: [
-                            TextInputFormatter.withFunction(
-                              (_, next) =>
-                                  next.text.runes.length <= _maxDescription
-                                  ? next
-                                  : _cut(next),
-                            ),
-                          ],
+                          inputFormatters: [descriptionFormatter],
                           decoration: InputDecoration(
                             labelText: l.marketUploadDescription,
                           ),

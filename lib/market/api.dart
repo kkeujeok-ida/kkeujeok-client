@@ -362,6 +362,13 @@ class MarketApi {
     throw const MarketException('server');
   }
 
+  Future<void> report(String productId, String reason, String description) =>
+      _send(
+        'POST',
+        '/v1/products/$productId/reports',
+        body: {'reason': reason, 'description': description},
+      );
+
   /// `PATCH`: only what changed. [photos] is the whole new list, each entry a
   /// kept `photoId` or the bytes of a new photo.
   Future<MarketProduct> update(

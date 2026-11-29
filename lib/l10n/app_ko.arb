@@ -1406,5 +1406,14 @@
   "marketMineDiscardBusy": "저장하는 중이에요. 닫아도 저장될 수 있어요. 닫을까요?",
   "marketMineBlocked": "차단되어 수정할 수 없어요. 삭제는 할 수 있어요.",
   "marketErrorNotFound": "더 이상 볼 수 없는 상품이에요",
-  "marketLoading": "불러오는 중이에요"
+  "marketLoading": "불러오는 중이에요",
+  "marketReport": "신고",
+  "marketReportTitle": "신고하기",
+  "marketReportCopyright": "저작권 침해",
+  "marketReportInappropriate": "부적절한 내용",
+  "marketReportSpam": "스팸",
+  "marketReportOther": "기타",
+  "marketReportDescription": "설명 (선택)",
+  "marketReportSend": "보내기",
+  "marketReportSent": "신고를 접수했어요"
 }

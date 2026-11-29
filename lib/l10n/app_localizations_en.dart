@@ -2930,4 +2930,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketLoading => 'Loading';
+
+  @override
+  String get marketReport => 'Report';
+
+  @override
+  String get marketReportTitle => 'Report';
+
+  @override
+  String get marketReportCopyright => 'Copyright';
+
+  @override
+  String get marketReportInappropriate => 'Inappropriate';
+
+  @override
+  String get marketReportSpam => 'Spam';
+
+  @override
+  String get marketReportOther => 'Other';
+
+  @override
+  String get marketReportDescription => 'Description (optional)';
+
+  @override
+  String get marketReportSend => 'Send';
+
+  @override
+  String get marketReportSent => 'Report received';
 }

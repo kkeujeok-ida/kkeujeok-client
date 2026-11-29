@@ -5221,6 +5221,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading'**
   String get marketLoading;
+
+  /// No description provided for @marketReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get marketReport;
+
+  /// No description provided for @marketReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get marketReportTitle;
+
+  /// No description provided for @marketReportCopyright.
+  ///
+  /// In en, this message translates to:
+  /// **'Copyright'**
+  String get marketReportCopyright;
+
+  /// No description provided for @marketReportInappropriate.
+  ///
+  /// In en, this message translates to:
+  /// **'Inappropriate'**
+  String get marketReportInappropriate;
+
+  /// No description provided for @marketReportSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam'**
+  String get marketReportSpam;
+
+  /// No description provided for @marketReportOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get marketReportOther;
+
+  /// No description provided for @marketReportDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Description (optional)'**
+  String get marketReportDescription;
+
+  /// No description provided for @marketReportSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get marketReportSend;
+
+  /// No description provided for @marketReportSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Report received'**
+  String get marketReportSent;
 }
 
 class _AppLocalizationsDelegate

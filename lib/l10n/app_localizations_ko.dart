@@ -2801,4 +2801,31 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get marketLoading => '불러오는 중이에요';
+
+  @override
+  String get marketReport => '신고';
+
+  @override
+  String get marketReportTitle => '신고하기';
+
+  @override
+  String get marketReportCopyright => '저작권 침해';
+
+  @override
+  String get marketReportInappropriate => '부적절한 내용';
+
+  @override
+  String get marketReportSpam => '스팸';
+
+  @override
+  String get marketReportOther => '기타';
+
+  @override
+  String get marketReportDescription => '설명 (선택)';
+
+  @override
+  String get marketReportSend => '보내기';
+
+  @override
+  String get marketReportSent => '신고를 접수했어요';
 }

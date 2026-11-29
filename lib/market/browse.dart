@@ -15,6 +15,7 @@ import '../ui/snack.dart';
 import 'api.dart';
 import 'my_products.dart';
 import 'receive.dart';
+import 'report_dialog.dart';
 
 const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
 const _gap = KkjTokens.spacing5;
@@ -652,7 +653,7 @@ class _DetailState extends State<_Detail> {
         ),
       );
     } on MarketException catch (e) {
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      if (mounted && ModalRoute.of(context)?.isActive == true) {
         if (!_closes(e)) setState(() => _error = e.code);
       } else {
         // The popup is gone: its error line would never be seen.
@@ -687,8 +688,12 @@ class _DetailState extends State<_Detail> {
       _ => null,
     };
     if (closed == null) return false;
-    if (ModalRoute.of(context)?.isCurrent == true) {
-      Navigator.of(context).pop(closed);
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive) {
+      // The report dialog may be on top: it goes first.
+      Navigator.of(context)
+        ..popUntil((r) => r == route)
+        ..pop(closed);
     }
     return true;
   }
@@ -751,6 +756,21 @@ class _DetailState extends State<_Detail> {
           _error = e.code;
         }
       });
+    }
+  }
+
+  Future<void> _report() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          ReportDialog(api: widget.api, productId: widget.card.productId),
+    );
+    if (result == 'sent') {
+      messenger.showSnackBar(appSnackBar(content: Text(l.marketReportSent)));
+    } else if (result != null && mounted) {
+      _closes(MarketException(result));
     }
   }
 
@@ -827,6 +847,11 @@ class _DetailState extends State<_Detail> {
                   label: Text(l.marketLike),
                 ),
               ),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: _hit),
+              onPressed: d == null ? null : _report,
+              child: Text(l.marketReport),
             ),
           ],
         ),
