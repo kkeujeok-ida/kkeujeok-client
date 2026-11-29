@@ -159,6 +159,7 @@ class AssetSync extends ChangeNotifier {
               : switch (bytes.firstOrNull) {
                   0xff => 'jpg',
                   0x52 => 'webp',
+                  0x25 => 'pdf',
                   _ => 'png',
                 };
           if ((f.size != null && f.size != bytes.length) ||

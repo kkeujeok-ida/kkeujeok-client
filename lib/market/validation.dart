@@ -3,10 +3,17 @@
 import '../library/library_rules.dart' show libraryKey, nfcText;
 import '../model/brush_package.dart';
 import '../model/custom_rules.dart';
+import '../model/pdf_rules.dart';
 import '../model/tool_icon.dart';
 
 const marketBrushMaxBytes = 5242880;
 const marketBrushMaxUnpackedBytes = 16777216;
+const marketDiaryMaxBytes = 20971520;
+
+/// The page marks of a diary: page numbers from 0.
+typedef DiaryMarks = ({int? cover, List<int> papers});
+
+const DiaryMarks noDiaryMarks = (cover: null, papers: <int>[]);
 
 Map<String, Object?> _fail(String error) => {'ok': false, 'error': error};
 
@@ -88,5 +95,48 @@ Map<String, Object?> marketText(String fn, Object? input) {
     'ok': true,
     'value': value,
     if (fn == 'nickname') 'key': libraryKey(value),
+  };
+}
+
+/// `market.diary`: the PDF and the page marks. [parse] is that of `pdf.import`.
+Map<String, Object?> marketDiary(
+  int size,
+  String head,
+  Map<String, Object?> parse,
+  DiaryMarks marks,
+) {
+  if (head != pdfHeadHex) return _fail('notPdf');
+  if (size > marketDiaryMaxBytes) return _fail('tooLarge');
+  final pdf = pdfImport({
+    'fileName': '',
+    'size': size,
+    'head': head,
+    'sha256': '',
+    'parse': parse,
+  });
+  if (pdf['error'] != null) return _fail(pdf['error'] as String);
+  final pages = (pdf['pages'] as List).cast<Map>();
+  final (:cover, :papers) = marks;
+  if ([?cover, ...papers].any((p) => p < 0 || p >= pages.length)) {
+    return _fail('pageOutOfRange');
+  }
+  if (papers.toSet().length != papers.length) return _fail('pageDuplicate');
+  for (var i = 1; i < papers.length; i++) {
+    if (papers[i] < papers[i - 1]) return _fail('pageOrder');
+  }
+  return {
+    'ok': true,
+    'pageCount': pages.length,
+    'cover': cover,
+    'papers': [
+      for (final p in papers)
+        {
+          'page': p,
+          for (final k in const ['box', 'rotate', 'userUnit'])
+            k: (pages[p]['background'] as Map)[k],
+          'width': pages[p]['width'],
+          'height': pages[p]['height'],
+        },
+    ],
   };
 }

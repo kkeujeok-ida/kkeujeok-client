@@ -4961,7 +4961,7 @@ abstract class AppLocalizations {
   /// No description provided for @marketErrorTooLarge.
   ///
   /// In en, this message translates to:
-  /// **'The file is too large. Brushes up to 5MB, paper and covers up to 2MB.'**
+  /// **'The file is too large. Brushes can be up to 5 MB, papers and covers 2 MB, diaries 20 MB.'**
   String get marketErrorTooLarge;
 
   /// No description provided for @marketErrorBadIcon.
@@ -5275,6 +5275,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report received'**
   String get marketReportSent;
+
+  /// No description provided for @marketUploadKindDiary.
+  ///
+  /// In en, this message translates to:
+  /// **'Diary'**
+  String get marketUploadKindDiary;
+
+  /// No description provided for @marketRowDiaries.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest diaries'**
+  String get marketRowDiaries;
+
+  /// No description provided for @marketReceivedDiary.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to received items'**
+  String get marketReceivedDiary;
+
+  /// No description provided for @marketUploadPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark pages'**
+  String get marketUploadPages;
+
+  /// No description provided for @marketUploadPagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose one cover page and any number of paper pages. Both are optional.'**
+  String get marketUploadPagesHint;
+
+  /// No description provided for @marketUploadPageN.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {n}'**
+  String marketUploadPageN(int n);
+
+  /// No description provided for @marketUploadMarkCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get marketUploadMarkCover;
+
+  /// No description provided for @marketUploadMarkPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper'**
+  String get marketUploadMarkPaper;
+
+  /// No description provided for @marketDiaryNewNote.
+  ///
+  /// In en, this message translates to:
+  /// **'New note'**
+  String get marketDiaryNewNote;
+
+  /// No description provided for @marketDiaryCreating.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating'**
+  String get marketDiaryCreating;
+
+  /// No description provided for @marketDiaryCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Made a new note'**
+  String get marketDiaryCreated;
+
+  /// No description provided for @marketDiaryNoFile.
+  ///
+  /// In en, this message translates to:
+  /// **'The PDF could not be loaded, so no note was made.'**
+  String get marketDiaryNoFile;
+
+  /// No description provided for @marketDiaryPaperPage.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} page {n}'**
+  String marketDiaryPaperPage(String name, int n);
+
+  /// No description provided for @marketErrorNotPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Only PDF files can be uploaded.'**
+  String get marketErrorNotPdf;
+
+  /// No description provided for @marketErrorEncrypted.
+  ///
+  /// In en, this message translates to:
+  /// **'A password-protected PDF cannot be uploaded.'**
+  String get marketErrorEncrypted;
+
+  /// No description provided for @marketErrorCorrupt.
+  ///
+  /// In en, this message translates to:
+  /// **'This PDF cannot be read.'**
+  String get marketErrorCorrupt;
+
+  /// No description provided for @marketErrorTooManyPages.
+  ///
+  /// In en, this message translates to:
+  /// **'A PDF with more than 500 pages cannot be uploaded.'**
+  String get marketErrorTooManyPages;
+
+  /// No description provided for @marketErrorPageOutOfRange.
+  ///
+  /// In en, this message translates to:
+  /// **'A marked page is not in the PDF.'**
+  String get marketErrorPageOutOfRange;
+
+  /// No description provided for @marketErrorPageDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'A paper page is marked twice.'**
+  String get marketErrorPageDuplicate;
+
+  /// No description provided for @marketErrorPageOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'The paper pages are out of order.'**
+  String get marketErrorPageOrder;
 }
 
 class _AppLocalizationsDelegate

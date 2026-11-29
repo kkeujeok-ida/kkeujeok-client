@@ -1,6 +1,7 @@
 // Rules of the library record (spec/market.md market.record,
 // market.recordDuplicates, market.choices). Pure.
 import 'brush_advanced.dart' show brushAssetRefs;
+import 'pdf_rules.dart' show isPdfBackground;
 
 final _productId = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
@@ -18,8 +19,11 @@ bool _isRecord(Object? j) {
       !assets.every((a) => a is String && _hash.hasMatch(a))) {
     return false;
   }
-  if (kind == 'paper' || kind == 'cover') {
-    return assets.length == 1 && !['tool', 'brush', 'icon'].any(j.containsKey);
+  if (kind == 'paper' || kind == 'cover' || kind == 'diary') {
+    if (assets.length != 1 || ['tool', 'brush', 'icon'].any(j.containsKey)) {
+      return false;
+    }
+    return kind != 'diary' || _isDiaryMarks(j, assets.first as String);
   }
   final tool = j['tool'], brush = j['brush'];
   if (kind != 'brush' || tool is! String || tool.isEmpty || brush is! Map) {
@@ -30,6 +34,34 @@ bool _isRecord(Object? j) {
   return assets.length == named.length &&
       assets.toSet().length == named.length &&
       named.containsAll(assets);
+}
+
+bool _isDiaryMarks(Map j, String asset) {
+  bool whole(Object? v, num min, num max) =>
+      v is num && v % 1 == 0 && v >= min && v <= max;
+  final count = j['pageCount'], cover = j['cover'], papers = j['papers'];
+  if (!whole(count, 1, 500)) return false;
+  final last = (count as num) - 1;
+  if (!j.containsKey('cover') || (cover != null && !whole(cover, 0, last))) {
+    return false;
+  }
+  if (papers is! List) return false;
+  num before = -1;
+  for (final p in papers) {
+    if (p is! Map || !whole(p['page'], before + 1, last)) return false;
+    before = p['page'] as num;
+    final w = p['width'], h = p['height'];
+    if (w is! num || h is! num || !(w > 0) || !(h > 0)) return false;
+    if (!isPdfBackground({
+      ...p,
+      'type': 'pdf',
+      'asset': asset,
+      'page': before.toInt(),
+    })) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /// `market.record`.

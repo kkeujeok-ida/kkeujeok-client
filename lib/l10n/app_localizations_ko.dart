@@ -2663,7 +2663,8 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get marketErrorTooLarge => '파일이 너무 커요. 브러시는 5MB, 속지·표지는 2MB까지예요.';
+  String get marketErrorTooLarge =>
+      '파일이 너무 커요. 브러시는 5MB, 속지·표지는 2MB, 다이어리는 20MB까지예요.';
 
   @override
   String get marketErrorBadIcon => '브러시 아이콘을 쓸 수 없어요.';
@@ -2828,4 +2829,69 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get marketReportSent => '신고를 접수했어요';
+
+  @override
+  String get marketUploadKindDiary => '다이어리';
+
+  @override
+  String get marketRowDiaries => '최신 다이어리';
+
+  @override
+  String get marketReceivedDiary => '받은 상품에 추가했어요';
+
+  @override
+  String get marketUploadPages => '페이지 표시';
+
+  @override
+  String get marketUploadPagesHint =>
+      '표지는 한 페이지, 속지는 여러 페이지를 고를 수 있어요. 안 골라도 돼요.';
+
+  @override
+  String marketUploadPageN(int n) {
+    return '$n페이지';
+  }
+
+  @override
+  String get marketUploadMarkCover => '표지';
+
+  @override
+  String get marketUploadMarkPaper => '속지';
+
+  @override
+  String get marketDiaryNewNote => '새 노트';
+
+  @override
+  String get marketDiaryCreating => '만드는 중';
+
+  @override
+  String get marketDiaryCreated => '새 노트를 만들었어요';
+
+  @override
+  String get marketDiaryNoFile => 'PDF 파일을 가져오지 못해 노트를 만들지 않았어요.';
+
+  @override
+  String marketDiaryPaperPage(String name, int n) {
+    return '$name $n페이지';
+  }
+
+  @override
+  String get marketErrorNotPdf => 'PDF 파일만 올릴 수 있어요.';
+
+  @override
+  String get marketErrorEncrypted => '암호가 걸린 PDF는 올릴 수 없어요.';
+
+  @override
+  String get marketErrorCorrupt => '이 PDF를 읽을 수 없어요.';
+
+  @override
+  String get marketErrorTooManyPages => '500페이지보다 긴 PDF는 올릴 수 없어요.';
+
+  @override
+  String get marketErrorPageOutOfRange => 'PDF에 없는 페이지를 표시했어요.';
+
+  @override
+  String get marketErrorPageDuplicate => '같은 속지 페이지를 두 번 표시했어요.';
+
+  @override
+  String get marketErrorPageOrder => '속지 페이지 순서가 올바르지 않아요.';
 }

@@ -104,6 +104,7 @@ class _MarketBrowseState extends State<MarketBrowse> {
       tab('brush', l.marketUploadKindBrush),
       tab('paper', l.marketUploadKindPaper),
       tab('cover', l.marketUploadKindCover),
+      tab('diary', l.marketUploadKindDiary),
     ];
     final main = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,6 +411,7 @@ class _ResultsState extends State<_Results> {
           (l.marketRowLatest, main.latest, null, 'new'),
           (l.marketRowBrushes, main.brushes, 'brush', 'new'),
           (l.marketRowPapers, main.papers, 'paper', 'new'),
+          (l.marketRowDiaries, main.diaries, 'diary', 'new'),
         ]) ...[
           Row(
             children: [
@@ -648,6 +650,7 @@ class _DetailState extends State<_Detail> {
           content: Text(switch (card.kind) {
             'brush' => l.marketReceivedBrush,
             'paper' => l.marketReceivedPaper,
+            'diary' => l.marketReceivedDiary,
             _ => l.marketReceivedCover,
           }),
         ),

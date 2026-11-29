@@ -17,6 +17,7 @@ import '../storage/user_assets.dart';
 import '../ui/custom_assets.dart';
 import '../ui/providers.dart';
 import 'api.dart';
+import 'diary.dart' show DiaryPages;
 import 'draft.dart';
 import 'my_products.dart' show MarketPhoto;
 import 'upload_photos.dart';
@@ -42,6 +43,13 @@ String uploadErrorText(AppLocalizations l, String code) => switch (code) {
   'tooManyPixels' => l.marketErrorTooManyPixels,
   'notOnDevice' => l.marketErrorNotOnDevice,
   'badPhoto' => l.marketErrorBadPhoto,
+  'notPdf' => l.marketErrorNotPdf,
+  'encrypted' => l.marketErrorEncrypted,
+  'corrupt' => l.marketErrorCorrupt,
+  'tooManyPages' => l.marketErrorTooManyPages,
+  'pageOutOfRange' => l.marketErrorPageOutOfRange,
+  'pageDuplicate' => l.marketErrorPageDuplicate,
+  'pageOrder' => l.marketErrorPageOrder,
   'badPhotoCount' => l.marketErrorBadPhotoCount,
   'badTitle' => l.marketErrorBadTitle,
   'badDescription' => l.marketErrorBadDescription,
@@ -131,6 +139,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
   /// The chosen preset id, image hash or `file`; [_item] is its checked bytes.
   String _choice = '';
   MarketItem? _item;
+  DiaryMarks _marks = noDiaryMarks;
   int _pick = 0; // only the newest choice counts
   late final _title = TextEditingController(text: widget.edit?.title);
   late final _description = TextEditingController(
@@ -165,6 +174,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     _kind,
     _choice,
     _item?.file?.bytes,
+    _marks.cover,
+    _marks.papers.join(','),
     _title.text,
     _description.text,
     for (final p in _photos) p.id,
@@ -191,6 +202,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       _choice = d.choice;
       final file = d.file;
       _item = file == null ? null : (file: file, error: null, reason: null);
+      _marks = d.marks;
       _title.text = d.title;
       _description.text = d.description;
       _photos
@@ -213,6 +225,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
           kind: _kind,
           choice: _choice,
           file: _item?.file,
+          marks: _marks,
           title: _title.text,
           description: _description.text,
           photos: [
@@ -239,6 +252,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       _firstSent = null;
       _choice = '';
       _item = null;
+      _marks = noDiaryMarks;
       _title.clear();
       _description.clear();
       _photos.clear();
@@ -334,6 +348,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     _edit(() {
       _choice = choice;
       _item = null;
+      _marks = noDiaryMarks; // the marks belong to the pages of one file
     });
     MarketItem item;
     try {
@@ -418,6 +433,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     final sending = [
       _kind,
       file.bytes,
+      _marks.cover,
+      _marks.papers.join(','),
       title['value'],
       description['value'],
       for (final p in _photos) p.bytes,
@@ -437,6 +454,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
           'title': title['value'],
           'description': description['value'],
           'rightsConfirmed': _rights,
+          if (_kind == MarketKind.diary)
+            'pages': {'cover': _marks.cover, 'papers': _marks.papers},
         },
         file: file,
         photos: [for (final p in _photos) p.bytes!],
@@ -609,6 +628,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     final List<Widget> appItems;
     if (edit != null) {
       appItems = const [];
+    } else if (kind == MarketKind.diary) {
+      appItems = const [];
     } else if (kind == MarketKind.brush) {
       appItems = [
         for (final p in _presets)
@@ -696,6 +717,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                                     MarketKind.brush => l.marketUploadKindBrush,
                                     MarketKind.paper => l.marketUploadKindPaper,
                                     MarketKind.cover => l.marketUploadKindCover,
+                                    MarketKind.diary => l.marketUploadKindDiary,
                                   },
                                   _kind == k,
                                   () {
@@ -705,6 +727,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                                       _kind = k;
                                       _choice = '';
                                       _item = null;
+                                      _marks = noDiaryMarks;
                                     });
                                   },
                                 ),
@@ -714,7 +737,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                           section(l.marketUploadItem, [
                             chips([
                               ...appItems,
-                              if (appItems.isEmpty) Text(l.marketUploadNoItems),
+                              if (appItems.isEmpty && kind != MarketKind.diary)
+                                Text(l.marketUploadNoItems),
                               OutlinedButton(
                                 onPressed: _busy ? null : _pickFile,
                                 child: Text(l.marketUploadPickFile),
@@ -725,6 +749,17 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                             if (item?.error != null)
                               alert(_itemErrorText(l, item!)),
                           ]),
+                          if (kind == MarketKind.diary)
+                            if (item?.file case final f?) ...[
+                              gap,
+                              DiaryPages(
+                                bytes: f.bytes,
+                                marks: _marks,
+                                onChanged: _busy
+                                    ? null
+                                    : (m) => _edit(() => _marks = m),
+                              ),
+                            ],
                           gap,
                         ],
                         TextField(

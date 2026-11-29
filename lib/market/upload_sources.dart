@@ -12,9 +12,10 @@ import '../model/custom_rules.dart';
 import '../storage/asset_store.dart';
 import '../storage/brush_file.dart';
 import '../storage/user_assets.dart';
+import 'diary.dart' show checkDiary;
 import 'validation.dart';
 
-enum MarketKind { brush, paper, cover }
+enum MarketKind { brush, paper, cover, diary }
 
 typedef MarketFile = ({String name, Uint8List bytes});
 
@@ -34,6 +35,8 @@ final marketPickerProvider = Provider<MarketPicker>(
     final type = kind == MarketKind.brush ? FileType.any : FileType.custom;
     final extensions = kind == MarketKind.brush
         ? null
+        : kind == MarketKind.diary
+        ? const ['pdf']
         : const ['jpg', 'jpeg', 'png'];
     final picked = photos
         ? await FilePicker.pickFiles(type: type, allowedExtensions: extensions)
@@ -56,7 +59,9 @@ MarketItem _bad(String error, [String? reason]) =>
 Future<MarketItem> checkItem(MarketKind kind, MarketFile file) async {
   final bytes = file.bytes;
   Map<String, Object?> r;
-  if (kind == MarketKind.brush) {
+  if (kind == MarketKind.diary) {
+    r = await checkDiary(bytes);
+  } else if (kind == MarketKind.brush) {
     if (bytes.length > marketBrushMaxBytes) return _bad('tooLarge');
     final read = await readBrushFile(
       bytes,

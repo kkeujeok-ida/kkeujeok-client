@@ -134,6 +134,7 @@ typedef MarketMain = ({
   List<MarketCard> latest,
   List<MarketCard> brushes,
   List<MarketCard> papers,
+  List<MarketCard> diaries,
 });
 
 List<({String id, String url})> _photos(List<Object?> photos) => [
@@ -249,6 +250,9 @@ class MarketApi {
       'brushes': final List<Object?> brushes,
       'papers': final List<Object?> papers,
     }) {
+      // A server from before the diary has no `diaries`.
+      final diaries = (j as Map)['diaries'] ?? const <Object?>[];
+      if (diaries is! List) throw const MarketException('server');
       List<MarketCard> cards(List<Object?> l) => [
         for (final c in l) MarketCard.parse(c),
       ];
@@ -257,6 +261,7 @@ class MarketApi {
         latest: cards(latest),
         brushes: cards(brushes),
         papers: cards(papers),
+        diaries: cards(diaries),
       );
     }
     throw const MarketException('server');
@@ -304,7 +309,8 @@ class MarketApi {
   }
 
   /// The signed URL of a product's file; asking records the download.
-  Future<({String url, String sha256, int version})> file(
+  /// `pages` is the page marks of a diary, as the server sent them.
+  Future<({String url, String sha256, int version, Object? pages})> file(
     String productId,
   ) async {
     final j = (await _send('GET', '/v1/products/$productId/file')).json;
@@ -313,7 +319,12 @@ class MarketApi {
       'sha256': final String sha256,
       'version': final int version,
     }) {
-      return (url: url, sha256: sha256, version: version);
+      return (
+        url: url,
+        sha256: sha256,
+        version: version,
+        pages: (j as Map)['pages'],
+      );
     }
     throw const MarketException('server');
   }

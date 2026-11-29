@@ -1368,6 +1368,22 @@ final Map<String, void Function(Case)> runners = {
       c['expected'],
     );
   },
+  'market.diary': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    final m = i['pages'] as Map;
+    _same(
+      marketDiary(
+        (i['size'] as num).toInt(),
+        i['head'] as String,
+        (i['parse'] as Map).cast<String, Object?>(),
+        (
+          cover: (m['cover'] as num?)?.toInt(),
+          papers: [for (final p in m['papers'] as List) (p as num).toInt()],
+        ),
+      ),
+      c['expected'],
+    );
+  },
   'market.text': (c) {
     final i = c['input'] as Map<String, dynamic>;
     _same(marketText(i['fn'] as String, i['value']), c['expected']);

@@ -7516,6 +7516,33 @@ class _OverviewHost implements PageOverviewHost {
   }
 
   @override
+  String? addDiaryPage(int index, String asset, Map<String, Object?> paper) =>
+      _do({
+        'op': 'insertPages',
+        'items': [
+          {
+            'index': index,
+            'page': {
+              'id': newId(),
+              'width': paper['width'],
+              'height': paper['height'],
+              'background': {
+                'type': 'pdf',
+                'asset': asset,
+                for (final k in const ['page', 'box', 'rotate', 'userUnit'])
+                  k: paper[k],
+              },
+              'rev': '',
+              'seq': 0,
+              'editedAt': '',
+              'editedBy': '',
+              'elements': <Object?>[],
+            },
+          },
+        ],
+      });
+
+  @override
   String? duplicatePages(List<String> ids) =>
       _do({'op': 'duplicatePage', 'pageIds': ids});
 

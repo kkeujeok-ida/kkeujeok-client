@@ -10,6 +10,7 @@ import 'package:flutter/semantics.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/page_bounds.dart';
+import '../market/diary.dart' show diaryPapers;
 import '../model/pdf_rules.dart' show isPdfBackground;
 import '../render/page_painter.dart';
 import '../render/pdf_pages.dart';
@@ -62,6 +63,11 @@ abstract class PageOverviewHost {
   /// Story 32.5: a new page at [index] whose ground is the user paper
   /// [asset] (a custom page is never made by changing another page).
   String? addCustomPage(int index, String asset) => 'unsupported';
+
+  /// Story 67.3: a new page at [index] that is the paper page [paper] (a
+  /// record's entry) of the diary PDF [asset].
+  String? addDiaryPage(int index, String asset, Map<String, Object?> paper) =>
+      'unsupported';
 }
 
 /// What the overview closes with when a thumbnail was tapped: the page to
@@ -89,16 +95,16 @@ const _backgroundNames = [
 /// delete pages. Story 6.6: long-press drag, ⋯ move items, TalkBack actions
 /// and the [선택] mode with its header. Story 6.8: background and
 /// orientation from the ⋯ menu and the header, and the out-of-bounds badge.
-class PageOverview extends StatefulWidget {
+class PageOverview extends ConsumerStatefulWidget {
   const PageOverview({super.key, required this.host});
 
   final PageOverviewHost host;
 
   @override
-  State<PageOverview> createState() => _PageOverviewState();
+  ConsumerState<PageOverview> createState() => _PageOverviewState();
 }
 
-class _PageOverviewState extends State<PageOverview> {
+class _PageOverviewState extends ConsumerState<PageOverview> {
   PageOverviewHost get host => widget.host;
 
   bool _selecting = false;
@@ -224,6 +230,17 @@ class _PageOverviewState extends State<PageOverview> {
     final b = await _pickBackground(ids);
     if (b == null || !mounted) return;
     final l = AppLocalizations.of(context);
+    if (b.startsWith('diary:')) {
+      final at = host.pages.indexWhere((p) => p['id'] == ids.last) + 1;
+      final key = b.substring(6);
+      final d = diaryPapers(ref.read(libraryRecordsProvider).value ?? const [])
+          .where((d) => '${d.productId}:${d.paper['page']}' == key)
+          .firstOrNull;
+      if (d == null || host.addDiaryPage(at, d.asset, d.paper) != null) return;
+      _leaveSelection();
+      _note(l.customPaperPage(d.name), undo: true);
+      return;
+    }
     if (b.startsWith('custom:')) {
       final at = host.pages.indexWhere((p) => p['id'] == ids.last) + 1;
       if (host.addCustomPage(at, b.substring(7)) != null) return;
@@ -410,6 +427,9 @@ class _PageOverviewState extends State<PageOverview> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final noDiary = diaryPapers(
+      ref.watch(libraryRecordsProvider).value ?? const [],
+    ).isEmpty;
     return ListenableBuilder(
       listenable: host.changes,
       builder: (context, _) {
@@ -457,7 +477,10 @@ class _PageOverviewState extends State<PageOverview> {
                   onOutTap: (ids) =>
                       Navigator.of(context).pop(PageOverviewResult(i, ids)),
                   pdf: host.pdf,
-                  onBackground: isPdfBackground(pages[i]['background'])
+                  // A diary's paper pages are added from here, so a PDF
+                  // page (every page of a diary's note) opens it too.
+                  onBackground:
+                      isPdfBackground(pages[i]['background']) && noDiary
                       ? null
                       : () => _background([id]),
                   onOrientation: isPdfBackground(pages[i]['background'])
@@ -863,6 +886,11 @@ class _PaperPickerDialog extends ConsumerWidget {
       CustomKind.paper,
       mine,
     );
+    final diary = diaryPapers(
+      ref.watch(libraryRecordsProvider).value ?? const [],
+    );
+    // A PDF page keeps its ground: only new pages are offered there.
+    final pdf = isPdfBackground(bg);
     final off = ref.watch(toolsOffProvider);
     bool shown(String id, bool chosen) => artShown(off, 'paper', id, chosen);
     final names = {
@@ -897,45 +925,70 @@ class _PaperPickerDialog extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: KkjTokens.spacing3),
-            ChoiceRow(
-              artSize: size,
-              items: [
-                for (final b in _backgroundNames)
-                  if (shown(b, pattern == b))
-                    ChoiceItem(
-                      id: b,
-                      name: names[b]!,
-                      art: PaperPreview(
-                        kind: b,
-                        paper: paper,
-                        landscape: landscape,
-                      ),
-                      selected: pattern == b,
-                      onTap: () => pick(b),
-                    ),
-              ],
-            ),
-            const SizedBox(height: KkjTokens.spacing3),
-            ChoiceSection(
-              title: l.pagePaper,
-              row: ChoiceRow(
+            if (!pdf)
+              ChoiceRow(
                 artSize: size,
                 items: [
-                  for (final e in papers.entries)
-                    ChoiceItem(
-                      id: e.key,
-                      name: e.value,
-                      art: PaperPreview(
-                        kind: pattern ?? 'plain',
-                        paper: e.key,
-                        landscape: landscape,
+                  for (final b in _backgroundNames)
+                    if (shown(b, pattern == b))
+                      ChoiceItem(
+                        id: b,
+                        name: names[b]!,
+                        art: PaperPreview(
+                          kind: b,
+                          paper: paper,
+                          landscape: landscape,
+                        ),
+                        selected: pattern == b,
+                        onTap: () => pick(b),
                       ),
-                      selected: pattern != null && paper == e.key,
-                      onTap: () => pick('paper:${e.key}'),
-                    ),
                 ],
               ),
-            ),
+            const SizedBox(height: KkjTokens.spacing3),
+            if (!pdf)
+              ChoiceSection(
+                title: l.pagePaper,
+                row: ChoiceRow(
+                  artSize: size,
+                  items: [
+                    for (final e in papers.entries)
+                      ChoiceItem(
+                        id: e.key,
+                        name: e.value,
+                        art: PaperPreview(
+                          kind: pattern ?? 'plain',
+                          paper: e.key,
+                          landscape: landscape,
+                        ),
+                        selected: pattern != null && paper == e.key,
+                        onTap: () => pick('paper:${e.key}'),
+                      ),
+                  ],
+                ),
+              ),
+            if (diary.isNotEmpty) ...[
+              const SizedBox(height: KkjTokens.spacing3),
+              ChoiceSection(
+                title: l.marketUploadKindDiary,
+                row: ChoiceRow(
+                  artSize: size,
+                  items: [
+                    for (final d in diary)
+                      ChoiceItem(
+                        id: 'diary:${d.productId}:${d.paper['page']}',
+                        name: l.marketDiaryPaperPage(
+                          d.name,
+                          (d.paper['page'] as num).toInt() + 1,
+                        ),
+                        art: const Icon(Icons.picture_as_pdf_outlined),
+                        selected: false,
+                        onTap: () =>
+                            pick('diary:${d.productId}:${d.paper['page']}'),
+                      ),
+                  ],
+                ),
+              ),
+            ],
             if (mine.isNotEmpty || received.isNotEmpty) ...[
               const SizedBox(height: KkjTokens.spacing3),
               ChoiceSection(

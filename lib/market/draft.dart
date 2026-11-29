@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import '../storage/atomic_file.dart';
 import '../storage/note_data.dart' show marketDraftDirName;
 import 'upload_sources.dart';
+import 'validation.dart';
 
 class UploadDraft {
   const UploadDraft({
@@ -17,6 +18,7 @@ class UploadDraft {
     required this.title,
     required this.description,
     required this.photos,
+    this.marks = noDiaryMarks,
   });
 
   /// Kept so that publishing the draft cannot make a second product after an
@@ -27,6 +29,9 @@ class UploadDraft {
   final MarketFile? file;
   final String title, description;
   final List<({String id, Uint8List bytes})> photos;
+
+  /// The page marks of a diary.
+  final DiaryMarks marks;
 }
 
 class MarketDraftStore {
@@ -54,6 +59,10 @@ class MarketDraftStore {
                 name: file['name'] as String,
                 bytes: base64Decode(file['bytes'] as String),
               ),
+        marks: (
+          cover: j['cover'] as int?,
+          papers: ((j['papers'] as List?) ?? const []).cast<int>().toList(),
+        ),
         title: j['title'] as String,
         description: j['description'] as String,
         photos: [
@@ -78,6 +87,8 @@ class MarketDraftStore {
         'choice': d.choice,
         if (d.file case final f?)
           'file': {'name': f.name, 'bytes': base64Encode(f.bytes)},
+        'cover': d.marks.cover,
+        'papers': d.marks.papers,
         'title': d.title,
         'description': d.description,
         'photos': [

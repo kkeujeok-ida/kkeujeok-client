@@ -2777,7 +2777,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketErrorTooLarge =>
-      'The file is too large. Brushes up to 5MB, paper and covers up to 2MB.';
+      'The file is too large. Brushes can be up to 5 MB, papers and covers 2 MB, diaries 20 MB.';
 
   @override
   String get marketErrorBadIcon => 'The brush icon cannot be used.';
@@ -2957,4 +2957,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketReportSent => 'Report received';
+
+  @override
+  String get marketUploadKindDiary => 'Diary';
+
+  @override
+  String get marketRowDiaries => 'Latest diaries';
+
+  @override
+  String get marketReceivedDiary => 'Added to received items';
+
+  @override
+  String get marketUploadPages => 'Mark pages';
+
+  @override
+  String get marketUploadPagesHint =>
+      'Choose one cover page and any number of paper pages. Both are optional.';
+
+  @override
+  String marketUploadPageN(int n) {
+    return 'Page $n';
+  }
+
+  @override
+  String get marketUploadMarkCover => 'Cover';
+
+  @override
+  String get marketUploadMarkPaper => 'Paper';
+
+  @override
+  String get marketDiaryNewNote => 'New note';
+
+  @override
+  String get marketDiaryCreating => 'Creating';
+
+  @override
+  String get marketDiaryCreated => 'Made a new note';
+
+  @override
+  String get marketDiaryNoFile =>
+      'The PDF could not be loaded, so no note was made.';
+
+  @override
+  String marketDiaryPaperPage(String name, int n) {
+    return '$name page $n';
+  }
+
+  @override
+  String get marketErrorNotPdf => 'Only PDF files can be uploaded.';
+
+  @override
+  String get marketErrorEncrypted =>
+      'A password-protected PDF cannot be uploaded.';
+
+  @override
+  String get marketErrorCorrupt => 'This PDF cannot be read.';
+
+  @override
+  String get marketErrorTooManyPages =>
+      'A PDF with more than 500 pages cannot be uploaded.';
+
+  @override
+  String get marketErrorPageOutOfRange => 'A marked page is not in the PDF.';
+
+  @override
+  String get marketErrorPageDuplicate => 'A paper page is marked twice.';
+
+  @override
+  String get marketErrorPageOrder => 'The paper pages are out of order.';
 }

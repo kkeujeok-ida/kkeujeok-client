@@ -18,6 +18,8 @@ import '../library/folder_service.dart';
 import '../library/library_sync.dart';
 import '../library/trash_service.dart';
 import '../library/library_rules.dart' show libraryRenameNote, librarySetCover;
+import '../market/diary.dart' show diaryCover;
+import '../model/custom_rules.dart' show userCoverPrefix;
 import '../model/eraser.dart';
 import 'laser.dart' show LaserColor, LaserMode, LaserSettings;
 import '../model/gestures.dart';
@@ -1647,6 +1649,45 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     return note;
   }
 
+  /// Story 67.3: a new note from the received diary [record] (spec/market.md
+  /// "New note from a diary"). False without the PDF bytes: nothing is made.
+  Future<bool> createFromDiary(Map<String, Object?> record) async {
+    final hash = (record['assets'] as List).first as String;
+    final assets = ref.read(assetStoreProvider);
+    var path = await assets.pdfPath(hash);
+    if (path == null) {
+      try {
+        // Not on this device: from `.assets`.
+        final drive = ref.read(driveClientProvider);
+        final found = (await drive.list(
+          kkeujeokIdQuery('asset:$hash'),
+          fields: 'id',
+        )).files;
+        if (found.isEmpty ||
+            !await assets.writeVerified(
+              hash,
+              'pdf',
+              await drive.downloadFile(found.first.id),
+            )) {
+          return false;
+        }
+      } on DriveError {
+        return false;
+      }
+      path = (await assets.pdfPath(hash))!;
+    }
+    final note = await createFromPdf(
+      path: path,
+      fileName: '',
+      title: record['name'] as String,
+      coverPage: (record['cover'] as num?)?.toInt(),
+      cancel: PdfCancel(),
+      onProgress: (_, _) {},
+    );
+    unawaited(ref.read(uploadCoordinatorProvider).noteClosed(note.noteId));
+    return true;
+  }
+
   /// Story 9.2: a new note from the PDF at [path] (spec `pdf.import`): one
   /// page per PDF page, no cover, in the open folder. The PDF goes into the
   /// asset store first, the note after it; [cancel] leaves nothing behind.
@@ -1656,6 +1697,9 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     required String fileName,
     required PdfCancel cancel,
     required void Function(int done, int total) onProgress,
+    // A diary's note: its own title, and the page that becomes the user cover.
+    String? title,
+    int? coverPage,
   }) async {
     final probe = await probePdf(path, cancel, onProgress);
     final plan = pdfImport(probe.input(fileName));
@@ -1667,7 +1711,24 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
     try {
       if (cancel.cancelled) throw const PdfImportCancelled();
       final current = state.value ?? await _load();
+      String? coverId;
+      if (coverPage != null) {
+        final page = (plan['pages'] as List)[coverPage] as Map;
+        final jpeg = await diaryCover(
+          path,
+          coverPage,
+          page['width'] as num,
+          page['height'] as num,
+        );
+        if (jpeg != null) {
+          // The note upload sends it before the note.
+          final cover = await assets.write(jpeg, 'jpg');
+          ref.read(assetSyncProvider).markLocal(cover);
+          coverId = '$userCoverPrefix$cover';
+        }
+      }
       final made = createNote(
+        coverId: coverId,
         title: plan['title'] as String,
         existingTitles: const [],
         background: 'plain',
@@ -1681,6 +1742,7 @@ class LibraryNotifier extends AsyncNotifier<List<LibraryEntry>> {
         editedBy: deviceEditedBy,
       );
       final json = made.note!.copyJson();
+      if (title != null) (json['meta'] as Map)['title'] = title; // as it is
       final tpl = (json['pages'] as List).first as Map<String, dynamic>;
       json['pages'] = [
         for (final p in plan['pages'] as List)

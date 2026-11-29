@@ -3,12 +3,15 @@
 // Story 65.7: reads the records back and trashes the removed ones.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:crypto/crypto.dart' as crypto;
 
 import '../drive/drive_client.dart';
 import '../model/market_record.dart';
 import '../storage/asset_store.dart';
+import '../sync/note_uploader.dart' show resumableChunk;
+import '../sync/sync_rules.dart' show simpleUploadLimit;
 import '../storage/library_store.dart';
 import '../storage/sync_device_store.dart';
 
@@ -197,6 +200,31 @@ class LibrarySync {
   Future<bool> _may(String? sub) async =>
       sub != null && await allowed() && (await device.read()).sub == sub;
 
+  /// A diary's PDF can pass the simple upload's limit.
+  Future<void> _upload(Map<String, Object?> metadata, List<int> bytes) async {
+    if (bytes.length <= simpleUploadLimit) {
+      await drive.uploadSimple(metadata: metadata, bytes: bytes);
+      return;
+    }
+    final uri = await drive.startResumable(
+      metadata: metadata,
+      size: bytes.length,
+    );
+    for (var offset = 0; ;) {
+      final end = math.min(offset + resumableChunk, bytes.length);
+      final r = await drive.putResumable(
+        uri,
+        bytes.length,
+        offset,
+        bytes.sublist(offset, end),
+      );
+      if (r.file != null) return;
+      // Stalled: the next flush starts again.
+      if (r.received <= offset) throw const DriveError('network');
+      offset = r.received;
+    }
+  }
+
   Future<bool> _send(
     Map<String, Object?> record,
     String id,
@@ -215,15 +243,16 @@ class LibrarySync {
       final md5 = crypto.md5.convert(bytes).toString();
       if (!found.any((f) => f.size == bytes.length && f.md5Checksum == md5)) {
         if (!await _may(sub)) return false;
-        await drive.uploadSimple(
-          metadata: {
-            'name': '$h.$ext',
-            'mimeType': ext == 'jpg' ? 'image/jpeg' : 'image/$ext',
-            'parents': [folder],
-            'appProperties': {'kkeujeokId': 'asset:$h'},
+        await _upload({
+          'name': '$h.$ext',
+          'mimeType': switch (ext) {
+            'jpg' => 'image/jpeg',
+            'pdf' => 'application/pdf',
+            _ => 'image/$ext',
           },
-          bytes: bytes,
-        );
+          'parents': [folder],
+          'appProperties': {'kkeujeokId': 'asset:$h'},
+        }, bytes);
       }
       onAssetConfirmed?.call(h);
     }

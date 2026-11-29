@@ -18,6 +18,9 @@ const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
 
 /// The paper or cover image; a brush's icon.
 Widget _picture(BuildContext context, Map<String, Object?> record) {
+  if (record['kind'] == 'diary') {
+    return const Center(child: Icon(Icons.menu_book_outlined));
+  }
   if (record['kind'] != 'brush') {
     return UserImage((record['assets'] as List).first as String);
   }
@@ -29,6 +32,47 @@ Widget _picture(BuildContext context, Map<String, Object?> record) {
         ? Icon(Icons.brush_outlined, color: color)
         : ReceivedBrushIcon(brush, color),
   );
+}
+
+class _NewNoteButton extends ConsumerStatefulWidget {
+  const _NewNoteButton(this.record);
+
+  final Map<String, Object?> record;
+
+  @override
+  ConsumerState<_NewNoteButton> createState() => _NewNoteButtonState();
+}
+
+class _NewNoteButtonState extends ConsumerState<_NewNoteButton> {
+  bool _busy = false;
+
+  Future<void> _create() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final library = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(libraryProvider.notifier);
+    setState(() => _busy = true);
+    var text = l.marketFailed;
+    try {
+      text = await library.createFromDiary(widget.record)
+          ? l.marketDiaryCreated
+          : l.marketDiaryNoFile;
+    } catch (_) {}
+    messenger.showSnackBar(appSnackBar(content: Text(text)));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return FilledButton(
+      style: FilledButton.styleFrom(minimumSize: _hit),
+      onPressed: _busy ? null : _create,
+      child: Text(_busy ? l.marketDiaryCreating : l.marketDiaryNewNote),
+    );
+  }
 }
 
 class ReceivedItemsScreen extends ConsumerWidget {
@@ -48,6 +92,10 @@ class ReceivedItemsScreen extends ConsumerWidget {
           children: [
             Text(marketKindName(l, record['kind'] as String)),
             const SizedBox(height: KkjTokens.spacing4),
+            if (record['kind'] == 'diary') ...[
+              _NewNoteButton(record),
+              const SizedBox(height: KkjTokens.spacing2),
+            ],
             OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: _hit),
               onPressed: () async {

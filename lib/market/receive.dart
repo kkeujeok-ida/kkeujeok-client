@@ -7,10 +7,24 @@ import '../storage/asset_store.dart';
 import '../storage/brush_file.dart';
 import '../storage/library_store.dart';
 import 'api.dart';
+import 'diary.dart' show checkDiary;
 import 'upload_sources.dart';
 import 'validation.dart';
 
 const _invalid = MarketException('invalidFile');
+
+/// The page marks of a file response, typed; anything else is an invalid file.
+DiaryMarks _marksOf(Object? v) {
+  // A number with no fraction is whole (spec/market.md "Page marks").
+  int whole(Object? n) => n is num && n % 1 == 0 ? n.toInt() : throw _invalid;
+  if (v case {'cover': final Object? cover, 'papers': final List papers}) {
+    return (
+      cover: cover == null ? null : whole(cover),
+      papers: [for (final p in papers) whole(p)],
+    );
+  }
+  throw _invalid;
+}
 
 /// Saves nothing unless the file passes the SHA-256 and the upload check.
 /// Returns the stored record. Throws [MarketException] (`invalidFile`,
@@ -35,7 +49,11 @@ Future<Map<String, Object?>> receiveProduct(
   final file = await api.file(card.productId);
   final bytes = await api.download(
     file.url,
-    isBrush ? marketBrushMaxBytes : customMaxBytes,
+    isBrush
+        ? marketBrushMaxBytes
+        : card.kind == 'diary'
+        ? marketDiaryMaxBytes
+        : customMaxBytes,
   );
   if (AssetStore.sha256Hex(bytes) != file.sha256) throw _invalid;
 
@@ -72,6 +90,17 @@ Future<Map<String, Object?>> receiveProduct(
       'tool': r['tool'],
       'brush': r['brush'],
       'icon': ?(read.json as Map)['icon'],
+    };
+  } else if (card.kind == 'diary') {
+    final r = await checkDiary(bytes, _marksOf(file.pages));
+    if (r['ok'] != true) throw _invalid;
+    files.add((bytes, 'pdf'));
+    record = {
+      ...head,
+      'assets': [file.sha256],
+      'pageCount': r['pageCount'],
+      'cover': r['cover'],
+      'papers': r['papers'],
     };
   } else {
     final item = await checkItem(
