@@ -44,7 +44,13 @@ Future<void> receiveInto(
     container.read(toolsOffProvider.notifier).set(card.productId, false);
   }
   container.invalidate(libraryRecordsProvider);
-  unawaited(container.read(librarySyncProvider).flush());
+  final flushed = container.read(librarySyncProvider).flush();
+  // An update of an item removed elsewhere takes the record away.
+  unawaited(
+    update
+        ? flushed.then((_) => container.invalidate(libraryRecordsProvider))
+        : flushed,
+  );
 }
 
 /// The server versions answered, and the updates running now.
@@ -102,6 +108,19 @@ class ProductUpdate extends ConsumerStatefulWidget {
 
 class _ProductUpdateState extends ConsumerState<ProductUpdate> {
   String? _error;
+  bool _signedOut = false;
+
+  Future<void> _signIn() async {
+    var ok = false;
+    try {
+      ok = await widget.api.signIn();
+    } on MarketException catch (_) {}
+    if (!mounted || !ok) return;
+    setState(() {
+      _error = null;
+      _signedOut = false;
+    });
+  }
 
   Future<void> _update() async {
     final l = AppLocalizations.of(context);
@@ -109,7 +128,10 @@ class _ProductUpdateState extends ConsumerState<ProductUpdate> {
     final container = ProviderScope.containerOf(context, listen: false);
     final updates = container.read(productUpdatesProvider.notifier);
     final id = widget.productId;
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _signedOut = false;
+    });
     updates.busy(id, true);
     try {
       final card = (await widget.api.detail(id)).card;
@@ -126,7 +148,10 @@ class _ProductUpdateState extends ConsumerState<ProductUpdate> {
       if (!mounted) {
         messenger.showSnackBar(appSnackBar(content: Text(text)));
       } else if (widget.onError?.call(e) != true) {
-        setState(() => _error = text);
+        setState(() {
+          _error = text;
+          _signedOut = e.code == 'unauthorized';
+        });
       }
     } finally {
       updates.busy(id, false);
@@ -162,6 +187,12 @@ class _ProductUpdateState extends ConsumerState<ProductUpdate> {
             liveRegion: true,
             container: true,
             child: Text(text, style: TextStyle(color: theme.colorScheme.error)),
+          ),
+        if (_signedOut)
+          TextButton(
+            style: TextButton.styleFrom(minimumSize: _hit),
+            onPressed: _signIn,
+            child: Text(l.signInWithGoogle),
           ),
         const SizedBox(height: KkjTokens.spacing2),
       ],

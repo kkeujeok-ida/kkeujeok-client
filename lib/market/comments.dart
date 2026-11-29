@@ -405,6 +405,13 @@ class _MarketCommentsState extends State<MarketComments> {
         (items ?? const <MarketComment>[]).any(
           (c) => c.id == error.key || c.replies.any((r) => r.id == error.key),
         );
+    // A reload may not bring back the place of a typed text (a later page, a
+    // changed role): its input then stays at the top.
+    final replying = _replying;
+    final orphan =
+        replying != null &&
+        !(_role == 'uploader' &&
+            (items ?? const <MarketComment>[]).any((c) => c.id == replying));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -417,7 +424,9 @@ class _MarketCommentsState extends State<MarketComments> {
         ),
         const SizedBox(height: KkjTokens.spacing3),
         if (_blocked && _role != 'none') Text(l.marketCommentBlocked),
-        if (_role == 'receiver') _field(l, '', l.marketCommentHint),
+        if (_role == 'receiver' || _input('').text.isNotEmpty)
+          _field(l, '', l.marketCommentHint),
+        if (orphan) _field(l, replying, l.marketCommentReplyHint),
         if (error != null && !atComment) _alert(l, error.code),
         if (items != null && items.isEmpty && _next == null)
           Text(l.marketCommentEmpty),

@@ -818,7 +818,8 @@ class _DetailState extends State<_Detail> {
         ProductUpdate(
           api: widget.api,
           productId: widget.card.productId,
-          onError: _closes,
+          // A dead login stays, so that a typed comment does.
+          onError: (e) => e.code != 'unauthorized' && _closes(e),
         ),
         Text(l.marketLicense, style: theme.textTheme.bodySmall),
         if (_blocked) ...[space, Text(l.marketLikeBlocked)],

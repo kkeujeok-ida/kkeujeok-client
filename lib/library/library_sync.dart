@@ -271,6 +271,12 @@ class LibrarySync {
     final kid = 'item:$id';
     await _intent(kid, folder);
     var found = await _records(kid, id);
+    if (found.isEmpty && (await store.read()).rewrites.contains(id)) {
+      // Removed on another device: an update creates nothing.
+      await store.dropRewrite(id);
+      await _intent(kid, null);
+      return false;
+    }
     // An older record on Drive does not stand for a newer one here.
     final version = record['version'] as num;
     if (!found.any((f) => (f['version'] as num) >= version)) {

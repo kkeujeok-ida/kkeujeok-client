@@ -119,9 +119,21 @@ void main() {
     l = await store.read();
     expect(l.pending, isEmpty);
 
-    await store.remove(_id);
+    // Another device removed it: the update creates nothing.
+    await env.drive.update(before.single, trashed: true);
+    expect(await store.add(_record(3, two), update: true), isTrue);
+    await sync.flush();
+    expect(files(), isEmpty);
+    l = await store.read();
+    expect(l.records, isEmpty);
+    expect(l.pending, isEmpty);
     expect(await store.add(_record(3, two), update: true), isFalse);
-    expect((await store.read()).records, isEmpty);
+
+    // Never uploaded: an update of it is still sent.
+    await store.add(_record(1, one));
+    await store.add(_record(2, two), update: true);
+    await sync.flush();
+    expect(files(), hasLength(1));
   });
 
   testWidgets('a greater version is marked and applied only on press', (
@@ -284,6 +296,54 @@ void main() {
     expect(find.text('body c1'), findsNothing);
     expect(find.text('body r1'), findsOneWidget);
   });
+
+  testWidgets(
+    'a failed reply keeps its text when its comment is not reloaded',
+    (t) async {
+      t.view.physicalSize = const Size(800, 1000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final api = _api((r) async {
+        if (r.method == 'POST') {
+          return _json({
+            'error': {'code': 'notFound'},
+          }, 404);
+        }
+        final second = r.url.queryParameters.containsKey('cursor');
+        return _json({
+          'items': [_comment(second ? 'c2' : 'c1', replies: [])],
+          'nextCursor': second ? null : 'next',
+          'role': 'uploader',
+        });
+      });
+      await t.pumpWidget(
+        _app(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: MarketComments(
+                api: api,
+                productId: _id,
+                blocked: false,
+                received: false,
+                onClose: (_) => true,
+                onNickname: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Reply').last);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'typed');
+      await t.tap(find.byTooltip('Send'));
+      await t.pumpAndSettle();
+      expect(find.text('body c2'), findsNothing);
+      expect(find.text('typed'), findsOneWidget);
+    },
+  );
 
   testWidgets('replacing a file keeps one uploadId across a retry', (t) async {
     t.view.physicalSize = const Size(1280, 2000);

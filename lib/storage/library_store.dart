@@ -1,6 +1,6 @@
 // The received items on this device (spec/market.md "Library record"): the
-// records, which of them Drive does not have yet and which removals Drive does
-// not know yet. Kept in
+// records, which of them Drive does not have yet (and which of those rewrite one
+// it had) and which removals Drive does not know yet. Kept in
 // `assets/library.json`, so it is cleared with the account's other local data.
 import 'dart:convert';
 import 'dart:io';
@@ -13,9 +13,10 @@ typedef Library = ({
   List<Map<String, Object?>> records,
   List<String> pending,
   List<String> removed,
+  List<String> rewrites,
 });
 
-const Library _empty = (records: [], pending: [], removed: []);
+const Library _empty = (records: [], pending: [], removed: [], rewrites: []);
 
 /// The keys an update takes from the new file only (spec/market.md "Updating a
 /// received item").
@@ -59,6 +60,9 @@ class LibraryStore {
       ],
       pending: (j['pending'] as List).whereType<String>().toList(),
       removed: (j['removed'] as List? ?? const []).whereType<String>().toList(),
+      rewrites: (j['rewrites'] as List? ?? const [])
+          .whereType<String>()
+          .toList(),
     );
   }
 
@@ -69,6 +73,7 @@ class LibraryStore {
         'records': l.records,
         'pending': l.pending,
         'removed': l.removed,
+        'rewrites': l.rewrites,
       }),
     ),
   );
@@ -91,6 +96,9 @@ class LibraryStore {
         final l = await _load();
         final id = record['productId'] as String;
         var next = record;
+        // Drive had it: not pending, or pending as a rewrite already.
+        final rewrite =
+            update && (!l.pending.contains(id) || l.rewrites.contains(id));
         if (update) {
           final old = l.records.where((r) => r['productId'] == id).firstOrNull;
           if (old == null) return false;
@@ -108,6 +116,7 @@ class LibraryStore {
           ],
           pending: [...l.pending.where((p) => p != id), id],
           removed: [...l.removed.where((p) => p != id)],
+          rewrites: [...l.rewrites.where((p) => p != id), if (rewrite) id],
         ));
         return true;
       });
@@ -122,6 +131,23 @@ class LibraryStore {
       ],
       pending: [...l.pending.where((p) => p != productId)],
       removed: [...l.removed.where((p) => p != productId), productId],
+      rewrites: [...l.rewrites.where((p) => p != productId)],
+    ));
+  });
+
+  /// Another device removed [productId] before its rewrite was sent: the
+  /// record goes, and nothing is queued. Nothing for any other record.
+  Future<void> dropRewrite(String productId) => _locked(() async {
+    final l = await _load();
+    if (!l.rewrites.contains(productId)) return;
+    await _write((
+      records: [
+        for (final r in l.records)
+          if (r['productId'] != productId) r,
+      ],
+      pending: [...l.pending.where((p) => p != productId)],
+      removed: l.removed,
+      rewrites: [...l.rewrites.where((p) => p != productId)],
     ));
   });
 
@@ -133,6 +159,7 @@ class LibraryStore {
       records: l.records,
       pending: l.pending,
       removed: [...l.removed.where((p) => p != productId)],
+      rewrites: l.rewrites,
     ));
   });
 
@@ -159,6 +186,7 @@ class LibraryStore {
       ],
       pending: l.pending,
       removed: l.removed,
+      rewrites: l.rewrites,
     ));
     return true;
   });
@@ -177,6 +205,7 @@ class LibraryStore {
       records: l.records,
       pending: [...l.pending.where((p) => p != productId)],
       removed: l.removed,
+      rewrites: [...l.rewrites.where((p) => p != productId)],
     ));
   });
 }
