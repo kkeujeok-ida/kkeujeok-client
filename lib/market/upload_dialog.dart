@@ -738,7 +738,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
         ? l.marketMineSaving
         : l.marketUploadPublishing;
     String errorText(MarketException e) {
-      final pack = kind == MarketKind.iconpack && edit == null
+      final pack =
+          kind == MarketKind.iconpack && edit == null && e.field != 'photos'
           ? _iconpackErrorText(l, e.code, e.index, e.reason)
           : null;
       final text = edit != null && e.code == 'rateLimited'

@@ -661,7 +661,6 @@ final userIconsProvider =
     FutureProvider.autoDispose<
       ({List<CatalogIcon> catalog, Assignments tools})
     >((ref) async {
-      ref.onDispose(() => ToolIcons.assign(const {}));
       final records = await ref.watch(libraryRecordsProvider.future);
       final mine = await ref.read(userIconStoreProvider).read();
       final catalog = iconCatalog(mine.icons, records);
@@ -1058,6 +1057,7 @@ final discardLocalDataProvider = Provider<Future<bool> Function()>(
     } catch (_) {
       return false;
     }
+    ToolIcons.assign(const {});
     ref.read(noteHistoriesProvider).clear();
     ref.read(_adoptedAccountProvider).key = null;
     final device = ref.read(syncDeviceStoreProvider);
@@ -1938,6 +1938,7 @@ class AuthNotifier extends Notifier<AuthState> {
     }
     ref.read(noteHistoriesProvider).clear();
     ref.read(_adoptedAccountProvider).key = null;
+    ToolIcons.assign(const {});
     try {
       await ref.read(syncDeviceStoreProvider).clear();
     } catch (_) {
