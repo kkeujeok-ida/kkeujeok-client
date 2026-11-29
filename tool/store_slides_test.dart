@@ -1,0 +1,277 @@
+// Google Play listing slides (2560 x 1440) composed from ../store_assets.
+// Run: flutter test -j 1 tool/store_slides_test.dart
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'store_pages_test.dart' show loadFonts;
+
+const _w = 2560.0, _h = 1440.0;
+const _ink = ui.Color(0xFF232327), _soft = ui.Color(0xFF6B6A66);
+const _cream = ui.Color(0xFFFFF3C4), _yellow = ui.Color(0xFFFCD45C);
+
+Future<ui.Image> _load(String path) async {
+  final codec = await ui.instantiateImageCodec(await File(path).readAsBytes());
+  return (await codec.getNextFrame()).image;
+}
+
+/// [text] with its top-left at [at]; returns the height used.
+double _text(
+  ui.Canvas c,
+  String text,
+  ui.Offset at,
+  double size, {
+  ui.Color color = _ink,
+  FontWeight weight = FontWeight.w600,
+  bool center = false,
+}) {
+  final p = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: TextStyle(
+        fontFamily: 'Pretendard',
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        height: 1.18,
+      ),
+    ),
+    textAlign: center ? TextAlign.center : TextAlign.left,
+    textDirection: TextDirection.ltr,
+  )..layout();
+  p.paint(c, center ? at - ui.Offset(p.width / 2, 0) : at);
+  return p.height;
+}
+
+/// A screenshot (or its [src] part) as a floating card, centred on [at].
+void _card(
+  ui.Canvas c,
+  ui.Image img,
+  ui.Offset at,
+  double width, {
+  double turn = 0,
+  ui.Rect? src,
+  double radius = 28,
+}) {
+  final s =
+      src ??
+      ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+  final r = ui.Rect.fromCenter(
+    center: ui.Offset.zero,
+    width: width,
+    height: width * s.height / s.width,
+  );
+  final rr = ui.RRect.fromRectAndRadius(r, ui.Radius.circular(radius));
+  c.save();
+  c.translate(at.dx, at.dy);
+  c.rotate(turn * math.pi / 180);
+  c.drawRRect(
+    rr.shift(const ui.Offset(0, 24)),
+    ui.Paint()
+      ..color = const ui.Color(0x38000000)
+      ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 34),
+  );
+  c.save();
+  c.clipRRect(rr);
+  c.drawImageRect(img, s, r, ui.Paint()..filterQuality = ui.FilterQuality.high);
+  c.restore();
+  c.drawRRect(
+    rr,
+    ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..color = const ui.Color(0x22000000),
+  );
+  c.restore();
+}
+
+void _chip(ui.Canvas c, String label, ui.Offset at) {
+  final p = TextPainter(
+    text: TextSpan(
+      text: label,
+      style: const TextStyle(
+        fontFamily: 'Pretendard',
+        fontSize: 38,
+        fontWeight: FontWeight.w600,
+        color: _ink,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  c.drawRRect(
+    ui.RRect.fromRectAndRadius(
+      at & ui.Size(p.width + 56, p.height + 30),
+      const ui.Radius.circular(60),
+    ),
+    ui.Paint()..color = _yellow,
+  );
+  p.paint(c, at + const ui.Offset(28, 15));
+}
+
+void main() {
+  testWidgets('slides', (t) async {
+    await t.runAsync(() async {
+      await loadFonts();
+      const dir = '../store_assets';
+      final shot = <String, ui.Image>{
+        for (final n in [
+          '01-lecture-biology',
+          '02-lecture-math',
+          '03-meeting-sprint',
+          '04-meeting-journey',
+          '05-diary-november',
+          '06-diary-travel',
+          '08-library',
+          '09-market',
+        ])
+          n.substring(0, 2): await _load('$dir/$n.png'),
+        'adv': await _load('$dir/raw-advanced.png'),
+        'logo': await _load('../assets_raw/kkeujeok_logo.png'),
+      };
+      // The note page only, without the editor toolbar.
+      const page = ui.Rect.fromLTWH(0, 116, 2560, 1324);
+
+      Future<void> slide(
+        String name,
+        ui.Color ground,
+        void Function(ui.Canvas) draw,
+      ) async {
+        final rec = ui.PictureRecorder();
+        final c = ui.Canvas(rec)
+          ..clipRect(const ui.Rect.fromLTWH(0, 0, _w, _h))
+          ..drawColor(ground, ui.BlendMode.src);
+        draw(c);
+        final img = await rec.endRecording().toImage(_w.toInt(), _h.toInt());
+        final png = await img.toByteData(format: ui.ImageByteFormat.png);
+        File('$dir/slides/$name.png')
+          ..parent.createSync(recursive: true)
+          ..writeAsBytesSync(png!.buffer.asUint8List());
+      }
+
+      // 1: cover, in the feature graphic's colours
+      await slide('1-cover', _cream, (c) {
+        _card(c, shot['05']!, const ui.Offset(2140, 330), 1100, turn: 9);
+        _card(c, shot['02']!, const ui.Offset(2260, 1110), 1100, turn: -7);
+        _card(c, shot['01']!, const ui.Offset(1900, 730), 1240, turn: -3);
+        _card(c, shot['logo']!, const ui.Offset(340, 330), 320, radius: 74);
+        _text(c, 'Kkeujeok', const ui.Offset(540, 270), 96);
+        _text(
+          c,
+          'Scribble it.\nKeep it.\nMake it yours.',
+          const ui.Offset(180, 600),
+          140,
+        );
+        _text(
+          c,
+          'Handwritten notes that feel like paper',
+          const ui.Offset(186, 1120),
+          50,
+          color: _soft,
+          weight: FontWeight.w400,
+        );
+        _chip(c, 'Pens & brushes', const ui.Offset(180, 1220));
+        _chip(c, 'Drive sync', const ui.Offset(560, 1220));
+        _chip(c, 'Market', const ui.Offset(860, 1220));
+      });
+
+      // 2: study and work notes
+      await slide('2-study-and-work', const ui.Color(0xFFE7F1FF), (c) {
+        _text(
+          c,
+          'Notes that think the way you do',
+          const ui.Offset(_w / 2, 90),
+          104,
+          center: true,
+        );
+        _text(
+          c,
+          'Diagrams, formulas, charts and sticky notes on one page',
+          const ui.Offset(_w / 2, 232),
+          50,
+          color: _soft,
+          weight: FontWeight.w400,
+          center: true,
+        );
+        _card(c, shot['02']!, const ui.Offset(640, 700), 1150, turn: -6);
+        _card(c, shot['03']!, const ui.Offset(1920, 700), 1150, turn: 6);
+        _card(c, shot['01']!, const ui.Offset(1280, 940), 1600);
+      });
+
+      // 3: diary and journaling
+      await slide('3-journal', const ui.Color(0xFFFFEEE3), (c) {
+        _text(c, 'Doodle your days', const ui.Offset(150, 130), 112);
+        _text(
+          c,
+          'Diaries, planners and travel logs:\nhighlighters, crayons, watercolor\nand tape, just like a real notebook.',
+          const ui.Offset(156, 310),
+          48,
+          color: _soft,
+          weight: FontWeight.w400,
+        );
+        _card(c, shot['06']!, const ui.Offset(1850, 420), 1280, turn: 4);
+        _card(
+          c,
+          shot['04']!,
+          const ui.Offset(640, 1080),
+          1060,
+          turn: -5,
+          src: page,
+        );
+        _card(c, shot['05']!, const ui.Offset(1600, 990), 1440, turn: -2);
+      });
+
+      // 4: pen settings, basic and advanced
+      await slide('4-tools', const ui.Color(0xFFEFEAFB), (c) {
+        _text(c, 'Tune every\nstroke', const ui.Offset(150, 170), 128);
+        _text(
+          c,
+          '12 kinds of pens and brushes.\nWidth, opacity and color,\nthen go deeper: pressure and\ntilt curves, blend modes,\nyour own tip and texture images.',
+          const ui.Offset(156, 530),
+          48,
+          color: _soft,
+          weight: FontWeight.w400,
+        );
+        _chip(c, 'Save & share presets', const ui.Offset(150, 960));
+        _chip(c, 'Brush library', const ui.Offset(150, 1070));
+        _card(
+          c,
+          shot['adv']!,
+          const ui.Offset(1335, 740),
+          692,
+          src: const ui.Rect.fromLTRB(506, 106, 1160, 1408),
+          turn: -2,
+          radius: 40,
+        );
+        _card(
+          c,
+          shot['adv']!,
+          const ui.Offset(2140, 735),
+          762,
+          src: const ui.Rect.fromLTRB(1164, 106, 1924, 1434),
+          turn: 2,
+          radius: 40,
+        );
+      });
+
+      // 5: market
+      await slide('5-market', const ui.Color(0xFFE4F6EA), (c) {
+        _text(c, 'Share what\nyou make', const ui.Offset(150, 170), 124);
+        _text(
+          c,
+          'Brushes, papers and covers.\nAnyone can upload.\nAnyone can download.',
+          const ui.Offset(156, 530),
+          54,
+          color: _soft,
+          weight: FontWeight.w400,
+        );
+        _chip(c, 'Upload', const ui.Offset(150, 830));
+        _chip(c, 'Download', const ui.Offset(420, 830));
+        _card(c, shot['08']!, const ui.Offset(2130, 1180), 900, turn: 7);
+        _card(c, shot['09']!, const ui.Offset(1700, 660), 1660, turn: -3);
+      });
+    });
+  });
+}
