@@ -960,7 +960,9 @@ class _PaperPickerDialog extends ConsumerWidget {
                           paper: e.key,
                           landscape: landscape,
                         ),
-                        selected: pattern != null && paper == e.key,
+                        selected:
+                            (pattern != null || isCustomBackground(bg)) &&
+                            paper == e.key,
                         onTap: () => pick('paper:${e.key}'),
                       ),
                   ],

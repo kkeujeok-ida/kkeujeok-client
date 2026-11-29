@@ -155,9 +155,12 @@ Map<String, dynamic> exportPaper(Map<String, dynamic> input) {
     if (isCustomBackground(bgv)) {
       final a = (bgv as Map)['asset'] as String;
       custom.add(a);
+      final paper = effectivePaper(p['paper']);
       entries.add({
         'background': 'custom',
         'custom': {'asset': a},
+        if (paper != 'white')
+          'paper': pageBackground('plain', 1, 1, paper)['paper'],
         'lines': 0,
         'dots': 0,
       });
@@ -241,8 +244,10 @@ Map<String, dynamic> exportPlan(
     final nDots = isPdf || isCustom ? 0 : (bg['dots'] as List).length;
     final elements = <Map<String, dynamic>>[], omitted = <String>[];
     final bare = isPdf || isCustom;
-    var min = bare ? 0 : 1 + (nLines + nDots > 0 ? 1 : 0);
-    var max = bare ? 0 : 1 + nLines + nDots, images = 0;
+    // A custom page has a paper fill only when it is not white.
+    final customPaper = isCustom && effectivePaper(p['paper']) != 'white';
+    var min = customPaper ? 1 : (bare ? 0 : 1 + (nLines + nDots > 0 ? 1 : 0));
+    var max = customPaper ? 1 : (bare ? 0 : 1 + nLines + nDots), images = 0;
     // One element of the page or of a sticky: counted and listed in [out].
     void add(Map<String, dynamic> e, List<Map<String, dynamic>> out) {
       switch (e['type']) {
@@ -351,7 +356,7 @@ Map<String, dynamic> exportPlan(
       'width': w,
       'height': h,
       'orientation': w > h ? 'landscape' : 'portrait',
-      'paper': ?(isPdf || isCustom ? null : bg['paper']),
+      'paper': ?(isPdf || (isCustom && !customPaper) ? null : bg['paper']),
       'background': isPdf
           ? 'pdf'
           : isCustom

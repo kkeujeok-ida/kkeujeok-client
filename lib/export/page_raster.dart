@@ -6,15 +6,17 @@ import '../model/image_rules.dart' show AssetState;
 import '../render/brush_assets.dart';
 import '../model/note.dart' show isCustomBackground;
 import '../model/pdf_rules.dart' show isPdfBackground;
-import '../render/asset_images.dart' show PageImages;
+import '../render/asset_images.dart'
+    show PageImages, invertedGround, prepareGround;
 import '../render/page_painter.dart';
 import '../render/pdf_pages.dart' show renderPdfPage;
 
 // The flat picture of a page with an answer tape (spec/export.md "Answer
 // tape"): the screen drawing in original colors, tapes closed, at 2.5 px/pt.
 
-class _Images implements PageImages {
-  _Images(this.byAsset);
+/// Already decoded pictures for a one-off drawing.
+class StaticImages implements PageImages {
+  StaticImages(this.byAsset);
   final Map<String, ui.Image> byAsset;
   @override
   ui.Image? image(Map<String, dynamic> e) => byAsset[e['asset']];
@@ -73,7 +75,13 @@ Future<Uint8List?> renderPageRaster(
       final hash = (bg as Map)['asset'] as String;
       try {
         final b = await readAsset(hash);
-        if (b != null) owned.add(images[hash] = await _decode(b));
+        if (b != null) {
+          final img = images[hash] = await _decode(b);
+          owned.add(img);
+          await prepareGround(img);
+          final inv = invertedGround(img);
+          if (inv != null) owned.add(inv);
+        }
       } catch (_) {} // undecodable: plain white
     }
     // custom tips and textures: loaded before the single draw
@@ -114,7 +122,7 @@ Future<Uint8List?> renderPageRaster(
         page: page,
         cache: cache,
         viewport: vp,
-        images: _Images(images),
+        images: StaticImages(images),
         pdfImage: ground,
         invert: false,
         stickyMarks: stickyMarks,

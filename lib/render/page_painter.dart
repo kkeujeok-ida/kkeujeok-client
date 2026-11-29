@@ -1172,9 +1172,13 @@ class PagePainter extends CustomPainter {
     Listenable? repaint,
   }) : invert = invert ?? Kk.allDark,
        super(
-         repaint: repaint == null
-             ? cache.textures
-             : Listenable.merge([repaint, cache.textures]),
+         repaint: Listenable.merge([
+           repaint,
+           cache.textures,
+           // A thumbnail's custom paper arrives later.
+           if (images == null && isCustomBackground(page['background']))
+             AssetImages.shared,
+         ]),
        );
 
   /// All Dark: paper, pattern, pen, highlighter and text are drawn inverted
@@ -1262,10 +1266,19 @@ class PagePainter extends CustomPainter {
       ..scale(vp.scale)
       ..clipRect(Rect.fromLTWH(0, 0, w, h));
 
-    var inv = invert && pageInverts(page);
+    final custom = isCustomBackground(page['background']);
+    final customImg = custom
+        ? (images ?? AssetImages.shared)?.image(
+            page['background'] as Map<String, dynamic>,
+          )
+        : null;
+    // Null for an opaque or missing paper, which is drawn as before.
+    final inverted = invertedGround(customImg);
+    final transparent = inverted != null;
+    var inv = invert && pageInverts(page, transparent: transparent);
     _darkPaper =
         !isPdfBackground(page['background']) &&
-        !isCustomBackground(page['background']) &&
+        (!custom || transparent) &&
         effectivePaper(page['paper']) == 'black';
     if (part == PaintPart.live) {
       _paintLiveClipped(canvas, inv);
@@ -1280,16 +1293,15 @@ class PagePainter extends CustomPainter {
             invertColor('$hex')[2],
           )
         : parseColor(hex);
-    final custom = isCustomBackground(page['background']);
-    final bg = _bg ??= pageBackground(
-      custom ? 'plain' : patternOf(page['background']),
-      w,
-      h,
-      custom ? 'white' : page['paper'],
-    );
-    final customImg = custom
-        ? images?.image(page['background'] as Map<String, dynamic>)
-        : null;
+    // Not cached for a custom page: its paper shows once the image is known.
+    final bg = custom
+        ? pageBackground('plain', w, h, transparent ? page['paper'] : 'white')
+        : _bg ??= pageBackground(
+            patternOf(page['background']),
+            w,
+            h,
+            page['paper'],
+          );
     final raw = page['background'];
     if (raw != 'transparent') {
       canvas.drawRect(
@@ -1321,7 +1333,8 @@ class PagePainter extends CustomPainter {
       canvas.drawCircle(Offset(n[0].toDouble(), n[1].toDouble()), r, dot);
     }
     if (customImg != null) {
-      // Cover fit, centered, overflow clipped (spec/custom.md); never inverted.
+      // Cover fit, centered, overflow clipped (spec/custom.md); a transparent
+      // one is inverted on a dark ground.
       final iw = customImg.width.toDouble(), ih = customImg.height.toDouble();
       final k = math.max(w / iw, h / ih);
       final src = Rect.fromCenter(
@@ -1330,7 +1343,7 @@ class PagePainter extends CustomPainter {
         height: h / k,
       );
       canvas.drawImageRect(
-        customImg,
+        transparent && (inv || _darkPaper) ? inverted : customImg,
         src,
         Rect.fromLTWH(0, 0, w, h),
         Paint()..filterQuality = FilterQuality.medium,

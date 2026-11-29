@@ -79,7 +79,8 @@ OpResult _addPage(Note note, Map<String, dynamic> op, Ctx ctx) {
     'editedBy': '',
     'elements': <Object?>[],
   };
-  if (backgrounds.contains(ref['background']) &&
+  if ((backgrounds.contains(ref['background']) ||
+          isCustomBackground(ref['background'])) &&
       papers.contains(ref['paper'])) {
     page['paper'] = ref['paper'];
   }
@@ -291,9 +292,7 @@ OpResult _setPaper(Note note, Map<String, dynamic> op, Ctx ctx) {
   }
   final paperless = {
     for (final p in note.pages)
-      if (isPdfBackground(p['background']) ||
-          isCustomBackground(p['background']))
-        p['id'],
+      if (isPdfBackground(p['background'])) p['id'],
   };
   if (items.any((it) => paperless.contains(it['pageId']))) {
     return _err('paperlessBackground');

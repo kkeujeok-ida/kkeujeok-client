@@ -12,6 +12,7 @@ import '../model/shape.dart' show shapeRings;
 import '../model/text_layout.dart';
 import '../model/text_metrics.dart';
 import '../render/page_background.dart';
+import '../render/asset_images.dart' show invertedGroundPng;
 import '../render/page_painter.dart' show parseColor;
 import '../render/pencil_texture.dart' show pencilDensity;
 import '../render/stroke_outline.dart';
@@ -111,14 +112,25 @@ Future<Uint8List> buildPdf({
     g.clipPath();
     // A PDF page is a transparent overlay: the original page goes under it.
     if (pp['background'] == 'custom') {
-      // The image fills the page, cover fit (spec/custom.md); the page
-      // clip above cuts the overflow.
+      // The paper (cream or black only), then the image, cover fit
+      // (spec/custom.md); the page clip above cuts the overflow.
       final hash = (pp['custom'] as Map)['asset'] as String;
-      var img = images[hash];
+      if (pp['paper'] != null) {
+        g.setFillColor(_color(pp['paper']));
+        g.drawRect(0, 0, w, h);
+        g.fillPath();
+      }
+      // On black paper a transparent image is drawn lightness-inverted.
+      final dark = effectivePaper(src['paper']) == 'black';
+      final key = dark ? '$hash inverted' : hash;
+      var img = images[key];
       if (img == null) {
         final bytes = await readAsset(hash);
         if (bytes == null) throw ExportAssetMissing([hash]);
-        img = images[hash] = PdfImage.file(doc, bytes: bytes);
+        img = images[key] = PdfImage.file(
+          doc,
+          bytes: (dark ? await invertedGroundPng(bytes) : null) ?? bytes,
+        );
       }
       final k = math.max(w / img.width, h / img.height);
       final iw = img.width * k, ih = img.height * k;

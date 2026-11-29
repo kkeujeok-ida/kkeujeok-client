@@ -1262,6 +1262,8 @@ class _PageThumbState extends ConsumerState<_PageThumb> {
   void initState() {
     super.initState();
     final bg = widget.page['background'];
+    // Creates the shared images a custom paper is drawn from.
+    if (isCustomBackground(bg)) ref.read(assetSyncProvider);
     if (!isPdfBackground(bg)) return;
     // A PDF first page: the PDF is drawn under the strokes when it is already
     // on this device. The library never downloads it for a thumbnail.

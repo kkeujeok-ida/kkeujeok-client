@@ -122,11 +122,12 @@ Map<String, Object?> invertBackground(Object? background) => {
   if (background == 'dot') 'dot': invertColor(dotHex),
 };
 
-/// All Dark inverts a page only when it is a white-paper pattern page: not a
-/// PDF, not a custom image, not cream or black paper (`invert.paperColor`).
-bool pageInverts(Map page) =>
+/// All Dark inverts a page only when it is a white-paper page: not a PDF, not an
+/// opaque custom image, not cream or black paper (`invert.paperColor`).
+/// [transparent]: the custom image has pixels with alpha < 255.
+bool pageInverts(Map page, {bool transparent = false}) =>
     !isPdfBackground(page['background']) &&
-    !isCustomBackground(page['background']) &&
+    (transparent || !isCustomBackground(page['background'])) &&
     effectivePaper(page['paper']) == 'white';
 
 const _paperHex = {'cream': '#fbf5df', 'black': '#16171a'};
@@ -138,15 +139,17 @@ Map<String, Object?> invertLayers(Map<String, Object?> i) {
   if (layer == 'cover' || layer == 'pdf') return none;
   final page = i['page'];
   if (page is Map && isPdfBackground(page['background'])) return none;
-  if (page is Map && !pageInverts(page)) {
-    final hex = _paperHex[effectivePaper(page['paper'])];
-    return {
-      ...none,
-      if (layer == 'paper' &&
-          hex != null &&
-          !isCustomBackground(page['background']))
-        'color': hex,
-    };
+  final transparent = page is Map && page['transparent'] == true;
+  if (page is Map && !pageInverts(page, transparent: transparent)) {
+    final custom = isCustomBackground(page['background']);
+    if (custom && !transparent) return none;
+    final paper = effectivePaper(page['paper']);
+    final hex = _paperHex[paper];
+    // A custom image on black paper is inverted in every theme.
+    if (custom && paper == 'black' && layer == 'pattern') {
+      return {'invert': true, 'how': 'pattern'};
+    }
+    return {...none, if (layer == 'paper' && hex != null) 'color': hex};
   }
   if (layer == 'paper') return {'invert': true, 'how': 'paper'};
   if (layer == 'pattern') return {'invert': true, 'how': 'pattern'};

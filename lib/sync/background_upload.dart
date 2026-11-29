@@ -141,7 +141,8 @@ Future<bool> runBackgroundUpload({
     online: probe,
     sleep: Future<void>.delayed,
     jitter: Random().nextDouble,
-    thumbnail: renderThumbnail,
+    thumbnail: (page, w, h) =>
+        renderThumbnail(page, w, h, readAsset: AssetStore(noteData).read),
     heartbeat: lease.renew,
     assets: AssetStore(noteData),
   );

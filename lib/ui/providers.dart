@@ -28,6 +28,7 @@ import '../model/library_view.dart';
 import '../model/page_view_mode.dart';
 import '../model/ids.dart';
 import '../model/note.dart';
+import '../render/asset_images.dart' show AssetImages, StoredImages;
 import '../model/pdf_rules.dart' show pdfImport;
 import '../model/brush_preset.dart';
 import '../model/pen.dart';
@@ -609,7 +610,15 @@ final assetSyncProvider = Provider<AssetSync>((ref) {
     sleep: Future<void>.delayed,
     jitter: Random().nextDouble,
   );
-  ref.onDispose(s.dispose);
+  final grounds = AssetImages.shared = StoredImages(
+    ref.read(assetStoreProvider),
+    s,
+  );
+  ref.onDispose(() {
+    if (identical(AssetImages.shared, grounds)) AssetImages.shared = null;
+    grounds.dispose();
+    s.dispose();
+  });
   return s;
 });
 
@@ -715,7 +724,12 @@ final noteUploaderProvider = Provider<NoteUploader>(
     online: ref.read(networkProbeProvider),
     sleep: Future<void>.delayed,
     jitter: Random().nextDouble,
-    thumbnail: renderThumbnail,
+    thumbnail: (page, w, h) => renderThumbnail(
+      page,
+      w,
+      h,
+      readAsset: ref.read(assetStoreProvider).read,
+    ),
     heartbeat: ref.read(uploadLeaseProvider).renew,
     assets: ref.read(assetStoreProvider),
     onAssetConfirmed: ref.read(assetSyncProvider).markConfirmed,
