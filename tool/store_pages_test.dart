@@ -23,7 +23,7 @@ import 'pages.dart';
 
 const _id = '01926f3a-0000-7000-8000-000000000001';
 
-Future<void> _fonts() async {
+Future<void> loadFonts() async {
   await TextMetrics.load();
   await ToolIcons.load();
   const dir = 'assets/fonts/Pretendard';
@@ -55,7 +55,7 @@ void main() {
   ]) {
     testWidgets(title, (t) async {
       WidgetsApp.debugAllowBannerOverride = false;
-      await t.runAsync(_fonts);
+      await t.runAsync(loadFonts);
       final page = build();
       final note = Note.trusted({
         'formatVersion': supportedFormatVersion,
