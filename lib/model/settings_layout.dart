@@ -29,6 +29,7 @@ const _sections = <(String, List<String>)>[
   ),
   ('support', ['help', 'privacy', 'exportLog', 'penDiag']),
   ('account', ['logOut', 'disconnect']),
+  ('devInfo', ['devInfo']),
 ];
 
 const _androidOnly = {'penDiag', 'noteDock', 'canvasDock'};

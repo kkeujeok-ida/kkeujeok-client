@@ -60,7 +60,7 @@ void main() {
       const Offset(0, -5000),
     );
     await t.pumpAndSettle();
-    expect(selected(t, 'Help and diagnostics'), isTrue);
+    expect(selected(t, 'Developer info'), isTrue);
     h.dispose();
   });
 
@@ -74,7 +74,7 @@ void main() {
       const Offset(0, -5000),
     );
     await t.pumpAndSettle();
-    expect(find.text('Help and diagnostics'), findsNWidgets(2));
+    expect(find.text('Developer info'), findsNWidgets(2));
   });
 
   testWidgets('200% text at 900dp uses the chip row', (t) async {

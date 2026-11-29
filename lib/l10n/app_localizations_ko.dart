@@ -2022,6 +2022,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsCategorySupport => '도움말·진단';
 
   @override
+  String get settingsCategoryDevInfo => '개발 정보';
+
+  @override
+  String get devInfoText =>
+      '이 프로그램은 서버를 제외한 모든 부분이 오픈소스이며, 직접 기여하거나 이슈를 제기해 함께 개선할 수 있습니다. 아래 GitHub 링크, 메일, 플레이스토어 리뷰 등 다양한 방식으로 피드백을 주시면 감사하겠습니다.';
+
+  @override
+  String get devInfoEmail => '메일';
+
+  @override
+  String get devInfoOpenFailed => '링크를 열 수 없습니다.';
+
+  @override
   String get settingsCategoryAccount => '계정';
 
   @override

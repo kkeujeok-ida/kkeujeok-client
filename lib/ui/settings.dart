@@ -24,6 +24,9 @@ import 'providers.dart';
 import 'tool_visibility_screen.dart';
 import 'unsent_widgets.dart';
 
+const _githubUrl = 'https://github.com/kkeujeok-ida';
+const _feedbackEmail = 'hgchang1@naver.com';
+
 /// "로그아웃할까요?": pops `true` on confirm. Cancel (also back) has the focus.
 class _LogOutConfirm extends StatelessWidget {
   const _LogOutConfirm();
@@ -437,6 +440,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     }
 
+    Future<void> openLink(Uri target) async {
+      final messenger = ScaffoldMessenger.of(context);
+      var ok = false;
+      try {
+        ok = await ref.read(urlOpenerProvider)(target);
+      } catch (_) {}
+      if (!ok) {
+        messenger.showSnackBar(
+          appSnackBar(content: Text(l10n.devInfoOpenFailed)),
+        );
+      }
+    }
+
+    Widget link(String label, Uri target) => Semantics(
+      link: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: () => openLink(target),
+      child: _Row(
+        onTap: () => openLink(target),
+        child: Text(
+          label,
+          style: theme.textTheme.bodyMedium?.copyWith(color: Kk.colorAccent),
+        ),
+      ),
+    );
+
     // The sign-in screen replaces the shell underneath; drop what is above it.
     Widget action(String label, VoidCallback onTap, {Color? color}) =>
         Semantics(
@@ -773,6 +803,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         ),
       ),
+      'devInfo': Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Row(
+            child: Text(l10n.devInfoText, style: theme.textTheme.bodyMedium),
+          ),
+          link('GitHub: $_githubUrl', Uri.parse(_githubUrl)),
+          link(
+            '${l10n.devInfoEmail}: $_feedbackEmail',
+            Uri(scheme: 'mailto', path: _feedbackEmail),
+          ),
+        ],
+      ),
       'logOut': action(l10n.logOut, _logOut),
       'disconnect': action(
         l10n.disconnect,
@@ -787,6 +830,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'tools': l10n.settingsCategoryTools,
       'support': l10n.settingsCategorySupport,
       'account': l10n.settingsCategoryAccount,
+      'devInfo': l10n.settingsCategoryDevInfo,
     };
     final allSecs = settingsSections(signedIn: signedIn, platform: 'android');
     // Searchable text: the item's title plus its hint, as shown.
@@ -813,6 +857,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'penDiag': l10n.penDiagTitle,
       'logOut': l10n.logOut,
       'disconnect': l10n.disconnect,
+      'devInfo':
+          '${l10n.settingsCategoryDevInfo} ${l10n.devInfoText} GitHub $_githubUrl '
+          '${l10n.devInfoEmail} $_feedbackEmail',
     };
     final searching = _query.trim().isNotEmpty;
     final found = searchSettings(_query, [

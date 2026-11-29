@@ -2115,6 +2115,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsCategorySupport => 'Help and diagnostics';
 
   @override
+  String get settingsCategoryDevInfo => 'Developer info';
+
+  @override
+  String get devInfoText =>
+      'Everything in this app except the server is open source, so you can help improve it by contributing or opening an issue. We would be grateful for feedback by any route: the GitHub link below, email, a Play Store review and so on.';
+
+  @override
+  String get devInfoEmail => 'Email';
+
+  @override
+  String get devInfoOpenFailed => 'Could not open the link.';
+
+  @override
   String get settingsCategoryAccount => 'Account';
 
   @override

@@ -3758,6 +3758,30 @@ abstract class AppLocalizations {
   /// **'Help and diagnostics'**
   String get settingsCategorySupport;
 
+  /// No description provided for @settingsCategoryDevInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Developer info'**
+  String get settingsCategoryDevInfo;
+
+  /// No description provided for @devInfoText.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything in this app except the server is open source, so you can help improve it by contributing or opening an issue. We would be grateful for feedback by any route: the GitHub link below, email, a Play Store review and so on.'**
+  String get devInfoText;
+
+  /// No description provided for @devInfoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get devInfoEmail;
+
+  /// No description provided for @devInfoOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link.'**
+  String get devInfoOpenFailed;
+
   /// No description provided for @settingsCategoryAccount.
   ///
   /// In en, this message translates to:
