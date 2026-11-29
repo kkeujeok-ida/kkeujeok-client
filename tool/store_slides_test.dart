@@ -254,14 +254,13 @@ void main() {
           '06-diary-travel',
           '08-library',
           '09-market',
+          '10-canvas',
         ])
           n.substring(0, 2): await _load('$dir/$n.png'),
         'adv': await _load('$dir/raw-advanced.png'),
         'web': await _load('$dir/raw-web.png'),
         'logo': await _load('../assets_raw/kkeujeok_logo.png'),
       };
-      // The note page only, without the editor toolbar.
-      const page = ui.Rect.fromLTWH(0, 116, 2560, 1324);
 
       Future<void> slide(
         String name,
@@ -286,12 +285,12 @@ void main() {
         _card(c, shot['02']!, const ui.Offset(2260, 1110), 1100, turn: -7);
         _card(c, shot['01']!, const ui.Offset(1900, 730), 1240, turn: -3);
         _card(c, shot['logo']!, const ui.Offset(340, 330), 320, radius: 74);
-        _text(c, isKorean ? '끄적' : 'Kkeujeok', const ui.Offset(540, 270), 96);
+        _text(c, 'Kkeujeok', const ui.Offset(540, 270), 96);
         _text(
           c,
           isKorean
-              ? '끄적이고,\n간직하고,\n내 것으로.'
-              : 'Scribble it.\nKeep it.\nMake it yours.',
+              ? '원하는대로\n쓰고 그리고\n끄적이다.'
+              : 'Write it, draw it,\nscribble it\nyour way.',
           const ui.Offset(180, 600),
           140,
         );
@@ -347,32 +346,28 @@ void main() {
         _card(c, shot['01']!, const ui.Offset(1280, 940), 1600);
       });
 
-      // 3: diary and journaling
-      await slide('3-journal', const ui.Color(0xFFFFEEE3), (c) {
+      // 3: both kinds of document: paged notes and a free canvas
+      await slide('3-notes-and-canvas', const ui.Color(0xFFFFEEE3), (c) {
         _text(
           c,
-          isKorean ? '하루를 끄적이다' : 'Doodle your days',
-          const ui.Offset(150, 130),
-          112,
+          isKorean ? '노트도, 캔버스도' : 'Notes and canvases',
+          const ui.Offset(_w / 2, 60),
+          104,
+          center: true,
         );
         _text(
           c,
-          isKorean ? '일기, 플래너, 여행 기록까지.\n형광펜, 크레용, 수채 브러시,\n테이프로 진짜 공책처럼.' : 'Diaries, planners and travel logs:\nhighlighters, crayons, watercolor\nand tape, just like a real notebook.',
-          const ui.Offset(156, 310),
+          isKorean ? '페이지를 넘기며 필기하는 노트부터, 마음껏 그리는 캔버스까지 한 앱에서' : 'Paged notebooks for writing and a free canvas for painting, in one app',
+          const ui.Offset(_w / 2, 198),
           48,
           color: _soft,
           weight: FontWeight.w400,
+          center: true,
         );
-        _card(c, shot['06']!, const ui.Offset(1850, 420), 1280, turn: 4);
-        _card(
-          c,
-          shot['04']!,
-          const ui.Offset(640, 1080),
-          1060,
-          turn: -5,
-          src: page,
-        );
-        _card(c, shot['05']!, const ui.Offset(1600, 990), 1440, turn: -2);
+        _card(c, shot['05']!, const ui.Offset(780, 700), 1300, turn: -4);
+        _card(c, shot['10']!, const ui.Offset(1670, 940), 1500, turn: 3);
+        _chip(c, isKorean ? '노트' : 'Notes', const ui.Offset(300, 1200));
+        _chip(c, isKorean ? '캔버스' : 'Canvas', const ui.Offset(2180, 390));
       });
 
       // 4: the pen dialog open over a note, on a tablet
@@ -404,7 +399,7 @@ void main() {
       await slide('5-market', const ui.Color(0xFFE4F6EA), (c) {
         _text(
           c,
-          isKorean ? '만든 것을\n함께 나누기' : 'Share what\nyou make',
+          isKorean ? '사용자 간\n에셋의 공유' : 'Share assets\nbetween users',
           const ui.Offset(150, 170),
           124,
         );
