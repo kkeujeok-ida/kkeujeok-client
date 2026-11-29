@@ -3025,4 +3025,143 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get marketErrorPageOrder => 'The paper pages are out of order.';
+
+  @override
+  String get iconTitle => 'Tool icons';
+
+  @override
+  String get iconAdd => 'Add SVG icons';
+
+  @override
+  String get iconBuiltIn => 'Built-in';
+
+  @override
+  String iconUnnamed(int n) {
+    return 'Icon $n';
+  }
+
+  @override
+  String iconRemove(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get iconRemoveBody =>
+      'Remove this icon? Tools that use it show the built-in icon.';
+
+  @override
+  String get iconSaveFailed => 'Could not save the icon.';
+
+  @override
+  String get iconToolEraser => 'Eraser';
+
+  @override
+  String get iconToolEraserPartial => 'Partial eraser';
+
+  @override
+  String get iconToolShapes => 'Shapes';
+
+  @override
+  String get iconToolTriangle => 'Triangle';
+
+  @override
+  String get iconToolRect => 'Rectangle';
+
+  @override
+  String get iconToolCircle => 'Circle';
+
+  @override
+  String get iconToolRuler => 'Ruler';
+
+  @override
+  String get marketUploadKindIconpack => 'Icon pack';
+
+  @override
+  String get marketRowIconpacks => 'New icon packs';
+
+  @override
+  String get marketReceivedIconpack => 'Added to your icons';
+
+  @override
+  String get marketErrorPackTooLarge =>
+      'The icon pack is too large (1 MB at most).';
+
+  @override
+  String get marketErrorPackNotJson => 'The icon pack file cannot be read.';
+
+  @override
+  String get marketErrorPackWrongFormat => 'This is not an icon pack file.';
+
+  @override
+  String get marketErrorPackUnsupportedVersion =>
+      'This icon pack version is not supported.';
+
+  @override
+  String get marketErrorPackBadIconCount =>
+      'An icon pack holds 1 to 100 icons.';
+
+  @override
+  String marketErrorPackBadName(int n) {
+    return 'The name of icon $n is not valid.';
+  }
+
+  @override
+  String marketErrorPackBadIcon(int n) {
+    return 'Icon $n cannot be used.';
+  }
+
+  @override
+  String get iconErrorTooBig => 'The file is too large (20 KB at most).';
+
+  @override
+  String get iconErrorForbiddenDoctype =>
+      'A DOCTYPE declaration is not allowed.';
+
+  @override
+  String get iconErrorNotXml => 'This is not a well-formed SVG (XML) file.';
+
+  @override
+  String get iconErrorNotSvgRoot => 'This is not an SVG file.';
+
+  @override
+  String get iconErrorForbiddenElement =>
+      'It has an element that is not allowed.';
+
+  @override
+  String get iconErrorForbiddenAttribute =>
+      'It has an attribute that is not allowed.';
+
+  @override
+  String get iconErrorForbiddenValue => 'It has a value that is not allowed.';
+
+  @override
+  String get iconErrorBadNumber => 'A number is not valid.';
+
+  @override
+  String get iconErrorBadPath => 'The path data is not valid.';
+
+  @override
+  String get iconErrorBadId => 'An id is not valid or is used twice.';
+
+  @override
+  String get iconErrorBadRole => 'A role id is on an element it does not fit.';
+
+  @override
+  String get iconErrorTooDeep => 'The elements are nested too deeply.';
+
+  @override
+  String get iconErrorTooMany => 'There are too many elements or numbers.';
+
+  @override
+  String get iconErrorBadViewBox => 'The viewBox is not a supported size.';
+
+  @override
+  String get iconErrorBadMeta =>
+      'The name or description is too long or not valid.';
+
+  @override
+  String get iconErrorEmpty => 'There is nothing to draw.';
+
+  @override
+  String get iconErrorNotString => 'The SVG text is missing.';
 }

@@ -13,6 +13,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../model/ids.dart';
+import '../model/user_icon.dart';
+import '../ui/tool_icons_screen.dart';
 import '../storage/user_assets.dart';
 import '../ui/custom_assets.dart';
 import '../ui/providers.dart';
@@ -34,8 +36,32 @@ const _maxPhotos = 5;
 const _maxDescription = 1000;
 const _staleCodes = {'termsRequired', 'nicknameRequired', 'blocked'};
 
+/// The words of an icon pack refusal; null for the other codes. [index] counts
+/// from 0.
+String? _iconpackErrorText(
+  AppLocalizations l,
+  String code,
+  int? index,
+  String? reason,
+) {
+  final n = (index ?? 0) + 1;
+  final text = switch (code) {
+    'tooLarge' => l.marketErrorPackTooLarge,
+    'notJson' => l.marketErrorPackNotJson,
+    'wrongFormat' => l.marketErrorPackWrongFormat,
+    'unsupportedVersion' => l.marketErrorPackUnsupportedVersion,
+    'badIconCount' => l.marketErrorPackBadIconCount,
+    'badName' => l.marketErrorPackBadName(n),
+    'badIcon' => l.marketErrorPackBadIcon(n),
+    _ => null,
+  };
+  if (text == null || reason == null) return text;
+  return '$text (${iconErrorText(l, reason)})';
+}
+
 /// The words of an upload error code (the same as the web's).
 String uploadErrorText(AppLocalizations l, String code) => switch (code) {
+  'badIconCount' => l.marketErrorPackBadIconCount,
   'tooLarge' => l.marketErrorTooLarge,
   'badIcon' => l.marketErrorBadIcon,
   'unsupported' => l.marketErrorUnsupported,
@@ -94,7 +120,11 @@ TextEditingValue _cut(TextEditingValue value) {
   );
 }
 
-String _itemErrorText(AppLocalizations l, MarketItem item) {
+String _itemErrorText(AppLocalizations l, MarketKind kind, MarketItem item) {
+  if (kind == MarketKind.iconpack) {
+    final pack = _iconpackErrorText(l, item.error!, item.index, item.reason);
+    if (pack != null) return pack;
+  }
   final text = uploadErrorText(l, item.error!);
   if (item.error != 'assetRejected') return text;
   final reason = switch (item.reason) {
@@ -156,7 +186,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
   bool _busy = false;
   bool _asking = false;
   bool _stale = false;
-  ({String code, String? field})? _error;
+  MarketException? _error;
 
   late final _drafts = MarketDraftStore(ref.read(noteDataProvider).rootDir);
   late final _account = ref.read(authGatewayProvider).account?.sub ?? '';
@@ -201,7 +231,9 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       _kind = d.kind;
       _choice = d.choice;
       final file = d.file;
-      _item = file == null ? null : (file: file, error: null, reason: null);
+      _item = file == null
+          ? null
+          : (file: file, error: null, reason: null, index: null);
       _marks = d.marks;
       _title.text = d.title;
       _description.text = d.description;
@@ -354,9 +386,34 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     try {
       item = await make();
     } catch (_) {
-      item = (file: null, error: 'failed', reason: null);
+      item = (file: null, error: 'failed', reason: null, index: null);
     }
     if (mounted && mine == _pick) setState(() => _item = item);
+  }
+
+  /// An icon pack's choice is the chosen hashes.
+  void _toggleIcon(List<CatalogIcon> mine, String hash) {
+    final picked = _choice.split(',').toSet();
+    if (!picked.remove(hash)) picked.add(hash);
+    final next = [
+      for (final c in mine)
+        if (picked.contains(c.sha256)) c,
+    ];
+    if (next.isEmpty) {
+      _edit(() {
+        _pick++;
+        _choice = '';
+        _item = null;
+      });
+      return;
+    }
+    final l = AppLocalizations.of(context);
+    unawaited(
+      _choose(
+        next.map((c) => c.sha256).join(','),
+        () => iconsItem(next, l.iconUnnamed),
+      ),
+    );
   }
 
   Future<void> _pickFile() async {
@@ -366,7 +423,10 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       files = await ref.read(marketPickerProvider)(kind);
     } catch (_) {
       if (mounted) {
-        _edit(() => _item = (file: null, error: 'failed', reason: null));
+        _edit(
+          () =>
+              _item = (file: null, error: 'failed', reason: null, index: null),
+        );
       }
       return;
     }
@@ -415,7 +475,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     final description = marketText('description', _description.text);
     for (final check in [title, description]) {
       if (check['ok'] != true) {
-        setState(() => _error = (code: check['error'] as String, field: null));
+        setState(() => _error = MarketException(check['error'] as String));
         return;
       }
     }
@@ -479,7 +539,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       }
       if (_staleCodes.contains(e.code)) _stale = true;
       setState(() {
-        _error = (code: e.code, field: e.field);
+        _error = e;
         _busy = false;
       });
     }
@@ -544,7 +604,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       }
       if (_staleCodes.contains(e.code)) _stale = true;
       setState(() {
-        _error = (code: e.code, field: e.field);
+        _error = e;
         _busy = false;
       });
     }
@@ -630,6 +690,23 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       appItems = const [];
     } else if (kind == MarketKind.diary) {
       appItems = const [];
+    } else if (kind == MarketKind.iconpack) {
+      final mine = [
+        for (final c
+            in ref.watch(userIconsProvider).value?.catalog ??
+                const <CatalogIcon>[])
+          if (c.productId == null) c,
+      ];
+      final picked = _choice.split(',');
+      appItems = [
+        for (final (i, c) in mine.indexed)
+          choice(
+            iconLabel(l, c, i),
+            picked.contains(c.sha256),
+            () => _toggleIcon(mine, c.sha256),
+            IconPreview(c.icon),
+          ),
+      ];
     } else if (kind == MarketKind.brush) {
       appItems = [
         for (final p in _presets)
@@ -660,10 +737,13 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
     final busyText = edit != null
         ? l.marketMineSaving
         : l.marketUploadPublishing;
-    String errorText(({String code, String? field}) e) {
+    String errorText(MarketException e) {
+      final pack = kind == MarketKind.iconpack && edit == null
+          ? _iconpackErrorText(l, e.code, e.index, e.reason)
+          : null;
       final text = edit != null && e.code == 'rateLimited'
           ? l.marketRateLimited
-          : uploadErrorText(l, e.code);
+          : pack ?? uploadErrorText(l, e.code);
       return e.field == 'photos' ? l.marketUploadPhotoError(text) : text;
     }
 
@@ -718,6 +798,8 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                                     MarketKind.paper => l.marketUploadKindPaper,
                                     MarketKind.cover => l.marketUploadKindCover,
                                     MarketKind.diary => l.marketUploadKindDiary,
+                                    MarketKind.iconpack =>
+                                      l.marketUploadKindIconpack,
                                   },
                                   _kind == k,
                                   () {
@@ -747,7 +829,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                             if (_choice == 'file' && item?.file != null)
                               Text(l.marketUploadPicked(item!.file!.name)),
                             if (item?.error != null)
-                              alert(_itemErrorText(l, item!)),
+                              alert(_itemErrorText(l, kind, item!)),
                           ]),
                           if (kind == MarketKind.diary)
                             if (item?.file case final f?) ...[

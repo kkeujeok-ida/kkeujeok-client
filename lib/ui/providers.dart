@@ -15,6 +15,7 @@ import '../drive/google_auth_gateway.dart';
 import '../drive/http_drive_client.dart';
 import '../drive/root_folder.dart';
 import '../library/folder_service.dart';
+import '../library/icon_sync.dart';
 import '../library/library_sync.dart';
 import '../library/trash_service.dart';
 import '../library/library_rules.dart' show libraryRenameNote, librarySetCover;
@@ -42,6 +43,10 @@ import '../storage/asset_store.dart';
 import '../storage/image_intake.dart';
 import '../storage/language_store.dart';
 import '../storage/library_store.dart';
+import '../storage/user_icon_store.dart';
+import '../model/user_icon.dart';
+import '../render/tool_icons.dart';
+import '../model/tool_icon.dart' show ToolIcon;
 import '../storage/new_note_defaults_store.dart';
 import '../storage/note_data.dart';
 import '../storage/note_store.dart';
@@ -645,6 +650,47 @@ final librarySyncProvider = Provider<LibrarySync>(
   ),
 );
 
+/// The user icons and assignments on this device (spec/usericon.md).
+final userIconStoreProvider = Provider<UserIconStore>(
+  (ref) => UserIconStore(ref.read(noteDataProvider)),
+);
+
+/// Every icon there is and the assignments; what the tools draw follows it.
+/// Invalidate it after a change of the user icons.
+final userIconsProvider =
+    FutureProvider.autoDispose<
+      ({List<CatalogIcon> catalog, Assignments tools})
+    >((ref) async {
+      ref.onDispose(() => ToolIcons.assign(const {}));
+      final records = await ref.watch(libraryRecordsProvider.future);
+      final mine = await ref.read(userIconStoreProvider).read();
+      final catalog = iconCatalog(mine.icons, records);
+      final assigned = <String, ToolIcon>{};
+      for (final MapEntry(key: id, value: e) in mine.tools.entries) {
+        final builtIn = ToolIcons.of(id);
+        for (final c in catalog) {
+          if (c.sha256 == e['icon'] &&
+              builtIn != null &&
+              fitsViewBox(c.icon, builtIn.viewBox)) {
+            assigned[id] = c.icon;
+          }
+        }
+      }
+      ToolIcons.assign(assigned);
+      return (catalog: catalog, tools: mine.tools);
+    });
+
+final iconSyncProvider = Provider<IconSync>(
+  (ref) => IconSync(
+    store: ref.read(userIconStoreProvider),
+    drive: ref.read(driveClientProvider),
+    device: ref.read(syncDeviceStoreProvider),
+    folderId: ref.read(folderServiceProvider).systemFolderId,
+    allowed: () async => ref.read(uploadsAllowedProvider),
+    online: ref.read(networkProbeProvider),
+  ),
+);
+
 /// Tags the device with the signed-in account before account data is saved
 /// without a note; false when it is another account's or cannot be written.
 final adoptAccountProvider = Provider<Future<bool> Function()>(
@@ -769,6 +815,11 @@ class FolderTreeNotifier extends AsyncNotifier<FolderView> {
     unawaited(
       ref.read(librarySyncProvider).pull().then((read) {
         if (read && ref.mounted) ref.invalidate(libraryRecordsProvider);
+      }),
+    );
+    unawaited(
+      ref.read(iconSyncProvider).pull().then((read) {
+        if (read && ref.mounted) ref.invalidate(userIconsProvider);
       }),
     );
     try {

@@ -2894,4 +2894,135 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get marketErrorPageOrder => '속지 페이지 순서가 올바르지 않아요.';
+
+  @override
+  String get iconTitle => '도구 아이콘';
+
+  @override
+  String get iconAdd => 'SVG 아이콘 추가';
+
+  @override
+  String get iconBuiltIn => '기본';
+
+  @override
+  String iconUnnamed(int n) {
+    return '아이콘 $n';
+  }
+
+  @override
+  String iconRemove(String name) {
+    return '$name 삭제';
+  }
+
+  @override
+  String get iconRemoveBody => '이 아이콘을 삭제할까요? 이 아이콘을 쓰던 도구는 기본 아이콘으로 보입니다.';
+
+  @override
+  String get iconSaveFailed => '아이콘을 저장하지 못했습니다.';
+
+  @override
+  String get iconToolEraser => '지우개';
+
+  @override
+  String get iconToolEraserPartial => '부분 지우개';
+
+  @override
+  String get iconToolShapes => '도형';
+
+  @override
+  String get iconToolTriangle => '삼각형';
+
+  @override
+  String get iconToolRect => '사각형';
+
+  @override
+  String get iconToolCircle => '원';
+
+  @override
+  String get iconToolRuler => '자';
+
+  @override
+  String get marketUploadKindIconpack => '아이콘팩';
+
+  @override
+  String get marketRowIconpacks => '최신 아이콘팩';
+
+  @override
+  String get marketReceivedIconpack => '받은 아이콘에 추가했습니다';
+
+  @override
+  String get marketErrorPackTooLarge => '아이콘팩이 너무 큽니다(최대 1MB).';
+
+  @override
+  String get marketErrorPackNotJson => '아이콘팩 파일을 읽을 수 없습니다.';
+
+  @override
+  String get marketErrorPackWrongFormat => '아이콘팩 파일이 아닙니다.';
+
+  @override
+  String get marketErrorPackUnsupportedVersion => '지원하지 않는 아이콘팩 버전입니다.';
+
+  @override
+  String get marketErrorPackBadIconCount => '아이콘팩에는 아이콘이 1~100개 있어야 합니다.';
+
+  @override
+  String marketErrorPackBadName(int n) {
+    return '$n번째 아이콘의 이름이 올바르지 않습니다.';
+  }
+
+  @override
+  String marketErrorPackBadIcon(int n) {
+    return '$n번째 아이콘을 쓸 수 없습니다.';
+  }
+
+  @override
+  String get iconErrorTooBig => '파일이 너무 큽니다(최대 20KB).';
+
+  @override
+  String get iconErrorForbiddenDoctype => 'DOCTYPE 선언은 쓸 수 없습니다.';
+
+  @override
+  String get iconErrorNotXml => '올바른 SVG(XML) 파일이 아닙니다.';
+
+  @override
+  String get iconErrorNotSvgRoot => 'SVG 파일이 아닙니다.';
+
+  @override
+  String get iconErrorForbiddenElement => '허용되지 않는 요소가 있습니다.';
+
+  @override
+  String get iconErrorForbiddenAttribute => '허용되지 않는 속성이 있습니다.';
+
+  @override
+  String get iconErrorForbiddenValue => '허용되지 않는 값이 있습니다.';
+
+  @override
+  String get iconErrorBadNumber => '숫자가 올바르지 않습니다.';
+
+  @override
+  String get iconErrorBadPath => 'path 데이터가 올바르지 않습니다.';
+
+  @override
+  String get iconErrorBadId => 'id가 올바르지 않거나 겹칩니다.';
+
+  @override
+  String get iconErrorBadRole => '역할 id를 쓸 수 없는 요소가 있습니다.';
+
+  @override
+  String get iconErrorTooDeep => '요소가 너무 깊게 겹쳐 있습니다.';
+
+  @override
+  String get iconErrorTooMany => '요소나 좌표가 너무 많습니다.';
+
+  @override
+  String get iconErrorBadViewBox => 'viewBox가 지원되는 크기가 아닙니다.';
+
+  @override
+  String get iconErrorBadMeta => '이름이나 설명이 너무 길거나 올바르지 않습니다.';
+
+  @override
+  String get iconErrorEmpty => '그릴 도형이 없습니다.';
+
+  @override
+  String get iconErrorNotString => 'SVG 내용이 없습니다.';
 }

@@ -145,6 +145,7 @@ String marketKindName(AppLocalizations l, String kind) => switch (kind) {
   'paper' => l.marketUploadKindPaper,
   'cover' => l.marketUploadKindCover,
   'diary' => l.marketUploadKindDiary,
+  'iconpack' => l.marketUploadKindIconpack,
   _ => kind,
 };
 

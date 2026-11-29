@@ -22,6 +22,7 @@ import 'pen_input_diagnostic.dart';
 import 'pen_palette_editor.dart';
 import 'pressure_curve_section.dart';
 import 'providers.dart';
+import 'tool_icons_screen.dart';
 import 'tool_visibility_screen.dart';
 import 'art_visibility_screen.dart';
 import '../storage/user_assets.dart';
@@ -767,11 +768,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         },
       ),
       'penPalette': const PenPaletteEditor(),
-      'toolVisibility': action(
-        l10n.toolVisibilityTitle,
-        () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const ToolVisibilityScreen()),
-        ),
+      // The icons sit in this item: spec/settings.md has none of their own.
+      'toolVisibility': Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          action(
+            l10n.toolVisibilityTitle,
+            () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ToolVisibilityScreen(),
+              ),
+            ),
+          ),
+          action(
+            l10n.iconTitle,
+            () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ToolIconsScreen()),
+            ),
+          ),
+        ],
       ),
       for (final (id, title, kind) in [
         ('paperVisibility', l10n.paperVisibilityTitle, CustomKind.paper),
@@ -888,7 +903,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'puckDwell': l10n.puckDwell,
       'puckReset': l10n.puckReset,
       'penPalette': l10n.palettePenTitle,
-      'toolVisibility': l10n.toolVisibilityTitle,
+      'toolVisibility': '${l10n.toolVisibilityTitle} ${l10n.iconTitle}',
       'paperVisibility': l10n.paperVisibilityTitle,
       'coverVisibility': l10n.coverVisibilityTitle,
       'help': l10n.helpTitle,

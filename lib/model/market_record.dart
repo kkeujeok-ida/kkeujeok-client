@@ -2,6 +2,7 @@
 // market.recordDuplicates, market.choices). Pure.
 import 'brush_advanced.dart' show brushAssetRefs;
 import 'pdf_rules.dart' show isPdfBackground;
+import 'user_icon.dart' show isPackName;
 
 final _productId = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
@@ -24,6 +25,17 @@ bool _isRecord(Object? j) {
       return false;
     }
     return kind != 'diary' || _isDiaryMarks(j, assets.first as String);
+  }
+  if (kind == 'iconpack') {
+    final icons = j['icons'];
+    return assets.isEmpty &&
+        !['tool', 'brush', 'icon'].any(j.containsKey) &&
+        icons is List &&
+        icons.isNotEmpty &&
+        icons.length <= 100 &&
+        icons.every(
+          (e) => e is Map && isPackName(e['name']) && e['svg'] is String,
+        );
   }
   final tool = j['tool'], brush = j['brush'];
   if (kind != 'brush' || tool is! String || tool.isEmpty || brush is! Map) {

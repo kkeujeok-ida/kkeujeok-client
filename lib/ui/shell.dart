@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
 import '../market/market_screen.dart';
 import 'folder_sidebar.dart';
 import 'library.dart';
+import 'providers.dart';
 import 'settings.dart';
 
 const double expandedMinWidth = 840; // dp: sidebar expanded at or above
@@ -153,15 +155,22 @@ class _ShellState extends State<Shell> {
       );
     }
 
-    return Semantics(
-      scopesRoute: true,
-      namesRoute: true,
-      label: l10n.productName,
-      explicitChildNodes: true,
-      child: Scaffold(
-        key: _scaffoldKey,
-        drawer: expanded ? null : Drawer(child: sidebar),
-        body: SafeArea(child: body),
+    // The assigned tool icons are read with the signed-in shell.
+    return Consumer(
+      builder: (_, ref, child) {
+        ref.watch(userIconsProvider);
+        return child!;
+      },
+      child: Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        label: l10n.productName,
+        explicitChildNodes: true,
+        child: Scaffold(
+          key: _scaffoldKey,
+          drawer: expanded ? null : Drawer(child: sidebar),
+          body: SafeArea(child: body),
+        ),
       ),
     );
   }

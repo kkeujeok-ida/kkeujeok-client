@@ -5395,6 +5395,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The paper pages are out of order.'**
   String get marketErrorPageOrder;
+
+  /// No description provided for @iconTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool icons'**
+  String get iconTitle;
+
+  /// No description provided for @iconAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add SVG icons'**
+  String get iconAdd;
+
+  /// No description provided for @iconBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get iconBuiltIn;
+
+  /// No description provided for @iconUnnamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon {n}'**
+  String iconUnnamed(int n);
+
+  /// No description provided for @iconRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name}'**
+  String iconRemove(String name);
+
+  /// No description provided for @iconRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this icon? Tools that use it show the built-in icon.'**
+  String get iconRemoveBody;
+
+  /// No description provided for @iconSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the icon.'**
+  String get iconSaveFailed;
+
+  /// No description provided for @iconToolEraser.
+  ///
+  /// In en, this message translates to:
+  /// **'Eraser'**
+  String get iconToolEraser;
+
+  /// No description provided for @iconToolEraserPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial eraser'**
+  String get iconToolEraserPartial;
+
+  /// No description provided for @iconToolShapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Shapes'**
+  String get iconToolShapes;
+
+  /// No description provided for @iconToolTriangle.
+  ///
+  /// In en, this message translates to:
+  /// **'Triangle'**
+  String get iconToolTriangle;
+
+  /// No description provided for @iconToolRect.
+  ///
+  /// In en, this message translates to:
+  /// **'Rectangle'**
+  String get iconToolRect;
+
+  /// No description provided for @iconToolCircle.
+  ///
+  /// In en, this message translates to:
+  /// **'Circle'**
+  String get iconToolCircle;
+
+  /// No description provided for @iconToolRuler.
+  ///
+  /// In en, this message translates to:
+  /// **'Ruler'**
+  String get iconToolRuler;
+
+  /// No description provided for @marketUploadKindIconpack.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon pack'**
+  String get marketUploadKindIconpack;
+
+  /// No description provided for @marketRowIconpacks.
+  ///
+  /// In en, this message translates to:
+  /// **'New icon packs'**
+  String get marketRowIconpacks;
+
+  /// No description provided for @marketReceivedIconpack.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to your icons'**
+  String get marketReceivedIconpack;
+
+  /// No description provided for @marketErrorPackTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'The icon pack is too large (1 MB at most).'**
+  String get marketErrorPackTooLarge;
+
+  /// No description provided for @marketErrorPackNotJson.
+  ///
+  /// In en, this message translates to:
+  /// **'The icon pack file cannot be read.'**
+  String get marketErrorPackNotJson;
+
+  /// No description provided for @marketErrorPackWrongFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not an icon pack file.'**
+  String get marketErrorPackWrongFormat;
+
+  /// No description provided for @marketErrorPackUnsupportedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'This icon pack version is not supported.'**
+  String get marketErrorPackUnsupportedVersion;
+
+  /// No description provided for @marketErrorPackBadIconCount.
+  ///
+  /// In en, this message translates to:
+  /// **'An icon pack holds 1 to 100 icons.'**
+  String get marketErrorPackBadIconCount;
+
+  /// No description provided for @marketErrorPackBadName.
+  ///
+  /// In en, this message translates to:
+  /// **'The name of icon {n} is not valid.'**
+  String marketErrorPackBadName(int n);
+
+  /// No description provided for @marketErrorPackBadIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon {n} cannot be used.'**
+  String marketErrorPackBadIcon(int n);
+
+  /// No description provided for @iconErrorTooBig.
+  ///
+  /// In en, this message translates to:
+  /// **'The file is too large (20 KB at most).'**
+  String get iconErrorTooBig;
+
+  /// No description provided for @iconErrorForbiddenDoctype.
+  ///
+  /// In en, this message translates to:
+  /// **'A DOCTYPE declaration is not allowed.'**
+  String get iconErrorForbiddenDoctype;
+
+  /// No description provided for @iconErrorNotXml.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not a well-formed SVG (XML) file.'**
+  String get iconErrorNotXml;
+
+  /// No description provided for @iconErrorNotSvgRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'This is not an SVG file.'**
+  String get iconErrorNotSvgRoot;
+
+  /// No description provided for @iconErrorForbiddenElement.
+  ///
+  /// In en, this message translates to:
+  /// **'It has an element that is not allowed.'**
+  String get iconErrorForbiddenElement;
+
+  /// No description provided for @iconErrorForbiddenAttribute.
+  ///
+  /// In en, this message translates to:
+  /// **'It has an attribute that is not allowed.'**
+  String get iconErrorForbiddenAttribute;
+
+  /// No description provided for @iconErrorForbiddenValue.
+  ///
+  /// In en, this message translates to:
+  /// **'It has a value that is not allowed.'**
+  String get iconErrorForbiddenValue;
+
+  /// No description provided for @iconErrorBadNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'A number is not valid.'**
+  String get iconErrorBadNumber;
+
+  /// No description provided for @iconErrorBadPath.
+  ///
+  /// In en, this message translates to:
+  /// **'The path data is not valid.'**
+  String get iconErrorBadPath;
+
+  /// No description provided for @iconErrorBadId.
+  ///
+  /// In en, this message translates to:
+  /// **'An id is not valid or is used twice.'**
+  String get iconErrorBadId;
+
+  /// No description provided for @iconErrorBadRole.
+  ///
+  /// In en, this message translates to:
+  /// **'A role id is on an element it does not fit.'**
+  String get iconErrorBadRole;
+
+  /// No description provided for @iconErrorTooDeep.
+  ///
+  /// In en, this message translates to:
+  /// **'The elements are nested too deeply.'**
+  String get iconErrorTooDeep;
+
+  /// No description provided for @iconErrorTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'There are too many elements or numbers.'**
+  String get iconErrorTooMany;
+
+  /// No description provided for @iconErrorBadViewBox.
+  ///
+  /// In en, this message translates to:
+  /// **'The viewBox is not a supported size.'**
+  String get iconErrorBadViewBox;
+
+  /// No description provided for @iconErrorBadMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'The name or description is too long or not valid.'**
+  String get iconErrorBadMeta;
+
+  /// No description provided for @iconErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nothing to draw.'**
+  String get iconErrorEmpty;
+
+  /// No description provided for @iconErrorNotString.
+  ///
+  /// In en, this message translates to:
+  /// **'The SVG text is missing.'**
+  String get iconErrorNotString;
 }
 
 class _AppLocalizationsDelegate

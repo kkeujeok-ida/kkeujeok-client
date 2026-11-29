@@ -26,8 +26,12 @@ const marketTimeout = Duration(seconds: 90);
 /// [code] is a server error code, `offline`, `unauthorized` or `server`
 /// (anything else that went wrong).
 class MarketException implements Exception {
-  const MarketException(this.code, [this.field]);
+  const MarketException(this.code, [this.field, this.index, this.reason]);
   final String code;
+
+  /// The icon (from 0) and its reason of a refused icon pack.
+  final int? index;
+  final String? reason;
 
   /// The upload part a validation code is about.
   final String? field;
@@ -135,6 +139,7 @@ typedef MarketMain = ({
   List<MarketCard> brushes,
   List<MarketCard> papers,
   List<MarketCard> diaries,
+  List<MarketCard> iconpacks,
 });
 
 List<({String id, String url})> _photos(List<Object?> photos) => [
@@ -250,9 +255,11 @@ class MarketApi {
       'brushes': final List<Object?> brushes,
       'papers': final List<Object?> papers,
     }) {
-      // A server from before the diary has no `diaries`.
+      // A server from before the diary or icon packs has no list of them.
       final diaries = (j as Map)['diaries'] ?? const <Object?>[];
       if (diaries is! List) throw const MarketException('server');
+      final iconpacks = j['iconpacks'] ?? const <Object?>[];
+      if (iconpacks is! List) throw const MarketException('server');
       List<MarketCard> cards(List<Object?> l) => [
         for (final c in l) MarketCard.parse(c),
       ];
@@ -262,6 +269,7 @@ class MarketApi {
         brushes: cards(brushes),
         papers: cards(papers),
         diaries: cards(diaries),
+        iconpacks: cards(iconpacks),
       );
     }
     throw const MarketException('server');
@@ -489,7 +497,13 @@ class MarketApi {
         final code = error['code'], field = error['field'];
         // A 5xx other than serviceFull does not say whether it was stored.
         if (code is String && (status < 500 || status == 507)) {
-          throw MarketException(code, field is String ? field : null);
+          final index = error['index'], reason = error['reason'];
+          throw MarketException(
+            code,
+            field is String ? field : null,
+            index is int ? index : null,
+            reason is String ? reason : null,
+          );
         }
       }
       throw const MarketException('server');

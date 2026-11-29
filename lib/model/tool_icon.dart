@@ -130,7 +130,9 @@ int _checkPath(String d) {
 bool _isControl(String s) =>
     s.runes.any((c) => c < 0x20 || c == 0x7f);
 
-ToolIcon _read(String svg) {
+ToolIcon _read(String text) {
+  // One leading U+FEFF is removed first (spec `tool-icon-svg.md`).
+  final svg = text.startsWith('﻿') ? text.substring(1) : text;
   if (utf8.encode(svg).length > _maxBytes) throw const _Fail('tooBig');
   if (_doctype.hasMatch(svg)) throw const _Fail('forbiddenDoctype');
   final XmlElement root;

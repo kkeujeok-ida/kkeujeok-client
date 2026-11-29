@@ -16,6 +16,18 @@ class ToolIcons {
   static final version = ValueNotifier<int>(0);
   static Future<void>? _loading;
 
+  /// The icon files the person assigned, by tool id (spec/usericon.md).
+  static var _assigned = <String, ToolIcon>{};
+
+  static void assign(Map<String, ToolIcon> icons) {
+    if (icons.isEmpty && _assigned.isEmpty) return;
+    _assigned = icons;
+    version.value++;
+  }
+
+  /// What a tool draws: its assigned icon, else [of].
+  static ToolIcon? shown(String id) => _assigned[id] ?? of(id);
+
   /// Reads every `*.svg` of the icon folder; a file that fails the checks is left out.
   static Future<void> load([AssetBundle? bundle]) =>
       _loading ??= _load(bundle ?? rootBundle);
@@ -37,7 +49,17 @@ class ToolIcons {
   static bool has(String id) => _icons.containsKey(id);
 }
 
-const _arity = {'M': 2, 'L': 2, 'H': 1, 'V': 1, 'C': 6, 'S': 4, 'Q': 4, 'T': 2, 'Z': 0};
+const _arity = {
+  'M': 2,
+  'L': 2,
+  'H': 1,
+  'V': 1,
+  'C': 6,
+  'S': 4,
+  'Q': 4,
+  'T': 2,
+  'Z': 0,
+};
 
 /// Absolute and relative `M L H V C S Q T Z`, already checked by `toolicon.validate`.
 Path svgPathData(String d, double scale) {
@@ -91,7 +113,14 @@ Path svgPathData(String d, double scale) {
           path.lineTo(x, y);
           cx = cy = null;
         case 'C':
-          path.cubicTo(ox + n[0], oy + n[1], ox + n[2], oy + n[3], ox + n[4], oy + n[5]);
+          path.cubicTo(
+            ox + n[0],
+            oy + n[1],
+            ox + n[2],
+            oy + n[3],
+            ox + n[4],
+            oy + n[5],
+          );
           cx = ox + n[2];
           cy = oy + n[3];
           x = ox + n[4];
@@ -126,7 +155,8 @@ Path svgPathData(String d, double scale) {
     }
   }
 
-  final tokens = RegExp(r'([A-Za-z])|(-?(?:\d+(?:\.\d*)?|\.\d+))').allMatches(d);
+  final tokens = RegExp(r'([A-Za-z])|(-?(?:\d+(?:\.\d*)?|\.\d+))')
+      .allMatches(d);
   for (final m in tokens) {
     if (m[1] != null) {
       run();
@@ -167,7 +197,8 @@ class ToolIconPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    final icon = custom ?? ToolIcons.of(id);
+    // A brush's own icon wins over the assignment.
+    final icon = custom ?? ToolIcons.shown(id);
     if (icon == null) return;
     final k = s.width / icon.width;
     final stroke = Paint()
@@ -195,7 +226,13 @@ class ToolIconPainter extends CustomPainter {
     }
   }
 
-  void _draw(Canvas c, ToolIconShape sh, double k, Paint? line, Color? fillColor) {
+  void _draw(
+    Canvas c,
+    ToolIconShape sh,
+    double k,
+    Paint? line,
+    Color? fillColor,
+  ) {
     final f = fillColor == null ? null : (Paint()..color = fillColor);
     switch (sh) {
       case ToolIconPath():
@@ -203,7 +240,12 @@ class ToolIconPainter extends CustomPainter {
         if (f != null) c.drawPath(p, f);
         if (line != null) c.drawPath(p, line);
       case ToolIconRect():
-        final r = Rect.fromLTWH(sh.x * k, sh.y * k, sh.width * k, sh.height * k);
+        final r = Rect.fromLTWH(
+          sh.x * k,
+          sh.y * k,
+          sh.width * k,
+          sh.height * k,
+        );
         if (f != null) c.drawRect(r, f);
         if (line != null) c.drawRect(r, line);
       case ToolIconCircle():

@@ -105,6 +105,7 @@ class _MarketBrowseState extends State<MarketBrowse> {
       tab('paper', l.marketUploadKindPaper),
       tab('cover', l.marketUploadKindCover),
       tab('diary', l.marketUploadKindDiary),
+      tab('iconpack', l.marketUploadKindIconpack),
     ];
     final main = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -412,6 +413,7 @@ class _ResultsState extends State<_Results> {
           (l.marketRowBrushes, main.brushes, 'brush', 'new'),
           (l.marketRowPapers, main.papers, 'paper', 'new'),
           (l.marketRowDiaries, main.diaries, 'diary', 'new'),
+          (l.marketRowIconpacks, main.iconpacks, 'iconpack', 'new'),
         ]) ...[
           Row(
             children: [
@@ -651,6 +653,7 @@ class _DetailState extends State<_Detail> {
             'brush' => l.marketReceivedBrush,
             'paper' => l.marketReceivedPaper,
             'diary' => l.marketReceivedDiary,
+            'iconpack' => l.marketReceivedIconpack,
             _ => l.marketReceivedCover,
           }),
         ),

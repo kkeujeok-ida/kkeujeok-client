@@ -266,15 +266,13 @@ class LibrarySync {
     final version = record['version'] as num;
     if (!found.any((f) => (f['version'] as num) >= version)) {
       if (!await _may(sub) || !await _pending(id)) return false;
-      await drive.uploadSimple(
-        metadata: {
-          'name': '$id.json',
-          'mimeType': 'application/json',
-          'parents': [folder],
-          'appProperties': {'kkeujeokId': kid},
-        },
-        bytes: utf8.encode(jsonEncode(record)),
-      );
+      // An icon pack record can pass the simple upload's limit too.
+      await _upload({
+        'name': '$id.json',
+        'mimeType': 'application/json',
+        'parents': [folder],
+        'appProperties': {'kkeujeokId': kid},
+      }, utf8.encode(jsonEncode(record)));
       found = await _records(kid, id);
     }
     if (found.length > 1) {

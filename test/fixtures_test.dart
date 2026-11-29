@@ -38,6 +38,7 @@ import 'package:kkeujeok/ui/page_layout.dart';
 import 'package:kkeujeok/model/pdf_rules.dart';
 import 'package:kkeujeok/model/pen.dart';
 import 'package:kkeujeok/model/tool_icon.dart';
+import 'package:kkeujeok/model/user_icon.dart';
 import 'package:kkeujeok/model/pen_palette.dart';
 import 'package:kkeujeok/model/brush.dart';
 import 'package:kkeujeok/model/brush_advanced.dart';
@@ -1093,6 +1094,59 @@ final Map<String, void Function(Case)> runners = {
   'pen.palette': _penKinds,
   'pen.kinds': _penKinds,
   'pen.icon': _penIcon,
+  'usericon.add': (c) {
+    final i = c['input'] as Map;
+    _same(
+      userIconAdd(i['svg'] as String, (i['existing'] as List).cast<String>()),
+      c['expected'],
+    );
+  },
+  'usericon.assign': (c) {
+    final i = c['input'] as Map;
+    if (i['fn'] == 'merge') {
+      final r = userIconMerge(i['local'], i['remote']);
+      _same({'tools': r.tools, 'upload': r.upload}, c['expected']);
+      return;
+    }
+    _same(
+      userIconSet(
+        tools: i['tools'],
+        tool: i['tool'] as String,
+        icon: i['icon'] as String?,
+        toolViewBox: (i['toolViewBox'] as List).cast<num>(),
+        iconViewBox: (i['iconViewBox'] as List?)?.cast<num>(),
+        now: i['now'] as String,
+      ),
+      c['expected'],
+    );
+  },
+  'usericon.choices': (c) {
+    final i = c['input'] as Map;
+    _same(
+      userIconChoices(
+        viewBox: (i['viewBox'] as List).cast<num>(),
+        assigned: i['assigned'] as String?,
+        user: [
+          for (final u in (i['user'] as List).cast<Map>())
+            (sha256: u['sha256'] as String, svg: u['svg'] as String),
+        ],
+        records: [
+          for (final r in (i['records'] as List).cast<Map>())
+            r.cast<String, Object?>(),
+        ],
+      ),
+      c['expected'],
+    );
+  },
+  'market.iconpack': (c) {
+    final i = c['input'] as Map;
+    _same(
+      marketIconpack(i['size'] as int, i['container'] as String, i['json']),
+      c['expected'],
+    );
+  },
+  'market.iconRecord': (c) =>
+      _same(marketRecord((c['input'] as Map)['json']), c['expected']),
   'toolicon.validate': _toolIconValidate,
   'toolicon.parse': _toolIconParse,
   'pen.switchKind': (c) {

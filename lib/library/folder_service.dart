@@ -17,7 +17,14 @@ import '../sync/sync_log.dart';
 import 'library_rules.dart';
 
 const _folderMime = 'application/vnd.google-apps.folder';
-const _systemIds = {'root', 'assets', 'library', 'conflicts', 'trashbin'};
+const _systemIds = {
+  'root',
+  'assets',
+  'library',
+  'icons',
+  'conflicts',
+  'trashbin',
+};
 
 typedef _Map = Map<String, Object?>;
 
@@ -925,7 +932,10 @@ class FolderService {
           return true;
         }
         final p = kid[f.parents.firstOrNull];
-        return p == 'assets' || p == 'library' || p == 'conflicts';
+        return p == 'assets' ||
+            p == 'library' ||
+            p == 'icons' ||
+            p == 'conflicts';
       }
 
       final byKid = <String, DriveFile>{};

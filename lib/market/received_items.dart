@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
+import '../model/user_icon.dart';
+import '../ui/tool_icons_screen.dart' show IconPreview;
 import '../ui/custom_assets.dart' show UserImage;
 import '../ui/kk.dart';
 import '../ui/providers.dart';
@@ -20,6 +22,15 @@ const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
 Widget _picture(BuildContext context, Map<String, Object?> record) {
   if (record['kind'] == 'diary') {
     return const Center(child: Icon(Icons.menu_book_outlined));
+  }
+  if (record['kind'] == 'iconpack') {
+    // The first icon that may be drawn stands for the pack.
+    final first = iconCatalog(const [], [record]).firstOrNull;
+    return Center(
+      child: first == null
+          ? const Icon(Icons.category_outlined)
+          : IconPreview(first.icon),
+    );
   }
   if (record['kind'] != 'brush') {
     return UserImage((record['assets'] as List).first as String);

@@ -3,6 +3,7 @@
 import '../model/brush_advanced.dart' show brushAssetAccept;
 import '../model/custom_rules.dart' show customMaxBytes;
 import '../model/market_record.dart';
+import '../model/user_icon.dart';
 import '../storage/asset_store.dart';
 import '../storage/brush_file.dart';
 import '../storage/library_store.dart';
@@ -53,6 +54,8 @@ Future<Map<String, Object?>> receiveProduct(
         ? marketBrushMaxBytes
         : card.kind == 'diary'
         ? marketDiaryMaxBytes
+        : card.kind == 'iconpack'
+        ? marketIconpackMaxBytes
         : customMaxBytes,
   );
   if (AssetStore.sha256Hex(bytes) != file.sha256) throw _invalid;
@@ -91,6 +94,10 @@ Future<Map<String, Object?>> receiveProduct(
       'brush': r['brush'],
       'icon': ?(read.json as Map)['icon'],
     };
+  } else if (card.kind == 'iconpack') {
+    final r = readIconpack(bytes);
+    if (r['ok'] != true) throw _invalid;
+    record = {...head, 'assets': <String>[], 'icons': r['icons']};
   } else if (card.kind == 'diary') {
     final r = await checkDiary(bytes, _marksOf(file.pages));
     if (r['ok'] != true) throw _invalid;

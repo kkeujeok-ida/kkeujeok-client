@@ -9,21 +9,28 @@ import 'package:image/image.dart' as img;
 
 import '../model/brush_preset.dart';
 import '../model/custom_rules.dart';
+import '../model/user_icon.dart';
 import '../storage/asset_store.dart';
 import '../storage/brush_file.dart';
 import '../storage/user_assets.dart';
 import 'diary.dart' show checkDiary;
 import 'validation.dart';
 
-enum MarketKind { brush, paper, cover, diary }
+enum MarketKind { brush, paper, cover, diary, iconpack }
 
 typedef MarketFile = ({String name, Uint8List bytes});
 
 /// A checked file, or why it cannot be uploaded.
-typedef MarketItem = ({MarketFile? file, String? error, String? reason});
+/// `index`: the icon of a refused pack, from 0.
+typedef MarketItem = ({
+  MarketFile? file,
+  String? error,
+  String? reason,
+  int? index,
+});
 
-/// The system picker: `.kkjbrush` for a brush, else JPEG or PNG. [photos]
-/// allows several. Empty when nothing was chosen.
+/// The system picker: `.kkjbrush` for a brush, `.kkjicons` or SVG files for
+/// icons, else JPEG or PNG. [photos] allows several. Empty when nothing was chosen.
 typedef MarketPicker = Future<List<MarketFile>> Function(
   MarketKind kind, {
   bool photos,
@@ -32,8 +39,9 @@ typedef MarketPicker = Future<List<MarketFile>> Function(
 final marketPickerProvider = Provider<MarketPicker>(
   (ref) => (kind, {bool photos = false}) async {
     // Android knows no MIME type for `.kkjbrush`: any file, then checked.
-    final type = kind == MarketKind.brush ? FileType.any : FileType.custom;
-    final extensions = kind == MarketKind.brush
+    final any = kind == MarketKind.brush || kind == MarketKind.iconpack;
+    final type = any ? FileType.any : FileType.custom;
+    final extensions = any
         ? null
         : kind == MarketKind.diary
         ? const ['pdf']
@@ -52,14 +60,16 @@ final marketPickerProvider = Provider<MarketPicker>(
   },
 );
 
-MarketItem _bad(String error, [String? reason]) =>
-    (file: null, error: error, reason: reason);
+MarketItem _bad(String error, [String? reason, int? index]) =>
+    (file: null, error: error, reason: reason, index: index);
 
 /// The item of [file], or the error the server would give for it.
 Future<MarketItem> checkItem(MarketKind kind, MarketFile file) async {
   final bytes = file.bytes;
   Map<String, Object?> r;
-  if (kind == MarketKind.diary) {
+  if (kind == MarketKind.iconpack) {
+    r = readIconpack(bytes);
+  } else if (kind == MarketKind.diary) {
     r = await checkDiary(bytes);
   } else if (kind == MarketKind.brush) {
     if (bytes.length > marketBrushMaxBytes) return _bad('tooLarge');
@@ -90,10 +100,26 @@ Future<MarketItem> checkItem(MarketKind kind, MarketFile file) async {
     r = marketImage(head, bytes.length, width, height);
   }
   if (r['ok'] != true) {
-    return _bad(r['error'] as String, r['reason'] as String?);
+    return _bad(
+      r['error'] as String,
+      r['reason'] as String?,
+      r['index'] as int?,
+    );
   }
-  return (file: file, error: null, reason: null);
+  return (file: file, error: null, reason: null, index: null);
 }
+
+/// One pack of the chosen icons; an icon without a name gets [fallback].
+Future<MarketItem> iconsItem(
+  List<CatalogIcon> icons,
+  String Function(int n) fallback,
+) => checkItem(MarketKind.iconpack, (
+  name: 'icons.kkjicons',
+  bytes: iconpackBytes([
+    for (final (i, c) in icons.indexed)
+      (name: isPackName(c.name) ? c.name! : fallback(i + 1), svg: c.svg),
+  ]),
+));
 
 Future<MarketItem> presetItem(BrushPreset preset, AssetStore store) async {
   // A preset without brush settings still has to make a valid file.

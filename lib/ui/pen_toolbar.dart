@@ -810,6 +810,7 @@ class _PenSlot extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(userIconsProvider); // a read from Drive repaints here too
     final mine = slotBrush(
       ref.watch(libraryRecordsProvider).value ?? const [],
       pen,
