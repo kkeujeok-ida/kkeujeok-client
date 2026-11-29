@@ -238,31 +238,263 @@ final _brushes = <_Brush>[
   ),
 ];
 
-/// Sample strokes of one brush, 600 x 450.
-Pg _sample(_Brush b, Map<String, Object?> brush) {
-  final p = Pg(b.file, 'plain', 'white', 5);
-  void stroke(List<(double, double)> pts, [double k = 1, String? color]) {
-    p.line(
-      pts,
-      c: color ?? b.color,
-      w: b.width * k,
-      tool: b.tool,
-      smooth: true,
-      wob: .6,
-    );
-    p.els.last['brush'] = brush;
-  }
+/// One promo photo, composed the way a different uploader might: its own size,
+/// ground, subject, stroke count and direction. Strokes are in page points
+/// (half the photo's pixels).
+typedef _Shot = ({
+  int w,
+  int h,
+  String ground,
+  void Function(Pg p, void Function(List<(double, double)>, String, double) s)
+  strokes,
+  void Function(ui.Canvas) over,
+});
 
-  stroke([
-    for (var i = 0; i <= 12; i++) (60 + i * 40.0, 140 + 34 * math.sin(i * .8)),
-  ]);
-  stroke([
-    for (var i = 0; i <= 40; i++)
-      (90 + i * 10.5 + 34 * math.cos(i * .75), 248 + 38 * math.sin(i * .75)),
-  ], .75);
-  stroke([(60, 340), (180, 322), (330, 346), (540, 318)], 1.5);
-  stroke([(80, 400), (250, 392), (420, 404), (520, 396)], .5);
-  return p;
+List<(double, double)> _arc(
+  double cx,
+  double cy,
+  double rx,
+  double ry,
+  double from,
+  double to, [
+  int n = 16,
+]) => [
+  for (var i = 0; i <= n; i++)
+    (
+      cx + rx * math.cos(from + (to - from) * i / n),
+      cy + ry * math.sin(from + (to - from) * i / n),
+    ),
+];
+
+/// Handwriting drawn with the brush at [width].
+void _write(
+  Pg p,
+  void Function() text,
+  Map<String, Object?> brush,
+  double width,
+) {
+  final from = p.els.length;
+  text();
+  for (final e in p.els.sublist(from)) {
+    e['brush'] = brush;
+    e['width'] = width;
+  }
+}
+
+final _shots = <String, _Shot Function(Map<String, Object?> brush)>{
+  // a chalkboard doodle
+  '1-chalk': (brush) => (
+    w: 1200,
+    h: 900,
+    ground: '#2f4a3c',
+    strokes: (p, s) {
+      _write(p, () => p.text('hello!', 70, 50, s: 74, c: '#f5f2e8'), brush, 7);
+      s(_arc(470, 120, 46, 46, 0, 6.5), '#ffe27a', 9);
+      for (var i = 0; i < 9; i++) {
+        final a = i * .7;
+        s(
+          [
+            (470 + 62 * math.cos(a), 120 + 62 * math.sin(a)),
+            (470 + 92 * math.cos(a), 120 + 92 * math.sin(a)),
+          ],
+          '#ffe27a',
+          7,
+        );
+      }
+      // a little house and a fence
+      s(
+        [(90, 370), (92, 270), (190, 268), (192, 372), (90, 370)],
+        '#f5f2e8',
+        8,
+      );
+      s([(78, 275), (140, 205), (204, 272)], '#ff9d8a', 10);
+      s([(125, 370), (126, 318), (156, 318), (157, 370)], '#9fd8ff', 7);
+      for (var x = 240.0; x < 540; x += 38) {
+        s([(x, 380), (x + 3, 330 + p.j(8))], '#f5f2e8', 6);
+      }
+      s([(228, 350), (545, 345)], '#f5f2e8', 5);
+      s([(50, 395), (200, 388), (380, 400), (550, 390)], '#b8e39a', 11);
+    },
+    over: (c) => c.drawRect(
+      const ui.Rect.fromLTWH(14, 14, 1172, 872),
+      _pen(0xFF8A6A45, 28),
+    ),
+  ),
+  // sparse ink painting: an enso, two bamboo stalks, a red seal
+  '2-dry-ink': (brush) => (
+    w: 1000,
+    h: 1000,
+    ground: '#efe6d2',
+    strokes: (p, s) {
+      s(_arc(210, 245, 138, 150, -1.1, 4.5, 28), '#1d1c20', 38);
+      s([(414, 470), (418, 392), (412, 318)], '#26252a', 17);
+      s([(416, 305), (421, 232), (418, 160)], '#26252a', 15);
+      s([(420, 188), (452, 160), (484, 152)], '#26252a', 9);
+      s([(414, 322), (388, 296), (372, 292)], '#26252a', 8);
+    },
+    over: (c) {
+      c.drawRRect(
+        ui.RRect.fromLTRBR(90, 860, 170, 940, const ui.Radius.circular(8)),
+        _fill(0xFFB23A2E),
+      );
+      _text(c, '끄', 130, 872, 48, color: 0xFFF6E9DA, center: true);
+    },
+  ),
+  // dense: a night full of dots, many colours, edge to edge
+  '3-speckle-spray': (brush) => (
+    w: 1280,
+    h: 860,
+    ground: '#14132b',
+    strokes: (p, s) {
+      const colors = ['#ff7ac8', '#8f7bff', '#58d0ff', '#ffd86b', '#ffffff'];
+      for (var k = 0; k < 5; k++) {
+        for (var i = 0; i < 3; i++) {
+          final dy = k * 34.0 + i * 16 + p.j(8);
+          s(
+            [
+              (-10, 330 - dy * .6 + p.j(20)),
+              (170, 310 - dy + p.j(26)),
+              (340, 190 + dy * .5 + p.j(26)),
+              (500, 120 + dy + p.j(30)),
+              (660, 60 + dy + p.j(20)),
+            ],
+            colors[(k + i) % 4],
+            14 + p.rnd.nextDouble() * 16,
+          );
+        }
+      }
+      for (var i = 0; i < 34; i++) {
+        final x = p.rnd.nextDouble() * 640, y = p.rnd.nextDouble() * 430;
+        s([(x, y), (x + 3, y + 2)], colors[4], 6 + p.rnd.nextDouble() * 9);
+      }
+    },
+    over: (c) => _text(c, 'galaxy spray', 60, 770, 46, color: 0xCCFFFFFF),
+  ),
+  // washes: overlapping hills and a few blooms
+  '4-soft-watercolor': (brush) => (
+    w: 1200,
+    h: 900,
+    ground: '#fbf9f3',
+    strokes: (p, s) {
+      for (final (y, color) in [
+        (285.0, '#8fc7e8'),
+        (335.0, '#79b98f'),
+        (385.0, '#3f8f7a'),
+      ]) {
+        for (var i = 0; i < 2; i++) {
+          s(
+            [
+              (20, y + 30 + i * 18),
+              (160, y - 40 + i * 20 + p.j(14)),
+              (330, y + 20 + i * 18),
+              (470, y - 30 + i * 22 + p.j(14)),
+              (585, y + 10 + i * 20),
+            ],
+            color,
+            44,
+          );
+        }
+      }
+      for (final (x, y, color) in [
+        (130.0, 105.0, '#f08a7a'),
+        (255.0, 165.0, '#f2b45c'),
+        (455.0, 90.0, '#d98ac0'),
+      ]) {
+        for (var i = 0; i < 6; i++) {
+          final a = i * math.pi / 3 + p.j(.2);
+          s(
+            [
+              (x + 8 * math.cos(a), y + 8 * math.sin(a)),
+              (x + 36 * math.cos(a), y + 36 * math.sin(a)),
+            ],
+            color,
+            30,
+          );
+        }
+      }
+    },
+    over: (c) => _text(
+      c,
+      '수채화 느낌 :)',
+      880,
+      40,
+      40,
+      color: 0xFF6F7F7A,
+      weight: ui.FontWeight.w400,
+      center: false,
+    ),
+  ),
+  // lettering practice on ruled paper, written on a slant
+  '5-flat-nib': (brush) => (
+    w: 1000,
+    h: 1000,
+    ground: '#ffffff',
+    strokes: (p, s) {
+      _write(p, () => p.text('Good', 90, 80, s: 92, c: '#23306b'), brush, 13);
+      _write(
+        p,
+        () => p.text('morning', 120, 200, s: 80, c: '#23306b'),
+        brush,
+        11,
+      );
+      s(
+        [(90, 330), (170, 305), (250, 340), (340, 300), (440, 318)],
+        '#b3541e',
+        20,
+      );
+      for (var i = 0; i < 7; i++) {
+        final x = 95.0 + i * 48;
+        s([(x, 440), (x + 26, 388)], '#23306b', 16);
+      }
+    },
+    over: (c) {
+      for (var y = 120.0; y < 1000; y += 96) {
+        c.drawLine(
+          ui.Offset(0, y),
+          ui.Offset(1000, y),
+          _pen(0xFFD3DDEE, 2)..blendMode = ui.BlendMode.multiply,
+        );
+      }
+      c.drawLine(
+        const ui.Offset(110, 0),
+        const ui.Offset(110, 1000),
+        _pen(0xFFF0B3B3, 3)..blendMode = ui.BlendMode.multiply,
+      );
+    },
+  ),
+};
+
+Future<Uint8List> _photo(
+  _Brush b,
+  Map<String, Object?> brush,
+  Future<Uint8List?> Function(String) tip,
+) async {
+  final shot = _shots[b.file]!(brush);
+  final p = Pg(b.file, 'plain', 'white', b.file.codeUnitAt(0));
+  shot.strokes(p, (pts, color, width) {
+    p.line(pts, c: color, w: width, tool: b.tool, smooth: true, wob: .8);
+    p.els.last['brush'] = brush;
+  });
+  final raster = await renderPageRaster(
+    {
+      ...p.page,
+      'width': shot.w / 2,
+      'height': shot.h / 2,
+      'background': {'type': 'color', 'value': shot.ground},
+    }..remove('paper'),
+    shot.w,
+    shot.h,
+    scale: 2,
+    png: true,
+    readAsset: tip,
+  );
+  final strokes = await _image(raster!);
+  final photo = await _png(shot.w, shot.h, (c) {
+    final all = ui.Rect.fromLTWH(0, 0, shot.w.toDouble(), shot.h.toDouble());
+    _draw(c, strokes, all);
+    shot.over(c);
+  });
+  return _jpg(photo, quality: 86);
 }
 
 // ---------- covers, 900 x 1200 ----------
@@ -846,30 +1078,17 @@ void main() {
         // the renderer keeps its first reader: give it this brush's tip
         // ignore: invalid_use_of_visible_for_testing_member
         BrushAssets.instance.use((h) async => h == hash ? tip : null);
-        final page = {..._sample(b, brush).page, 'width': 600, 'height': 450};
-        final raster = await renderPageRaster(
-          page,
-          1200,
-          900,
-          scale: 2,
-          png: true,
-          readAsset: (h) async => h == hash ? tip : null,
+        final photo = await _photo(
+          b,
+          brush,
+          (h) async => h == hash ? tip : null,
         );
-        final strokes = await _image(raster!);
-        final photo = await _png(1200, 900, (c) {
-          c.drawRect(
-            const ui.Rect.fromLTWH(0, 0, 1200, 900),
-            _fill(0xFFFFFDF8),
-          );
-          _draw(c, strokes, const ui.Rect.fromLTWH(0, 0, 1200, 900));
-          _text(c, b.title, 70, 60, 64);
-        });
         await save(
           MarketKind.brush,
           b.file,
           'kkjbrush',
           file,
-          [_jpg(photo)],
+          [photo],
           b.title,
           b.description,
         );
