@@ -57,6 +57,7 @@ class PenPaletteEditor extends ConsumerWidget {
         ),
         section('pen', l10n.toolPen),
         section('highlighter', l10n.toolHighlighter),
+        section('sticky', l10n.stickyTool),
       ],
     );
   }

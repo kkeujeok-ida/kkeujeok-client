@@ -116,7 +116,7 @@ class ViewOptionsButton extends StatelessWidget {
           onTap: () => onChanged(to),
           child: Container(
             constraints: const BoxConstraints(
-              minWidth: 64,
+              minWidth: 88,
               minHeight: KkjTokens.spacingHitMinAndroid,
             ),
             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
@@ -143,8 +143,10 @@ class ViewOptionsButton extends StatelessWidget {
         ),
       ),
     );
-    Widget row(List<Widget> kids) =>
-        Row(mainAxisSize: MainAxisSize.min, children: kids);
+    Widget row(List<Widget> kids) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: KkjTokens.spacing3),
+      child: Row(mainAxisSize: MainAxisSize.min, children: kids),
+    );
     return MenuAnchor(
       style: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(Kk.componentsPopoverBackground),

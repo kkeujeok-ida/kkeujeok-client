@@ -70,6 +70,7 @@ import 'page_overview.dart';
 import 'dock_dialog.dart';
 import 'eraser_dialog.dart';
 import 'sticky_dialog.dart';
+import 'tool_visibility_screen.dart';
 import 'laser.dart';
 import 'fill_dialog.dart';
 import 'layer_panel.dart';
@@ -5223,10 +5224,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       if (_mode == _Mode.touchStroke) _mode = _Mode.touchIdle;
       return;
     }
-    if (on != null && _tool == _Tool.shape) {
-      if (_mode == _Mode.touchStroke) _mode = _Mode.touchIdle;
-      return;
-    }
     _pointer = e.pointer;
     _strokePageId = target['id'] as String;
     _inSticky = on?['id'] as String?;
@@ -6953,6 +6950,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                           : _openLayers,
                       canvas: isCanvas,
                       onExportPng: _exportPng,
+                      onToolVisibility: () => showToolVisibilityPanel(
+                        context,
+                        left: ref.read(leftHandedProvider),
+                      ),
                     );
                     // Left-handed: the corner bundles swap sides.
                     final lefty = ref.watch(leftHandedProvider);
@@ -7244,9 +7245,12 @@ class _MoreMenu extends StatelessWidget {
     required this.onExport,
     required this.onPages,
     required this.onLayers,
+    required this.onToolVisibility,
     this.canvas = false,
     this.onExportPng,
   });
+
+  final VoidCallback onToolVisibility;
 
   final bool canvas; // no page items, PNG export (Story 33.4)
   final VoidCallback? onExportPng;
@@ -7370,6 +7374,11 @@ class _MoreMenu extends StatelessWidget {
                 style: item,
                 onPressed: onFitPage,
                 child: Text(l10n.fitPage),
+              ),
+              MenuItemButton(
+                style: item,
+                onPressed: onToolVisibility,
+                child: Text(l10n.toolVisibilityTitle),
               ),
               const Divider(height: 1),
               MenuItemButton(

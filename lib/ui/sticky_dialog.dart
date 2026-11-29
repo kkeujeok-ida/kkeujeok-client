@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
-import '../model/sticky.dart';
+import '../model/pen.dart';
+import 'pen_color_picker.dart';
 import 'pen_toolbar.dart'
     show PenBubble, PenBubbleAnchor, PenSwatches, penColorName;
 import 'providers.dart';
@@ -59,10 +60,20 @@ class _StickyDialogState extends ConsumerState<StickyDialog> {
               children: [
                 PenSwatches(
                   colors: [
-                    for (final (name, value) in stickyColors)
-                      (penColorName(l10n, name), value, _color == value),
+                    for (final hex in ref.watch(penPaletteProvider)['sticky']!)
+                      (
+                        colorNameKeyFor(hex) == 'custom'
+                            ? l10n.customColorSlotLabel(hex.toUpperCase())
+                            : penColorName(l10n, colorNameKeyFor(hex)),
+                        hex,
+                        _color == hex,
+                      ),
                   ],
                   onPick: _pick,
+                  onCustom: () async {
+                    final hex = await showPenColorPicker(context, _color);
+                    if (hex != null && mounted) _pick(hex.toLowerCase());
+                  },
                 ),
                 TextButton.icon(
                   icon: const Icon(Icons.delete_outline),

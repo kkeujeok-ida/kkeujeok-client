@@ -1906,7 +1906,15 @@ class PenPaletteGrid extends ConsumerWidget {
 
 /// A fixed list of colors drawn as the pen palette's cells.
 class PenSwatches extends StatelessWidget {
-  const PenSwatches({super.key, required this.colors, required this.onPick});
+  const PenSwatches({
+    super.key,
+    required this.colors,
+    required this.onPick,
+    this.onCustom,
+  });
+
+  /// Adds the rainbow custom-color cell after the colors.
+  final VoidCallback? onCustom;
 
   /// (label, `#rrggbb`, selected)
   final List<(String, String, bool)> colors;
@@ -1921,6 +1929,13 @@ class PenSwatches extends StatelessWidget {
           label: label,
           selected: selected,
           onTap: () => onPick(hex),
+          corners: _corners(0, 0),
+        ),
+      if (onCustom case final custom?)
+        _ColorCell(
+          label: AppLocalizations.of(context).colorCustom,
+          selected: false,
+          onTap: custom,
           corners: _corners(0, 0),
         ),
     ],

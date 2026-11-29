@@ -1356,7 +1356,8 @@ class PenPaletteNotifier extends Notifier<Map<String, List<String>>> {
   Map<String, List<String>> build() {
     final store = ref.read(penSlotsStoreProvider);
     return {
-      for (final t in const ['pen', 'highlighter']) t: store.readPalette(t),
+      for (final t in const ['pen', 'highlighter', 'sticky'])
+        t: store.readPalette(t),
     };
   }
 

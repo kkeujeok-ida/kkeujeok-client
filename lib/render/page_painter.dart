@@ -467,7 +467,12 @@ Rect strokeBox(Map<String, dynamic> s) {
     b = math.max(b, y);
   }
   if (l > r) return Rect.zero;
-  return Rect.fromLTRB(l, t, r, b).inflate((s['width'] as num).toDouble() * 2 + 2);
+  return Rect.fromLTRB(
+    l,
+    t,
+    r,
+    b,
+  ).inflate((s['width'] as num).toDouble() * 2 + 2);
 }
 
 /// Multiplies the alpha of the layer in [box] by `1 - strength * (1 - G)`, G
@@ -937,10 +942,7 @@ class LiveCache {
           cutTo: e + 2 - ws,
         );
         polygons.addAll(polys);
-        _frozen.addPath(
-          polygonsPath(s['tool'], polys),
-          Offset.zero,
-        );
+        _frozen.addPath(polygonsPath(s['tool'], polys), Offset.zero);
       }
       _cum += grid.jointCum;
       _start = e;
@@ -964,10 +966,7 @@ class LiveCache {
       cutFrom: _start - ws,
       grid: StrokeGrid(_cum),
     );
-    return (
-      frozen: _frozen,
-      open: polygonsPath(s['tool'], openPolygons),
-    );
+    return (frozen: _frozen, open: polygonsPath(s['tool'], openPolygons));
   }
 
   /// True when the path of [kept] turns by more than about 70 degrees between
@@ -976,7 +975,8 @@ class LiveCache {
     a = math.max(a, 0);
     b = math.min(b, kept.length - 1);
     if (b - a < 2) return false;
-    double d(int i, int k) => ((kept[i][k] as num) - (kept[i - 1][k] as num)).toDouble();
+    double d(int i, int k) =>
+        ((kept[i][k] as num) - (kept[i - 1][k] as num)).toDouble();
     final ax = d(a + 1, 0), ay = d(a + 1, 1), bx = d(b, 0), by = d(b, 1);
     final la = math.sqrt(ax * ax + ay * ay), lb = math.sqrt(bx * bx + by * by);
     return la > 1e-9 && lb > 1e-9 && (ax * bx + ay * by) / (la * lb) < 0.35;
@@ -1263,7 +1263,8 @@ class PagePainter extends CustomPainter {
       ..clipRect(Rect.fromLTWH(0, 0, w, h));
 
     var inv = invert && pageInverts(page);
-    _darkPaper = !isPdfBackground(page['background']) &&
+    _darkPaper =
+        !isPdfBackground(page['background']) &&
         !isCustomBackground(page['background']) &&
         effectivePaper(page['paper']) == 'black';
     if (part == PaintPart.live) {
@@ -1554,11 +1555,7 @@ class PagePainter extends CustomPainter {
       if (sp == null || !sp.ids.contains(s['id'])) return s;
       final c = stickyRect(s).center;
       final by = MatrixUtils.transformPoint(sp.m, c) - c;
-      return {
-        ...s,
-        'x': (s['x'] as num) + by.dx,
-        'y': (s['y'] as num) + by.dy,
-      };
+      return {...s, 'x': (s['x'] as num) + by.dx, 'y': (s['y'] as num) + by.dy};
     }
 
     return [
@@ -1622,21 +1619,15 @@ class PagePainter extends CustomPainter {
       ..color = const Color(0x59000000)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
-    for (final (x, y, sx, sy) in [
-      (r.left, r.top, 1.0, 1.0),
-      (r.right, r.top, -1.0, 1.0),
-      (r.left, r.bottom, 1.0, -1.0),
-      (r.right, r.bottom, -1.0, -1.0),
-    ]) {
-      final cx = x + 3 * sx, cy = y + 3 * sy;
-      c.drawPath(
-        Path()
-          ..moveTo(cx + 8 * sx, cy)
-          ..lineTo(cx, cy)
-          ..lineTo(cx, cy + 8 * sy),
-        mark,
-      );
-    }
+    // Resize mark, bottom right only.
+    final x = r.right - 3, y = r.bottom - 3;
+    c.drawPath(
+      Path()
+        ..moveTo(x - 8, y)
+        ..lineTo(x, y)
+        ..lineTo(x, y - 8),
+      mark,
+    );
     _paintStickyEdge(c, r);
   }
 
@@ -1733,18 +1724,14 @@ class PagePainter extends CustomPainter {
               for (final k in s['elements'] as List)
                 if (drawableText(k) &&
                     (k as Map)['text'].toString().trim().isNotEmpty)
-                  textNode(
-                    k as Map<String, dynamic>,
-                    stickyRect(s).topLeft,
-                  ),
+                  textNode(k as Map<String, dynamic>, stickyRect(s).topLeft),
             if (onStickyMenu != null)
               for (final s in _stickies())
                 CustomPainterSemantics(
                   key: ValueKey(s['id']),
                   rect: Rect.fromCircle(
                     center:
-                        vp.offset +
-                        stickyMoreCenter(stickyRect(s)) * vp.scale,
+                        vp.offset + stickyMoreCenter(stickyRect(s)) * vp.scale,
                     radius: stickyHitPx,
                   ),
                   properties: SemanticsProperties(

@@ -32,10 +32,22 @@ const highlighterPalette = <PaletteColor>[
   PaletteColor('#d0bfff', 'lavender'),
 ];
 
+/// Sticky note colors (spec/sticky.md), the default of the `sticky` palette.
+const stickyPalette = <PaletteColor>[
+  PaletteColor('#fff3a6', 'yellow'),
+  PaletteColor('#ffc9de', 'pink'),
+  PaletteColor('#c5e3ff', 'blue'),
+  PaletteColor('#cdf0c4', 'green'),
+  PaletteColor('#ffffff', 'white'),
+];
+
 /// Palette family of a tool: `highlighter` (also for `tape`) or `pen`
 /// (spec `pen.kinds`). Customized palettes and stored keys use this key.
 String paletteFamily(String tool) =>
     tool == 'highlighter' || tool == 'tape' ? 'highlighter' : 'pen';
 
-List<PaletteColor> paletteFor(String tool) =>
-    paletteFamily(tool) == 'highlighter' ? highlighterPalette : penPalette;
+List<PaletteColor> paletteFor(String tool) => tool == 'sticky'
+    ? stickyPalette
+    : paletteFamily(tool) == 'highlighter'
+    ? highlighterPalette
+    : penPalette;

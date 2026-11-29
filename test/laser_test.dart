@@ -82,7 +82,9 @@ void main() {
     expect(trail.strokes.single.points, const [Offset(10, 10), Offset(20, 20)]);
     trail.up();
     await t.pump();
-    await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 450));
+    expect(trail.opacity, 1); // held
+    await t.pump(const Duration(milliseconds: 300));
     expect(trail.opacity, closeTo(0.5, 0.01));
     down(2); // before it is gone: both opaque again
     expect(trail.opacity, 1);

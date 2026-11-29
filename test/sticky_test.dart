@@ -54,12 +54,12 @@ void main() {
   test('create position is centred and kept inside the page', () {
     expect(
       stickyCreateAt(const Offset(300, 400), 600, 800),
-      const Rect.fromLTWH(220, 320, 160, 160),
+      const Rect.fromLTWH(240, 340, 120, 120),
     );
     expect(stickyCreateAt(Offset.zero, 600, 800).topLeft, Offset.zero);
     expect(
       stickyCreateAt(const Offset(600, 800), 600, 800).topLeft,
-      const Offset(440, 640),
+      const Offset(480, 680),
     );
   });
 
@@ -75,16 +75,8 @@ void main() {
       const Rect.fromLTWH(100, 100, 80, 80),
     );
     expect(
-      drag(StickyPart.topLeft, const Offset(500, 500)),
-      const Rect.fromLTWH(180, 180, 80, 80),
-    );
-    expect(
-      drag(StickyPart.topRight, const Offset(900, -900)),
-      const Rect.fromLTWH(100, 0, 500, 260),
-    );
-    expect(
-      drag(StickyPart.bottomLeft, const Offset(-900, 0)),
-      const Rect.fromLTWH(0, 100, 260, 160),
+      drag(StickyPart.bottomRight, const Offset(900, 900)),
+      const Rect.fromLTWH(100, 100, 500, 700),
     );
   });
 
@@ -109,7 +101,8 @@ void main() {
     expect(at(120, 12), ('top', StickyPart.body));
     // 16 pt from the ⋯ centre (242, 3) and from the corner (260, 0).
     expect(at(250, 8), ('top', StickyPart.more));
-    expect(at(270, -10), ('top', StickyPart.topRight));
+    expect(at(270, -10), isNull); // no handle but the bottom right
+    expect(at(262, 162), ('top', StickyPart.bottomRight));
     expect(at(180, 80), ('top', StickyPart.body));
     expect(at(50, 80), ('under', StickyPart.body));
     expect(at(400, 80), isNull);
@@ -200,28 +193,28 @@ void main() {
       await t.pump();
       await tapAt(t, at(t, 300, 400));
       expect(notes(t).single['color'], stickyDefaultColor);
-      expect(place(notes(t).single), (220, 320, 160, 160));
+      expect(place(notes(t).single), (240, 340, 120, 120));
 
       // A body drag moves nothing and makes nothing.
-      await drag(t, at(t, 300, 420), at(t, 340, 460));
-      expect(place(notes(t).single), (220, 320, 160, 160));
+      await drag(t, at(t, 300, 420), at(t, 340, 440));
+      expect(place(notes(t).single), (240, 340, 120, 120));
 
       // The pen on the band: the note moves, no stroke.
       await t.tap(find.byTooltip('Lasso'));
       await t.tap(find.byTooltip('Sticky note'));
       await t.pump();
-      await drag(t, at(t, 260, 322), at(t, 270, 342));
+      await drag(t, at(t, 280, 342), at(t, 290, 362));
       expect(notes(t).length, 1);
-      expect(notes(t).single['x'], closeTo(230, 0.1));
-      expect(notes(t).single['y'], closeTo(340, 0.1));
+      expect(notes(t).single['x'], closeTo(250, 0.1));
+      expect(notes(t).single['y'], closeTo(360, 0.1));
       await undo(t);
-      expect(place(notes(t).single), (220, 320, 160, 160));
+      expect(place(notes(t).single), (240, 340, 120, 120));
 
-      await drag(t, at(t, 380, 480), at(t, 200, 300));
-      expect(place(notes(t).single), (220, 320, 80, 80));
+      await drag(t, at(t, 360, 460), at(t, 200, 300));
+      expect(place(notes(t).single), (240, 340, 80, 80));
       await undo(t);
 
-      await tapAt(t, at(t, 362, 323)); // ⋯
+      await tapAt(t, at(t, 342, 343)); // ⋯
       await t.tap(find.bySemanticsLabel('Blue'));
       await settle(t);
       expect(notes(t).single['color'], '#c5e3ff');
@@ -252,7 +245,7 @@ void main() {
       await t.tap(find.byTooltip('Sticky note'));
       await t.pump();
       await tapAt(t, at(t, 0, 0));
-      expect(place(notes(t).single), (0, 0, 160, 160));
+      expect(place(notes(t).single), (0, 0, 120, 120));
       final g = await t.startGesture(
         at(t, 60, 10),
         kind: PointerDeviceKind.touch,
@@ -260,7 +253,7 @@ void main() {
       await g.moveTo(at(t, 200, 200));
       await g.cancel();
       await settle(t);
-      expect(place(notes(t).single), (0, 0, 160, 160));
+      expect(place(notes(t).single), (0, 0, 120, 120));
     });
 
     testWidgets('read only: shown, never changed', (t) async {

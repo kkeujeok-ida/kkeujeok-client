@@ -173,7 +173,7 @@ class Pen {
 /// Name key of a palette color (`black`, `darkGray`, ...), else `custom`.
 String colorNameKeyFor(String hex) {
   final h = hex.toLowerCase();
-  for (final c in [...penPalette, ...highlighterPalette]) {
+  for (final c in [...penPalette, ...highlighterPalette, ...stickyPalette]) {
     if (c.hex == h) return c.nameKey;
   }
   return 'custom';

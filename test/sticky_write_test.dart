@@ -187,11 +187,14 @@ void main() {
     expect(pageStrokes().length, 2);
     expect(kids().length, 1);
 
-    // Shapes: nothing, on the note or under it.
+    // Shapes go into the note.
     await t.tap(find.byTooltip('Shapes'));
     await t.pump();
     await drag(at(130, 320), at(200, 340));
     expect(pageStrokes().length, 2);
+    expect(kids().length, 2);
+    expect(kids().last['shape']['kind'], 'rect');
+    await undo();
     expect(kids().length, 1);
 
     await t.tap(find.byTooltip('Eraser (Stroke)'));

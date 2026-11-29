@@ -8,9 +8,55 @@ import 'pen_toolbar.dart' show puckGlyph, puckToolName;
 import 'providers.dart';
 import 'received.dart';
 
+/// The editor's ⋯ menu: the same switches in a small panel at the top corner
+/// of the more button ([left] for left-handed), the note still visible.
+Future<void> showToolVisibilityPanel(
+  BuildContext context, {
+  required bool left,
+}) => showDialog<void>(
+  context: context,
+  barrierColor: Colors.transparent,
+  builder: (context) => SafeArea(
+    child: Align(
+      alignment: left ? Alignment.topLeft : Alignment.topRight,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 56, 8, 8),
+        child: SizedBox(
+          width: 280,
+          child: Material(
+            elevation: 6,
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
+            child: Semantics(
+              scopesRoute: true,
+              namesRoute: true,
+              explicitChildNodes: true,
+              label: AppLocalizations.of(context).toolVisibilityTitle,
+              child: const SingleChildScrollView(child: ToolVisibilityList()),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ),
+);
+
 /// Settings: turn each pen kind and tool on or off (spec/tool-visibility.md).
-class ToolVisibilityScreen extends ConsumerWidget {
+class ToolVisibilityScreen extends StatelessWidget {
   const ToolVisibilityScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(AppLocalizations.of(context).toolVisibilityTitle),
+    ),
+    // Built in full: 21 rows, and each stays reachable by a screen reader.
+    body: const SingleChildScrollView(child: ToolVisibilityList()),
+  );
+}
+
+class ToolVisibilityList extends ConsumerWidget {
+  const ToolVisibilityList({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,30 +85,23 @@ class ToolVisibilityScreen extends ConsumerWidget {
       ref.watch(libraryRecordsProvider).value ?? const [],
     );
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.toolVisibilityTitle)),
-      // Built in full: 21 rows, and each stays reachable by a screen reader.
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            for (final id in penTools) row(id),
-            for (final b in received)
-              SwitchListTile(
-                key: ValueKey(b.id),
-                secondary: SizedBox.square(
-                  dimension: 24,
-                  child: Center(child: ReceivedBrushIcon(b, color)),
-                ),
-                title: Text(b.name),
-                value: !off.contains(b.id),
-                onChanged: (v) =>
-                    ref.read(toolsOffProvider.notifier).set(b.id, !v),
-              ),
-            const Divider(),
-            for (final id in otherTools) row(id),
-          ],
-        ),
-      ),
+    return Column(
+      children: [
+        for (final id in penTools) row(id),
+        for (final b in received)
+          SwitchListTile(
+            key: ValueKey(b.id),
+            secondary: SizedBox.square(
+              dimension: 24,
+              child: Center(child: ReceivedBrushIcon(b, color)),
+            ),
+            title: Text(b.name),
+            value: !off.contains(b.id),
+            onChanged: (v) => ref.read(toolsOffProvider.notifier).set(b.id, !v),
+          ),
+        const Divider(),
+        for (final id in otherTools) row(id),
+      ],
     );
   }
 }

@@ -5,7 +5,7 @@ import 'dart:ui' show Offset, Rect;
 import 'eraser.dart' show Pt, eraseTargets;
 import 'note.dart' show isValidSticky, stickyMinSize;
 
-const stickySize = 160.0;
+const stickySize = 120.0;
 const stickyBand = 6.0;
 
 /// The band is dragged this far down from the top, in screen px (never less
@@ -13,19 +13,10 @@ const stickyBand = 6.0;
 const stickyBandHitPx = 12.0;
 const stickyDefaultColor = '#fff3a6';
 
-/// (color name, stored value), in the order shown.
-const stickyColors = [
-  ('yellow', stickyDefaultColor),
-  ('pink', '#ffc9de'),
-  ('blue', '#c5e3ff'),
-  ('green', '#cdf0c4'),
-  ('white', '#ffffff'),
-];
-
 /// Half the side of a corner or ⋯ touch target, in screen px at every zoom.
 const stickyHitPx = 16.0;
 
-enum StickyPart { more, topLeft, topRight, bottomLeft, bottomRight, band, body }
+enum StickyPart { more, bottomRight, band, body }
 
 Rect stickyRect(Map s) => Rect.fromLTWH(
   (s['x'] as num).toDouble(),
@@ -38,7 +29,7 @@ Rect stickyRect(Map s) => Rect.fromLTWH(
 Offset stickyMoreCenter(Rect r) => Offset(r.right - 18, r.top + stickyBand / 2);
 
 /// The topmost well-formed sticky of [elements] at page point [p] and the part
-/// hit; [slack] is [stickyHitPx] in page pt. Within one note: ⋯, corner, band.
+/// hit; [slack] is [stickyHitPx] in page pt. Within one note: ⋯, resize corner, band.
 ({Map<String, dynamic> sticky, StickyPart part})? stickyHit(
   List elements,
   Offset p,
@@ -52,12 +43,6 @@ Offset stickyMoreCenter(Rect r) => Offset(r.right - 18, r.top + stickyBand / 2);
     final r = stickyRect(s);
     final part = near(stickyMoreCenter(r))
         ? StickyPart.more
-        : near(r.topLeft)
-        ? StickyPart.topLeft
-        : near(r.topRight)
-        ? StickyPart.topRight
-        : near(r.bottomLeft)
-        ? StickyPart.bottomLeft
         : near(r.bottomRight)
         ? StickyPart.bottomRight
         : !r.contains(p)
@@ -209,8 +194,8 @@ Rect stickyCreateAt(Offset p, double pageW, double pageH) => Rect.fromLTWH(
   stickySize,
 );
 
-/// [start] after dragging [part] by [d]: the band moves, a corner resizes with
-/// the opposite corner fixed. Kept inside the page, at least 80 x 80.
+/// [start] after dragging [part] by [d]: the band moves, the bottom right corner
+/// resizes with the top left fixed. Kept inside the page, at least 80 x 80.
 Rect stickyDrag(
   Rect start,
   StickyPart part,
@@ -228,22 +213,10 @@ Rect stickyDrag(
     );
   }
   if (part == StickyPart.more || part == StickyPart.body) return start;
-  final left = part == StickyPart.topLeft || part == StickyPart.bottomLeft;
-  final top = part == StickyPart.topLeft || part == StickyPart.topRight;
-  final w = _clamp(
-    start.width + (left ? -d.dx : d.dx),
-    min,
-    left ? start.right : pageW - start.left,
-  );
-  final h = _clamp(
-    start.height + (top ? -d.dy : d.dy),
-    min,
-    top ? start.bottom : pageH - start.top,
-  );
   return Rect.fromLTWH(
-    left ? start.right - w : start.left,
-    top ? start.bottom - h : start.top,
-    w,
-    h,
+    start.left,
+    start.top,
+    _clamp(start.width + d.dx, min, pageW - start.left),
+    _clamp(start.height + d.dy, min, pageH - start.top),
   );
 }

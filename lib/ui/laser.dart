@@ -71,6 +71,7 @@ class LaserTrail extends ChangeNotifier {
           });
   }
 
+  /// From the release to gone: the first half holds, the second fades.
   static const fadeTime = Duration(seconds: 1);
 
   late final AnimationController _fade;
@@ -80,7 +81,7 @@ class LaserTrail extends ChangeNotifier {
   Offset _origin = Offset.zero;
 
   int? get pointer => _pointer;
-  double get opacity => 1 - _fade.value;
+  double get opacity => _fade.value < 0.5 ? 1 : 2 * (1 - _fade.value);
 
   /// [at] and later points are document coordinates; [origin] is the top-left
   /// of the page [pageId].
