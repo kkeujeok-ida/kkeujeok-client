@@ -223,37 +223,61 @@ void main() {
         _card(c, shot['05']!, const ui.Offset(1600, 990), 1440, turn: -2);
       });
 
-      // 4: pen settings, basic and advanced
+      // 4: the pen dialog open over a note, on a tablet
       await slide('4-tools', const ui.Color(0xFFEFEAFB), (c) {
-        _text(c, 'Tune every\nstroke', const ui.Offset(150, 170), 128);
         _text(
           c,
-          '12 kinds of pens and brushes.\nWidth, opacity and color,\nthen go deeper: pressure and\ntilt curves, blend modes,\nyour own tip and texture images.',
-          const ui.Offset(156, 530),
-          48,
+          'Tune every stroke',
+          const ui.Offset(_w / 2, 56),
+          100,
+          center: true,
+        );
+        _text(
+          c,
+          '12 pens and brushes, pressure and tilt curves, blend modes, your own tip images',
+          const ui.Offset(_w / 2, 190),
+          46,
           color: _soft,
           weight: FontWeight.w400,
+          center: true,
         );
-        _chip(c, 'Save & share presets', const ui.Offset(150, 960));
-        _chip(c, 'Brush library', const ui.Offset(150, 1070));
-        _card(
-          c,
-          shot['adv']!,
-          const ui.Offset(1335, 740),
-          692,
-          src: const ui.Rect.fromLTRB(506, 106, 1160, 1408),
-          turn: -2,
-          radius: 40,
+        // the tablet: dark body, thin bezel, camera dot, the screen inside
+        const screen = ui.Rect.fromLTWH(380, 322, 1800, 1012.5);
+        final body = ui.RRect.fromRectAndRadius(
+          screen.inflate(44),
+          const ui.Radius.circular(70),
         );
-        _card(
-          c,
-          shot['adv']!,
-          const ui.Offset(2140, 735),
-          762,
-          src: const ui.Rect.fromLTRB(1164, 106, 1924, 1434),
-          turn: 2,
-          radius: 40,
+        c.drawRRect(
+          body.shift(const ui.Offset(0, 28)),
+          ui.Paint()
+            ..color = const ui.Color(0x45000000)
+            ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 40),
         );
+        c.drawRRect(body, ui.Paint()..color = const ui.Color(0xFF1B1B1F));
+        c.drawRRect(
+          body.deflate(3),
+          ui.Paint()
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = 4
+            ..color = const ui.Color(0xFF4A4A52),
+        );
+        c.drawCircle(
+          ui.Offset(screen.left - 22, screen.center.dy),
+          7,
+          ui.Paint()..color = const ui.Color(0xFF3A3F4B),
+        );
+        final img = shot['adv']!;
+        c.save();
+        c.clipRRect(
+          ui.RRect.fromRectAndRadius(screen, const ui.Radius.circular(26)),
+        );
+        c.drawImageRect(
+          img,
+          ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+          screen,
+          ui.Paint()..filterQuality = ui.FilterQuality.high,
+        );
+        c.restore();
       });
 
       // 5: market
