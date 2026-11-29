@@ -242,6 +242,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                 api: _api,
                 blocked: _blocked,
                 query: _query,
+                onNickname: (n) => setState(() => _nickname = n),
                 // A 401 here goes straight to sign-in, so it cannot loop.
                 onLeave: (e) => e.code == 'unauthorized' ? _fail(e) : _load(),
               )
@@ -270,7 +271,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
           value: () => unawaited(
             Navigator.of(context).push(
               MaterialPageRoute<void>(
-                builder: (_) => const ReceivedItemsScreen(),
+                builder: (_) => ReceivedItemsScreen(api: _api),
               ),
             ),
           ),

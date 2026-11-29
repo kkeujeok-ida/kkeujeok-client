@@ -3164,4 +3164,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get iconErrorNotString => 'The SVG text is missing.';
+
+  @override
+  String get marketReplaceFile => 'Replace file';
+
+  @override
+  String get marketReplaceDone => 'File replaced';
+
+  @override
+  String get marketReplaceUnapplied =>
+      'The file sent earlier was already uploaded. The file you changed was not applied.';
+
+  @override
+  String get marketNewVersion => 'New version';
+
+  @override
+  String get marketUpdate => 'Update';
+
+  @override
+  String get marketUpdating => 'Updating';
+
+  @override
+  String get marketUpdated => 'Updated';
+
+  @override
+  String get marketUpdateFailed => 'Could not update. Try again.';
+
+  @override
+  String get marketComments => 'Comments';
+
+  @override
+  String get marketCommentEmpty => 'No comments yet.';
+
+  @override
+  String get marketCommentLoadFailed => 'Could not load the comments.';
+
+  @override
+  String get marketCommentHint => 'Write a comment';
+
+  @override
+  String get marketCommentReplyHint => 'Write a reply';
+
+  @override
+  String get marketCommentReply => 'Reply';
+
+  @override
+  String get marketCommentUploader => 'Uploader';
+
+  @override
+  String get marketCommentDeleteBody => 'Delete this comment?';
+
+  @override
+  String get marketCommentDeleted => 'This comment was deleted';
+
+  @override
+  String get marketCommentBlocked => 'You are blocked and cannot comment.';
+
+  @override
+  String get marketCommentBad => 'A comment has 1 to 500 characters.';
+
+  @override
+  String get marketCommentRateLimited =>
+      'You are commenting too often. Try again later.';
+
+  @override
+  String get marketCommentNotReceived =>
+      'Only people who received the item can comment.';
+
+  @override
+  String get marketCommentNotOwner => 'Only the uploader can reply.';
 }

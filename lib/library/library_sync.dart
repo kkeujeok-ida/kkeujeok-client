@@ -201,12 +201,21 @@ class LibrarySync {
       sub != null && await allowed() && (await device.read()).sub == sub;
 
   /// A diary's PDF can pass the simple upload's limit.
-  Future<void> _upload(Map<String, Object?> metadata, List<int> bytes) async {
+  Future<void> _upload(
+    Map<String, Object?> metadata,
+    List<int> bytes, {
+    String? fileId,
+  }) async {
     if (bytes.length <= simpleUploadLimit) {
-      await drive.uploadSimple(metadata: metadata, bytes: bytes);
+      await drive.uploadSimple(
+        fileId: fileId,
+        metadata: metadata,
+        bytes: bytes,
+      );
       return;
     }
     final uri = await drive.startResumable(
+      fileId: fileId,
       metadata: metadata,
       size: bytes.length,
     );
@@ -266,13 +275,21 @@ class LibrarySync {
     final version = record['version'] as num;
     if (!found.any((f) => (f['version'] as num) >= version)) {
       if (!await _may(sub) || !await _pending(id)) return false;
+      // An update rewrites the record's file; a PATCH takes no parents.
+      final old = found.isEmpty
+          ? null
+          : marketRecordDuplicates(found)['keep'] as String;
       // An icon pack record can pass the simple upload's limit too.
-      await _upload({
-        'name': '$id.json',
-        'mimeType': 'application/json',
-        'parents': [folder],
-        'appProperties': {'kkeujeokId': kid},
-      }, utf8.encode(jsonEncode(record)));
+      await _upload(
+        {
+          'name': '$id.json',
+          'mimeType': 'application/json',
+          if (old == null) 'parents': [folder],
+          'appProperties': {'kkeujeokId': kid},
+        },
+        utf8.encode(jsonEncode(record)),
+        fileId: old,
+      );
       found = await _records(kid, id);
     }
     if (found.length > 1) {

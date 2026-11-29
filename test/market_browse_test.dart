@@ -79,6 +79,11 @@ void main() {
       }),
       '/v1/products' => _json({'items': <Object>[], 'nextCursor': null}),
       '/v1/products/id-Chalk' => detailAnswer(),
+      '/v1/products/id-Chalk/comments' => _json({
+        'items': <Object>[],
+        'nextCursor': null,
+        'role': 'none',
+      }),
       '/v1/products/id-Chalk/like' => likeAnswer(),
       '/v1/products/id-Chalk/reports' => reportAnswer(),
       '/v1/products/id-Chalk/file' => fileAnswer(),

@@ -9,10 +9,18 @@ import 'upload_dialog.dart' show descriptionFormatter;
 /// Pops `sent`, or the error code that closes the product popup too; null when
 /// cancelled.
 class ReportDialog extends StatefulWidget {
-  const ReportDialog({super.key, required this.api, required this.productId});
+  const ReportDialog({
+    super.key,
+    required this.api,
+    required this.productId,
+    this.commentId,
+  });
 
   final MarketApi api;
   final String productId;
+
+  /// Set: the report is about this comment, not the product.
+  final String? commentId;
 
   @override
   State<ReportDialog> createState() => _ReportDialogState();
@@ -37,7 +45,11 @@ class _ReportDialogState extends State<ReportDialog> {
       _error = null;
     });
     try {
-      await widget.api.report(widget.productId, _reason!, _text.text);
+      if (widget.commentId case final id?) {
+        await widget.api.reportComment(id, _reason!, _text.text);
+      } else {
+        await widget.api.report(widget.productId, _reason!, _text.text);
+      }
       // Closed from outside it still animates: a pop would take another route.
       if (!mounted || ModalRoute.of(context)?.isActive != true) return;
       Navigator.of(context).pop('sent');

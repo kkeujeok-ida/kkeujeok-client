@@ -87,6 +87,55 @@ class MarketProduct {
   }
 }
 
+/// A comment or reply (spec/market.md Comments). [author] and [body] are null
+/// for a deleted comment that still has replies.
+class MarketComment {
+  const MarketComment({
+    required this.id,
+    required this.author,
+    required this.body,
+    required this.mine,
+    required this.byUploader,
+    this.replies = const [],
+  });
+
+  final String id;
+  final String? author, body;
+  final bool mine, byUploader;
+  final List<MarketComment> replies;
+
+  MarketComment withReplies(List<MarketComment> replies) => MarketComment(
+    id: id,
+    author: author,
+    body: body,
+    mine: mine,
+    byUploader: byUploader,
+    replies: replies,
+  );
+
+  static MarketComment parse(Object? json) {
+    if (json case {
+      'commentId': final String id,
+      'author': final String? author,
+      'body': final String? body,
+      'mine': final bool mine,
+      'byUploader': final bool byUploader,
+    }) {
+      final replies = (json as Map)['replies'] ?? const <Object?>[];
+      if (replies is! List) throw const MarketException('server');
+      return MarketComment(
+        id: id,
+        author: author,
+        body: body,
+        mine: mine,
+        byUploader: byUploader,
+        replies: [for (final r in replies) parse(r)],
+      );
+    }
+    throw const MarketException('server');
+  }
+}
+
 /// A product in a list (spec/market.md Card). [photoUrl] is signed.
 class MarketCard {
   const MarketCard({
@@ -224,6 +273,96 @@ class MarketApi {
     if (r.json case {'productId': String _}) return r.status == 200;
     throw const MarketException('server');
   }
+
+  /// `POST .../versions`: a new file for an own product. `existing`: the server
+  /// already had this `uploadId` (200) and changed nothing.
+  Future<({bool existing, MarketProduct product})> newVersion(
+    String productId, {
+    required Map<String, Object?> meta,
+    required ({String name, Uint8List bytes}) file,
+  }) async {
+    final r = await _send(
+      'POST',
+      '/v1/products/$productId/versions',
+      multipart: (uri) => http.MultipartRequest('POST', uri)
+        ..fields['meta'] = jsonEncode(meta)
+        ..files.add(
+          http.MultipartFile.fromBytes('file', file.bytes, filename: file.name),
+        ),
+    );
+    return (existing: r.status == 200, product: MarketProduct.parse(r.json));
+  }
+
+  /// The latest version of each visible product of [ids] (at most 100).
+  Future<Map<String, int>> versions(List<String> ids) async {
+    final j = (await _send(
+      'GET',
+      '/v1/versions',
+      query: {'ids': ids.join(',')},
+    )).json;
+    if (j case {'items': final List<Object?> items}) {
+      final found = <String, int>{};
+      for (final i in items) {
+        if (i case {
+          'productId': final String id,
+          'version': final int version,
+        }) {
+          found[id] = version;
+        } else {
+          throw const MarketException('server');
+        }
+      }
+      return found;
+    }
+    throw const MarketException('server');
+  }
+
+  /// Top-level comments, newest first; `role` is what this user may write.
+  Future<({List<MarketComment> items, String? nextCursor, String role})>
+  comments(String productId, [String? cursor]) async {
+    final j = (await _send(
+      'GET',
+      '/v1/products/$productId/comments',
+      query: cursor == null ? null : {'cursor': cursor},
+    )).json;
+    if (j case {
+      'items': final List<Object?> items,
+      'nextCursor': final String? next,
+      'role': final String role,
+    }) {
+      return (
+        items: [for (final c in items) MarketComment.parse(c)],
+        nextCursor: next,
+        role: role,
+      );
+    }
+    throw const MarketException('server');
+  }
+
+  Future<MarketComment> comment(
+    String productId,
+    String body, [
+    String? parentId,
+  ]) async => MarketComment.parse(
+    (await _send(
+      'POST',
+      '/v1/products/$productId/comments',
+      body: {'body': body, 'parentId': ?parentId},
+    )).json,
+  );
+
+  Future<void> deleteComment(String commentId) =>
+      _send('DELETE', '/v1/comments/$commentId');
+
+  Future<void> reportComment(
+    String commentId,
+    String reason,
+    String description,
+  ) => _send(
+    'POST',
+    '/v1/comments/$commentId/reports',
+    body: {'reason': reason, 'description': description},
+  );
 
   /// Own products, newest first; [cursor] is the previous page's `nextCursor`.
   Future<({List<MarketProduct> items, String? nextCursor})> myProducts([

@@ -366,7 +366,9 @@ void main() {
       await store.add(record(hash, 2));
       await sync.pull();
       expect((await store.read()).records, [record(hash, 2)]);
-      expect(item(env, old.id).trashed, isTrue);
+      // Rewritten in place: still the one file of the product.
+      expect(item(env, old.id).trashed, isFalse);
+      expect(env.drive.byKkeujeokId('item:$_paperId')!.id, old.id);
       await sync.pull();
       expect((await store.read()).records, [record(hash, 2)]);
     });

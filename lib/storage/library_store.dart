@@ -17,6 +17,19 @@ typedef Library = ({
 
 const Library _empty = (records: [], pending: [], removed: []);
 
+/// The keys an update takes from the new file only (spec/market.md "Updating a
+/// received item").
+const _contentKeys = {
+  'assets',
+  'tool',
+  'brush',
+  'icon',
+  'icons',
+  'pageCount',
+  'cover',
+  'papers',
+};
+
 class LibraryStore {
   LibraryStore(this._data);
 
@@ -71,19 +84,33 @@ class LibraryStore {
 
   /// Saves [record] (replacing one of the same product) as not yet uploaded.
   /// Throws when it cannot be written; an unreadable file is not overwritten.
-  Future<void> add(Map<String, Object?> record) => _locked(() async {
-    final l = await _load();
-    final id = record['productId'] as String;
-    await _write((
-      records: [
-        for (final r in l.records)
-          if (r['productId'] != id) r,
-        record,
-      ],
-      pending: [...l.pending.where((p) => p != id), id],
-      removed: [...l.removed.where((p) => p != id)],
-    ));
-  });
+  /// With [update] the stored record is rewritten, keeping its unknown keys,
+  /// and false is returned when it is no longer there.
+  Future<bool> add(Map<String, Object?> record, {bool update = false}) =>
+      _locked(() async {
+        final l = await _load();
+        final id = record['productId'] as String;
+        var next = record;
+        if (update) {
+          final old = l.records.where((r) => r['productId'] == id).firstOrNull;
+          if (old == null) return false;
+          next = {
+            for (final e in old.entries)
+              if (!_contentKeys.contains(e.key)) e.key: e.value,
+            ...record,
+          };
+        }
+        await _write((
+          records: [
+            for (final r in l.records)
+              if (r['productId'] != id) r,
+            next,
+          ],
+          pending: [...l.pending.where((p) => p != id), id],
+          removed: [...l.removed.where((p) => p != id)],
+        ));
+        return true;
+      });
 
   /// Drops the record at once and queues its removal from Drive.
   Future<void> remove(String productId) => _locked(() async {

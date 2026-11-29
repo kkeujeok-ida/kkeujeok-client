@@ -5641,6 +5641,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The SVG text is missing.'**
   String get iconErrorNotString;
+
+  /// No description provided for @marketReplaceFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace file'**
+  String get marketReplaceFile;
+
+  /// No description provided for @marketReplaceDone.
+  ///
+  /// In en, this message translates to:
+  /// **'File replaced'**
+  String get marketReplaceDone;
+
+  /// No description provided for @marketReplaceUnapplied.
+  ///
+  /// In en, this message translates to:
+  /// **'The file sent earlier was already uploaded. The file you changed was not applied.'**
+  String get marketReplaceUnapplied;
+
+  /// No description provided for @marketNewVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'New version'**
+  String get marketNewVersion;
+
+  /// No description provided for @marketUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Update'**
+  String get marketUpdate;
+
+  /// No description provided for @marketUpdating.
+  ///
+  /// In en, this message translates to:
+  /// **'Updating'**
+  String get marketUpdating;
+
+  /// No description provided for @marketUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated'**
+  String get marketUpdated;
+
+  /// No description provided for @marketUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update. Try again.'**
+  String get marketUpdateFailed;
+
+  /// No description provided for @marketComments.
+  ///
+  /// In en, this message translates to:
+  /// **'Comments'**
+  String get marketComments;
+
+  /// No description provided for @marketCommentEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No comments yet.'**
+  String get marketCommentEmpty;
+
+  /// No description provided for @marketCommentLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the comments.'**
+  String get marketCommentLoadFailed;
+
+  /// No description provided for @marketCommentHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a comment'**
+  String get marketCommentHint;
+
+  /// No description provided for @marketCommentReplyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a reply'**
+  String get marketCommentReplyHint;
+
+  /// No description provided for @marketCommentReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get marketCommentReply;
+
+  /// No description provided for @marketCommentUploader.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploader'**
+  String get marketCommentUploader;
+
+  /// No description provided for @marketCommentDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this comment?'**
+  String get marketCommentDeleteBody;
+
+  /// No description provided for @marketCommentDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This comment was deleted'**
+  String get marketCommentDeleted;
+
+  /// No description provided for @marketCommentBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'You are blocked and cannot comment.'**
+  String get marketCommentBlocked;
+
+  /// No description provided for @marketCommentBad.
+  ///
+  /// In en, this message translates to:
+  /// **'A comment has 1 to 500 characters.'**
+  String get marketCommentBad;
+
+  /// No description provided for @marketCommentRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'You are commenting too often. Try again later.'**
+  String get marketCommentRateLimited;
+
+  /// No description provided for @marketCommentNotReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Only people who received the item can comment.'**
+  String get marketCommentNotReceived;
+
+  /// No description provided for @marketCommentNotOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the uploader can reply.'**
+  String get marketCommentNotOwner;
 }
 
 class _AppLocalizationsDelegate

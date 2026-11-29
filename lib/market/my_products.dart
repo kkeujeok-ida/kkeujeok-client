@@ -12,6 +12,7 @@ import '../ui/kk.dart';
 import '../ui/snack.dart';
 import 'api.dart';
 import 'upload_dialog.dart';
+import 'upload_sources.dart' show MarketKind;
 
 const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
 const _cardMinWidth = 224.0; // DESIGN.md market-card.width-min
@@ -22,7 +23,7 @@ const _infoWidth = 380.0; // DESIGN.md market-popup.info-width
 const _leaveCodes = {'unauthorized', 'termsRequired'};
 
 /// How the detail popup closed.
-enum _Closed { edit, deleted, gone, leave }
+enum _Closed { edit, replace, deleted, gone, leave }
 
 /// Grid columns for a content width of [inner].
 int marketColumns(double inner) =>
@@ -303,6 +304,11 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
           _items?.where((p) => p.productId == product.productId).firstOrNull ??
               product,
         );
+      case _Closed.replace:
+        await _replaceFile(
+          _items?.where((p) => p.productId == product.productId).firstOrNull ??
+              product,
+        );
       case _Closed.deleted:
         _drop(product.productId, l.marketMineDeleted);
       case _Closed.gone:
@@ -325,20 +331,47 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
     );
     if (!mounted) return;
     if (result is MarketProduct) {
-      setState(() {
-        _seq++; // a list asked for before the save would bring the old one back
-        _busy = false;
-        _items = [
-          for (final p in _items ?? const <MarketProduct>[])
-            p.productId == result.productId ? result : p,
-        ];
-      });
-      _notify(l.marketMineSaved);
-      unawaited(_loadMe());
+      _saved(result, l.marketMineSaved);
     } else if (result == UploadResult.gone) {
       _drop(product.productId, l.marketErrorNotFound);
     } else if (result == UploadResult.stale) {
       await _load(); // leaves for new terms; reads a new block
+    }
+  }
+
+  void _saved(MarketProduct result, String notice) {
+    setState(() {
+      _seq++; // a list asked for before the save would bring the old one back
+      _busy = false;
+      _items = [
+        for (final p in _items ?? const <MarketProduct>[])
+          p.productId == result.productId ? result : p,
+      ];
+    });
+    _notify(notice);
+    unawaited(_loadMe());
+  }
+
+  Future<void> _replaceFile(MarketProduct product) async {
+    final l = AppLocalizations.of(context);
+    final result = await showDialog<Object>(
+      context: context,
+      builder: (_) => UploadDialog(
+        api: widget.api,
+        replace: product,
+        reload: () => _reloadProduct(product),
+      ),
+    );
+    if (!mounted) return;
+    if (result is MarketProduct) {
+      _saved(result, l.marketReplaceDone);
+    } else if (result == UploadResult.unapplied) {
+      _notify(l.marketReplaceUnapplied);
+      await _load();
+    } else if (result == UploadResult.gone) {
+      _drop(product.productId, l.marketErrorNotFound);
+    } else if (result == UploadResult.stale) {
+      await _load();
     }
   }
 
@@ -582,6 +615,15 @@ class _DetailState extends State<_Detail> {
                   : () => Navigator.of(context).pop(_Closed.edit),
               child: Text(l.marketMineEdit),
             ),
+            // A kind this app does not know has no file to pick.
+            if (MarketKind.values.any((k) => k.name == p.kind))
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: _hit),
+                onPressed: widget.blocked
+                    ? null
+                    : () => Navigator.of(context).pop(_Closed.replace),
+                child: Text(l.marketReplaceFile),
+              ),
             OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: _hit),
               onPressed: _delete,

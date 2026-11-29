@@ -13,8 +13,9 @@ import '../ui/kk.dart';
 import '../ui/providers.dart';
 import '../ui/snack.dart';
 import 'api.dart';
+import 'comments.dart';
 import 'my_products.dart';
-import 'receive.dart';
+import 'received_items.dart';
 import 'report_dialog.dart';
 
 const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
@@ -33,10 +34,14 @@ class MarketBrowse extends StatefulWidget {
     required this.blocked,
     required this.query,
     required this.onLeave,
+    required this.onNickname,
   });
 
   final MarketApi api;
   final bool blocked;
+
+  /// A nickname was set from a comment.
+  final ValueChanged<String> onNickname;
 
   /// The submitted search text; null or blank does not filter.
   final String? query;
@@ -167,6 +172,7 @@ class _MarketBrowseState extends State<MarketBrowse> {
             sort: _sort,
             onMore: (kind, sort) => _select(kind, sort: sort, list: true),
             onLeave: widget.onLeave,
+            onNickname: widget.onNickname,
           ),
         ),
       ],
@@ -207,8 +213,10 @@ class _Results extends StatefulWidget {
     required this.sort,
     required this.onMore,
     required this.onLeave,
+    required this.onNickname,
   });
 
+  final ValueChanged<String> onNickname;
   final MarketApi api;
   final bool blocked, grid;
   final String? kind, query;
@@ -311,7 +319,12 @@ class _ResultsState extends State<_Results> {
                 onTap: () => Navigator.of(context).maybePop(),
               ),
             ),
-            _Detail(api: widget.api, card: card, blocked: widget.blocked),
+            _Detail(
+              api: widget.api,
+              card: card,
+              blocked: widget.blocked,
+              onNickname: widget.onNickname,
+            ),
           ],
         ),
       ),
@@ -563,8 +576,14 @@ class _CardTileState extends State<_CardTile> {
 }
 
 class _Detail extends StatefulWidget {
-  const _Detail({required this.api, required this.card, required this.blocked});
+  const _Detail({
+    required this.api,
+    required this.card,
+    required this.blocked,
+    required this.onNickname,
+  });
 
+  final ValueChanged<String> onNickname;
   final MarketApi api;
   final MarketCard card;
   final bool blocked;
@@ -582,6 +601,9 @@ class _DetailState extends State<_Detail> {
   bool _liking = false;
   bool _broken = false;
   bool _received = false;
+
+  /// Keeps typed comments when the popup changes between its two layouts.
+  final _commentsKey = GlobalKey();
 
   /// Products being received, shared by every popup; true once saved.
   static final _inFlight = <String, Future<bool>>{};
@@ -615,6 +637,9 @@ class _DetailState extends State<_Detail> {
     if (mounted &&
         records.any((r) => r['productId'] == widget.card.productId)) {
       setState(() => _received = true);
+      await ProviderScope.containerOf(context, listen: false)
+          .read(productUpdatesProvider.notifier)
+          .check(widget.api, [widget.card.productId]);
     }
   }
 
@@ -629,23 +654,7 @@ class _DetailState extends State<_Detail> {
     unawaited(_follow(done.future));
     setState(() => _error = null);
     try {
-      final record = await receiveProduct(
-        widget.api,
-        card,
-        assets: container.read(assetStoreProvider),
-        library: container.read(libraryStoreProvider),
-        adoptAccount: container.read(adoptAccountProvider),
-        account: () => container.read(authGatewayProvider).account?.sub,
-      );
-      for (final h in record['assets'] as List) {
-        container.read(assetSyncProvider).markLocal(h as String);
-      }
-      // A brush turned off before a removal elsewhere starts enabled again.
-      if (card.kind == 'brush') {
-        container.read(toolsOffProvider.notifier).set(card.productId, false);
-      }
-      container.invalidate(libraryRecordsProvider);
-      unawaited(container.read(librarySyncProvider).flush());
+      await receiveInto(container, widget.api, card);
       ok = true;
       messenger.showSnackBar(
         appSnackBar(
@@ -806,6 +815,11 @@ class _DetailState extends State<_Detail> {
           if (d.description.isNotEmpty) ...[space, Text(d.description)],
         ],
         space,
+        ProductUpdate(
+          api: widget.api,
+          productId: widget.card.productId,
+          onError: _closes,
+        ),
         Text(l.marketLicense, style: theme.textTheme.bodySmall),
         if (_blocked) ...[space, Text(l.marketLikeBlocked)],
         if (_error case final code?) ...[
@@ -861,6 +875,18 @@ class _DetailState extends State<_Detail> {
             ),
           ],
         ),
+        if (d != null) ...[
+          const SizedBox(height: KkjTokens.spacing5),
+          MarketComments(
+            key: _commentsKey,
+            api: widget.api,
+            productId: widget.card.productId,
+            blocked: _blocked,
+            received: _received,
+            onClose: _closes,
+            onNickname: widget.onNickname,
+          ),
+        ],
       ],
     );
     return MarketPopup(

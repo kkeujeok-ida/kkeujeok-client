@@ -28,7 +28,8 @@ DiaryMarks _marksOf(Object? v) {
 }
 
 /// Saves nothing unless the file passes the SHA-256 and the upload check.
-/// Returns the stored record. Throws [MarketException] (`invalidFile`,
+/// With [update] the record already there is rewritten. Returns the received
+/// record. Throws [MarketException] (`invalidFile`,
 /// `storeFailed` or a request's code).
 Future<Map<String, Object?>> receiveProduct(
   MarketApi api,
@@ -37,6 +38,7 @@ Future<Map<String, Object?>> receiveProduct(
   required LibraryStore library,
   required Future<bool> Function() adoptAccount,
   required String? Function() account,
+  bool update = false,
 }) async {
   // A disconnect or switch during the download must not write the data back.
   final sub = account();
@@ -131,7 +133,9 @@ Future<Map<String, Object?>> receiveProduct(
       await assets.write(b, ext);
     }
     sameAccount();
-    await library.add(record);
+    if (!await library.add(record, update: update)) {
+      throw const MarketException('storeFailed'); // removed meanwhile
+    }
   } on MarketException {
     rethrow;
   } catch (_) {

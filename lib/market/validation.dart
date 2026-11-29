@@ -60,14 +60,18 @@ bool _isControl(int c) =>
     c == 0x2029 ||
     (c >= 0xd800 && c <= 0xdfff);
 
+// A control character that is not a tab or a line break.
+bool _isTextControl(int c) => c != 9 && c != 10 && c != 13 && _isControl(c);
+
 final _nickname = RegExp(r'^[\p{L}\p{Nd}_-]+$', unicode: true);
 const _fillers = {0x115f, 0x1160, 0x3164, 0xffa0};
 
-/// `market.text`: [fn] is `title`, `description` or `nickname`.
+/// `market.text`: [fn] is `title`, `description`, `comment` or `nickname`.
 Map<String, Object?> marketText(String fn, Object? input) {
   final error = switch (fn) {
     'title' => 'badTitle',
     'description' => 'badDescription',
+    'comment' => 'badComment',
     _ => 'badNickname',
   };
   if (input is! String) return _fail(error);
@@ -78,9 +82,11 @@ Map<String, Object?> marketText(String fn, Object? input) {
     final n = value.runes.length;
     ok = n >= 1 && n <= 60 && !value.runes.any(_isControl);
   } else if (fn == 'description') {
-    ok =
-        value.runes.length <= 1000 &&
-        !value.runes.any((c) => c != 9 && c != 10 && c != 13 && _isControl(c));
+    ok = value.runes.length <= 1000 && !value.runes.any(_isTextControl);
+  } else if (fn == 'comment') {
+    value = input.trim();
+    final n = value.runes.length;
+    ok = n >= 1 && n <= 500 && !value.runes.any(_isTextControl);
   } else {
     value = nfcText(input);
     final n = value.runes.length;

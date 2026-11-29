@@ -14,9 +14,160 @@ import '../ui/kk.dart';
 import '../ui/providers.dart';
 import '../ui/received.dart';
 import '../ui/snack.dart';
+import 'api.dart';
 import 'my_products.dart';
+import 'receive.dart';
 
 const _hit = Size(0, KkjTokens.spacingHitMinAndroid);
+
+/// Receives (or with [update] rewrites) [card] and tells the app about it.
+Future<void> receiveInto(
+  ProviderContainer container,
+  MarketApi api,
+  MarketCard card, {
+  bool update = false,
+}) async {
+  final record = await receiveProduct(
+    api,
+    card,
+    assets: container.read(assetStoreProvider),
+    library: container.read(libraryStoreProvider),
+    adoptAccount: container.read(adoptAccountProvider),
+    account: () => container.read(authGatewayProvider).account?.sub,
+    update: update,
+  );
+  for (final h in record['assets'] as List) {
+    container.read(assetSyncProvider).markLocal(h as String);
+  }
+  // A brush turned off before a removal elsewhere starts enabled again.
+  if (!update && card.kind == 'brush') {
+    container.read(toolsOffProvider.notifier).set(card.productId, false);
+  }
+  container.invalidate(libraryRecordsProvider);
+  unawaited(container.read(librarySyncProvider).flush());
+}
+
+/// The server versions answered, and the updates running now.
+typedef ProductUpdates = ({Map<String, int> latest, Set<String> busy});
+
+class ProductUpdatesNotifier extends Notifier<ProductUpdates> {
+  @override
+  ProductUpdates build() => (latest: const {}, busy: const {});
+
+  /// `GET /v1/versions` in chunks of 100. A failure offers nothing.
+  Future<void> check(MarketApi api, List<String> ids) async {
+    state = (
+      latest: {...state.latest}..removeWhere((id, _) => ids.contains(id)),
+      busy: state.busy,
+    );
+    try {
+      for (var i = 0; i < ids.length; i += 100) {
+        final found = await api.versions(ids.skip(i).take(100).toList());
+        if (!ref.mounted) return;
+        state = (latest: {...state.latest, ...found}, busy: state.busy);
+      }
+    } on MarketException catch (_) {}
+  }
+
+  void busy(String id, bool on) => state = (
+    latest: state.latest,
+    busy: on ? {...state.busy, id} : ({...state.busy}..remove(id)),
+  );
+}
+
+final productUpdatesProvider =
+    NotifierProvider<ProductUpdatesNotifier, ProductUpdates>(
+      ProductUpdatesNotifier.new,
+    );
+
+/// The new-version mark and [update] button of a received item; nothing when
+/// the server has no greater version than the record.
+class ProductUpdate extends ConsumerStatefulWidget {
+  const ProductUpdate({
+    super.key,
+    required this.api,
+    required this.productId,
+    this.onError,
+  });
+
+  final MarketApi api;
+  final String productId;
+
+  /// True: the caller handled the error.
+  final bool Function(MarketException)? onError;
+
+  @override
+  ConsumerState<ProductUpdate> createState() => _ProductUpdateState();
+}
+
+class _ProductUpdateState extends ConsumerState<ProductUpdate> {
+  String? _error;
+
+  Future<void> _update() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final updates = container.read(productUpdatesProvider.notifier);
+    final id = widget.productId;
+    setState(() => _error = null);
+    updates.busy(id, true);
+    try {
+      final card = (await widget.api.detail(id)).card;
+      await receiveInto(container, widget.api, card, update: true);
+      messenger.showSnackBar(appSnackBar(content: Text(l.marketUpdated)));
+    } on MarketException catch (e) {
+      final text = switch (e.code) {
+        'offline' => l.marketOffline,
+        'invalidFile' => l.marketReceiveInvalid,
+        'notFound' => l.marketErrorNotFound,
+        'unauthorized' => l.marketSignInAgain,
+        _ => l.marketUpdateFailed,
+      };
+      if (!mounted) {
+        messenger.showSnackBar(appSnackBar(content: Text(text)));
+      } else if (widget.onError?.call(e) != true) {
+        setState(() => _error = text);
+      }
+    } finally {
+      updates.busy(id, false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final updates = ref.watch(productUpdatesProvider);
+    final record = ref
+        .watch(libraryRecordsProvider)
+        .value
+        ?.where((r) => r['productId'] == widget.productId)
+        .firstOrNull;
+    if (record == null ||
+        (updates.latest[widget.productId] ?? 0) <= (record['version'] as num)) {
+      return const SizedBox.shrink();
+    }
+    final busy = updates.busy.contains(widget.productId);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l.marketNewVersion, style: theme.textTheme.labelMedium),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: _hit),
+          onPressed: busy ? null : _update,
+          child: Text(busy ? l.marketUpdating : l.marketUpdate),
+        ),
+        if (_error case final text?)
+          Semantics(
+            liveRegion: true,
+            container: true,
+            child: Text(text, style: TextStyle(color: theme.colorScheme.error)),
+          ),
+        const SizedBox(height: KkjTokens.spacing2),
+      ],
+    );
+  }
+}
 
 /// The paper or cover image; a brush's icon.
 Widget _picture(BuildContext context, Map<String, Object?> record) {
@@ -86,37 +237,81 @@ class _NewNoteButtonState extends ConsumerState<_NewNoteButton> {
   }
 }
 
-class ReceivedItemsScreen extends ConsumerWidget {
-  const ReceivedItemsScreen({super.key});
+class ReceivedItemsScreen extends ConsumerStatefulWidget {
+  const ReceivedItemsScreen({super.key, this.api});
+
+  /// For new versions; without it nothing is asked.
+  final MarketApi? api;
+
+  @override
+  ConsumerState<ReceivedItemsScreen> createState() =>
+      _ReceivedItemsScreenState();
+}
+
+class _ReceivedItemsScreenState extends ConsumerState<ReceivedItemsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_check());
+  }
+
+  /// Runs behind the list: it never waits for the server.
+  Future<void> _check() async {
+    final api = widget.api;
+    if (api == null) return;
+    final records = (await ref.read(libraryStoreProvider).read()).records;
+    if (!mounted || records.isEmpty) return;
+    await ref.read(productUpdatesProvider.notifier).check(api, [
+      for (final r in records) r['productId'] as String,
+    ]);
+  }
 
   Future<void> _open(BuildContext context, Map<String, Object?> record) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context, listen: false);
+    final opened = record;
     final remove = await showDialog<bool>(
       context: context,
-      builder: (dialog) => MarketPopup(
-        title: record['name'] as String,
-        gallery: marketFrame(_picture(dialog, record)),
-        info: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(marketKindName(l, record['kind'] as String)),
-            const SizedBox(height: KkjTokens.spacing4),
-            if (record['kind'] == 'diary') ...[
-              _NewNoteButton(record),
-              const SizedBox(height: KkjTokens.spacing2),
-            ],
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: _hit),
-              onPressed: () async {
-                final navigator = Navigator.of(dialog);
-                if (await _confirm(dialog)) navigator.pop(true);
-              },
-              child: Text(l.marketRemove),
+      // Watched, so that an update shows in the open popup.
+      builder: (_) => Consumer(
+        builder: (dialog, ref, _) {
+          final record =
+              ref
+                  .watch(libraryRecordsProvider)
+                  .value
+                  ?.where((r) => r['productId'] == opened['productId'])
+                  .firstOrNull ??
+              opened;
+          return MarketPopup(
+            title: record['name'] as String,
+            gallery: marketFrame(_picture(dialog, record)),
+            info: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(marketKindName(l, record['kind'] as String)),
+                const SizedBox(height: KkjTokens.spacing4),
+                if (widget.api case final api?)
+                  ProductUpdate(
+                    api: api,
+                    productId: record['productId'] as String,
+                  ),
+                if (record['kind'] == 'diary') ...[
+                  _NewNoteButton(record),
+                  const SizedBox(height: KkjTokens.spacing2),
+                ],
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: _hit),
+                  onPressed: () async {
+                    final navigator = Navigator.of(dialog);
+                    if (await _confirm(dialog)) navigator.pop(true);
+                  },
+                  child: Text(l.marketRemove),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
     if (remove != true) return;
@@ -162,7 +357,7 @@ class ReceivedItemsScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final records = ref.watch(libraryRecordsProvider).value;
     return Scaffold(
@@ -211,8 +406,7 @@ class ReceivedItemsScreen extends ConsumerWidget {
     final name = record['name'] as String;
     final kind = marketKindName(l, record['kind'] as String);
     void open() => unawaited(_open(context, record));
-    return Semantics(
-      key: ValueKey(record['productId']),
+    final tile = Semantics(
       button: true,
       container: true,
       excludeSemantics: true,
@@ -241,6 +435,15 @@ class ReceivedItemsScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+    return Column(
+      key: ValueKey(record['productId']),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        tile,
+        if (widget.api case final api?)
+          ProductUpdate(api: api, productId: record['productId'] as String),
+      ],
     );
   }
 }

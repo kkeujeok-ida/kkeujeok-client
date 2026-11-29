@@ -3025,4 +3025,70 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get iconErrorNotString => 'SVG 내용이 없습니다.';
+
+  @override
+  String get marketReplaceFile => '파일 바꾸기';
+
+  @override
+  String get marketReplaceDone => '파일을 바꿨어요';
+
+  @override
+  String get marketReplaceUnapplied => '이전에 보낸 파일이 이미 올라갔어요. 바꾼 파일은 반영되지 않았어요.';
+
+  @override
+  String get marketNewVersion => '새 버전';
+
+  @override
+  String get marketUpdate => '업데이트';
+
+  @override
+  String get marketUpdating => '업데이트하는 중이에요';
+
+  @override
+  String get marketUpdated => '업데이트했어요';
+
+  @override
+  String get marketUpdateFailed => '업데이트하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get marketComments => '댓글';
+
+  @override
+  String get marketCommentEmpty => '아직 댓글이 없어요.';
+
+  @override
+  String get marketCommentLoadFailed => '댓글을 불러오지 못했어요.';
+
+  @override
+  String get marketCommentHint => '댓글 쓰기';
+
+  @override
+  String get marketCommentReplyHint => '답글 쓰기';
+
+  @override
+  String get marketCommentReply => '답글';
+
+  @override
+  String get marketCommentUploader => '올린 사람';
+
+  @override
+  String get marketCommentDeleteBody => '이 댓글을 삭제할까요?';
+
+  @override
+  String get marketCommentDeleted => '삭제된 댓글이에요';
+
+  @override
+  String get marketCommentBlocked => '차단되어 댓글을 쓸 수 없어요.';
+
+  @override
+  String get marketCommentBad => '댓글은 1~500자예요.';
+
+  @override
+  String get marketCommentRateLimited => '댓글을 너무 자주 썼어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get marketCommentNotReceived => '받은 상품에만 댓글을 쓸 수 있어요.';
+
+  @override
+  String get marketCommentNotOwner => '올린 사람만 답글을 쓸 수 있어요.';
 }
