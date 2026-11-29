@@ -7,8 +7,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'handwriting.dart' show isKorean, outDir;
 import 'store_pages_test.dart' show loadFonts;
+
+// Korean listing: same (English) screens, Korean captions only.
+// Run with --dart-define=KO=true.
+const isKorean = bool.fromEnvironment('KO');
 
 const _w = 2560.0, _h = 1440.0;
 const _ink = ui.Color(0xFF232327), _soft = ui.Color(0xFF6B6A66);
@@ -112,11 +115,135 @@ void _chip(ui.Canvas c, String label, ui.Offset at) {
   p.paint(c, at + const ui.Offset(28, 15));
 }
 
+/// A generic tablet showing [img] on [screen].
+void _tablet(ui.Canvas c, ui.Image img, ui.Rect screen) {
+  final k = screen.width / 1800;
+  final body = ui.RRect.fromRectAndRadius(
+    screen.inflate(44 * k),
+    ui.Radius.circular(70 * k),
+  );
+  c.drawRRect(
+    body.shift(ui.Offset(0, 28 * k)),
+    ui.Paint()
+      ..color = const ui.Color(0x45000000)
+      ..maskFilter = ui.MaskFilter.blur(ui.BlurStyle.normal, 40 * k),
+  );
+  c.drawRRect(body, ui.Paint()..color = const ui.Color(0xFF1B1B1F));
+  c.drawRRect(
+    body.deflate(3),
+    ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..color = const ui.Color(0xFF4A4A52),
+  );
+  c.drawCircle(
+    ui.Offset(screen.left - 22 * k, screen.center.dy),
+    7 * k,
+    ui.Paint()..color = const ui.Color(0xFF3A3F4B),
+  );
+  c.save();
+  c.clipRRect(ui.RRect.fromRectAndRadius(screen, ui.Radius.circular(26 * k)));
+  c.drawImageRect(
+    img,
+    ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+    screen,
+    ui.Paint()..filterQuality = ui.FilterQuality.high,
+  );
+  c.restore();
+}
+
+/// A plain browser window of [width] at [at] showing [img]; no address.
+void _browser(ui.Canvas c, ui.Image img, ui.Offset at, double width) {
+  const bar = 76.0;
+  final page = ui.Rect.fromLTWH(
+    at.dx,
+    at.dy + bar,
+    width,
+    width * img.height / img.width,
+  );
+  final win = ui.RRect.fromRectAndRadius(
+    ui.Rect.fromLTRB(at.dx, at.dy, page.right, page.bottom),
+    const ui.Radius.circular(26),
+  );
+  c.drawRRect(
+    win.shift(const ui.Offset(0, 24)),
+    ui.Paint()
+      ..color = const ui.Color(0x38000000)
+      ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 34),
+  );
+  c.save();
+  c.clipRRect(win);
+  c.drawRect(win.outerRect, ui.Paint()..color = const ui.Color(0xFFE9E9EC));
+  for (final (i, color) in const [0xFFFF5F57, 0xFFFEBC2E, 0xFF28C840].indexed) {
+    c.drawCircle(
+      at + ui.Offset(42.0 + i * 42, bar / 2),
+      13,
+      ui.Paint()..color = ui.Color(color),
+    );
+  }
+  c.drawRRect(
+    ui.RRect.fromRectAndRadius(
+      ui.Rect.fromLTWH(at.dx + width * .3, at.dy + 16, width * .4, bar - 32),
+      const ui.Radius.circular(22),
+    ),
+    ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+  );
+  _text(
+    c,
+    'Kkeujeok Web',
+    at + ui.Offset(width / 2, 23),
+    26,
+    color: _soft,
+    weight: FontWeight.w400,
+    center: true,
+  );
+  c.drawImageRect(
+    img,
+    ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+    page,
+    ui.Paint()..filterQuality = ui.FilterQuality.high,
+  );
+  c.restore();
+}
+
+/// A round badge with two chasing arrows.
+void _sync(ui.Canvas c, ui.Offset at) {
+  c.drawCircle(
+    at + const ui.Offset(0, 14),
+    112,
+    ui.Paint()
+      ..color = const ui.Color(0x40000000)
+      ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 24),
+  );
+  c.drawCircle(at, 112, ui.Paint()..color = _yellow);
+  final pen = ui.Paint()
+    ..style = ui.PaintingStyle.stroke
+    ..strokeWidth = 17
+    ..strokeCap = ui.StrokeCap.round
+    ..color = _ink;
+  final box = ui.Rect.fromCircle(center: at, radius: 56);
+  for (final start in const [-math.pi * .92, math.pi * .08]) {
+    const sweep = math.pi * .72;
+    c.drawArc(box, start, sweep, false, pen);
+    final end = start + sweep;
+    final tip = at + ui.Offset(math.cos(end), math.sin(end)) * 56;
+    final dir = end + math.pi / 2; // clockwise tangent
+    for (final side in const [2.45, -2.45]) {
+      c.drawLine(
+        tip,
+        tip + ui.Offset(math.cos(dir + side), math.sin(dir + side)) * 32,
+        pen,
+      );
+    }
+  }
+}
+
 void main() {
   testWidgets('slides', (t) async {
     await t.runAsync(() async {
       await loadFonts();
-      const dir = outDir;
+      const dir = '../store_assets';
+      const out = isKorean ? '$dir/ko/slides' : '$dir/slides';
       final shot = <String, ui.Image>{
         for (final n in [
           '01-lecture-biology',
@@ -130,6 +257,7 @@ void main() {
         ])
           n.substring(0, 2): await _load('$dir/$n.png'),
         'adv': await _load('$dir/raw-advanced.png'),
+        'web': await _load('$dir/raw-web.png'),
         'logo': await _load('../assets_raw/kkeujeok_logo.png'),
       };
       // The note page only, without the editor toolbar.
@@ -147,7 +275,7 @@ void main() {
         draw(c);
         final img = await rec.endRecording().toImage(_w.toInt(), _h.toInt());
         final png = await img.toByteData(format: ui.ImageByteFormat.png);
-        File('$dir/slides/$name.png')
+        File('$out/$name.png')
           ..parent.createSync(recursive: true)
           ..writeAsBytesSync(png!.buffer.asUint8List());
       }
@@ -265,43 +393,11 @@ void main() {
           weight: FontWeight.w400,
           center: true,
         );
-        // the tablet: dark body, thin bezel, camera dot, the screen inside
-        const screen = ui.Rect.fromLTWH(380, 322, 1800, 1012.5);
-        final body = ui.RRect.fromRectAndRadius(
-          screen.inflate(44),
-          const ui.Radius.circular(70),
+        _tablet(
+          c,
+          shot['adv']!,
+          const ui.Rect.fromLTWH(380, 322, 1800, 1012.5),
         );
-        c.drawRRect(
-          body.shift(const ui.Offset(0, 28)),
-          ui.Paint()
-            ..color = const ui.Color(0x45000000)
-            ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 40),
-        );
-        c.drawRRect(body, ui.Paint()..color = const ui.Color(0xFF1B1B1F));
-        c.drawRRect(
-          body.deflate(3),
-          ui.Paint()
-            ..style = ui.PaintingStyle.stroke
-            ..strokeWidth = 4
-            ..color = const ui.Color(0xFF4A4A52),
-        );
-        c.drawCircle(
-          ui.Offset(screen.left - 22, screen.center.dy),
-          7,
-          ui.Paint()..color = const ui.Color(0xFF3A3F4B),
-        );
-        final img = shot['adv']!;
-        c.save();
-        c.clipRRect(
-          ui.RRect.fromRectAndRadius(screen, const ui.Radius.circular(26)),
-        );
-        c.drawImageRect(
-          img,
-          ui.Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
-          screen,
-          ui.Paint()..filterQuality = ui.FilterQuality.high,
-        );
-        c.restore();
       });
 
       // 5: market
@@ -328,6 +424,29 @@ void main() {
         );
         _card(c, shot['08']!, const ui.Offset(2130, 1180), 900, turn: 7);
         _card(c, shot['09']!, const ui.Offset(1700, 660), 1660, turn: -3);
+      });
+
+      // 6: sync and the web client
+      await slide('6-sync', const ui.Color(0xFFE6F4F8), (c) {
+        _text(
+          c,
+          isKorean ? '태블릿에서 쓰고, 웹에서 이어서' : 'Write here, continue there',
+          const ui.Offset(_w / 2, 60),
+          104,
+          center: true,
+        );
+        _text(
+          c,
+          isKorean ? '내 Google 드라이브로 동기화. 웹 브라우저에서도 설치 없이 쓸 수 있어요.' : 'Synced through your own Google Drive, and it runs in your web browser too',
+          const ui.Offset(_w / 2, 198),
+          48,
+          color: _soft,
+          weight: FontWeight.w400,
+          center: true,
+        );
+        _browser(c, shot['web']!, const ui.Offset(940, 330), 1500);
+        _tablet(c, shot['01']!, const ui.Rect.fromLTWH(160, 710, 1100, 618.75));
+        _sync(c, const ui.Offset(840, 540));
       });
     });
   });

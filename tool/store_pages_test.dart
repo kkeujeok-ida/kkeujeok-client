@@ -45,13 +45,13 @@ Future<void> loadFonts() async {
 void main() {
   // (page, note title, open the pen dialog: saved as 07-pen-settings)
   for (final (build, title, popover) in <(Pg Function(), String, bool)>[
-    (lecture1, isKorean ? '생명과학 3주차' : 'Bio week 3', false),
-    (lecture2, isKorean ? '수학 5강' : 'Calculus', false),
-    (meeting1, isKorean ? '스프린트 회의' : 'Sprint sync', false),
-    (meeting2, isKorean ? '기획 워크숍' : 'Workshop', false),
-    (diary1, isKorean ? '11월 다이어리' : 'November', false),
-    (diary2, isKorean ? '강릉 여행' : 'Sea trip', false),
-    (meeting1, isKorean ? '도구 설정' : 'Pen setup', true),
+    (lecture1, 'Bio week 3', false),
+    (lecture2, 'Calculus', false),
+    (meeting1, 'Sprint sync', false),
+    (meeting2, 'Workshop', false),
+    (diary1, 'November', false),
+    (diary2, 'Sea trip', false),
+    (meeting1, 'Pen setup', true),
   ]) {
     testWidgets(title, (t) async {
       WidgetsApp.debugAllowBannerOverride = false;
@@ -96,7 +96,7 @@ void main() {
       await pumpApp(
         t,
         noteData: NoteData(() async => docs),
-        device: const [ui.Locale(isKorean ? 'ko' : 'en')],
+        device: const [ui.Locale('en', 'US')],
         prefs: {'hintDone.penEdit': true},
         overrides: [hintStoreProvider.overrideWithValue(hints)],
       );
@@ -117,8 +117,8 @@ void main() {
           const ui.Rect.fromLTWH(0, 0, 2560, 1440),
         );
         final png = await img.toByteData(format: ui.ImageByteFormat.png);
-        Directory(outDir).createSync(recursive: true);
-        File('$outDir/${popover ? '07-pen-settings' : page.name}.png')
+        Directory('../store_assets').createSync(recursive: true);
+        File('../store_assets/${popover ? '07-pen-settings' : page.name}.png')
             .writeAsBytesSync(png!.buffer.asUint8List());
       });
       WidgetsApp.debugAllowBannerOverride = true;

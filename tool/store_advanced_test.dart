@@ -14,7 +14,6 @@ import 'package:kkeujeok/ui/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../test/shell_test.dart' show pumpApp;
-import 'handwriting.dart';
 import 'pages.dart';
 import 'store_pages_test.dart' show loadFonts;
 
@@ -27,7 +26,7 @@ void main() {
     final note = Note.trusted({
       'formatVersion': supportedFormatVersion,
       'noteId': _id,
-      'meta': {'title': isKorean ? '스프린트 회의' : 'Sprint sync'},
+      'meta': {'title': 'Sprint sync'},
       'metaRev': _id,
       'metaSeq': 1,
       'orderRev': _id,
@@ -62,18 +61,17 @@ void main() {
     await pumpApp(
       t,
       noteData: NoteData(() async => docs),
-      device: const [ui.Locale(isKorean ? 'ko' : 'en')],
       prefs: {'hintDone.penEdit': true},
       overrides: [hintStoreProvider.overrideWithValue(hints)],
     );
     t.view.physicalSize = const ui.Size(2560, 1440);
     t.view.devicePixelRatio = 2;
     await settle();
-    await t.tap(find.text(isKorean ? '스프린트 회의' : 'Sprint sync'));
+    await t.tap(find.text('Sprint sync'));
     await settle();
     await t.tapAt(const ui.Offset(420, 29));
     await settle();
-    await t.tap(find.text(isKorean ? '고급 브러시 설정' : 'Advanced brush settings'));
+    await t.tap(find.text('Advanced brush settings'));
     await settle();
     // turn the four curves on (screenshot px / 2 = dp)
     for (final at in const [
@@ -89,7 +87,7 @@ void main() {
       final layer = t.binding.renderViews.first.debugLayer! as OffsetLayer;
       final img = await layer.toImage(const ui.Rect.fromLTWH(0, 0, 2560, 1440));
       final png = await img.toByteData(format: ui.ImageByteFormat.png);
-      File('$outDir/raw-advanced.png')
+      File('../store_assets/raw-advanced.png')
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(png!.buffer.asUint8List());
     });
