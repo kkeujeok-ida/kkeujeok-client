@@ -16,7 +16,11 @@ class FolderSidebarSection extends ConsumerStatefulWidget {
     super.key,
     this.onSelected,
     this.hideSelection = false,
+    this.onMarket,
   });
+
+  /// The market entry, shown between the favorites and the top level.
+  final VoidCallback? onMarket;
 
   /// The trash is shown: no folder row carries the selection mark.
   final bool hideSelection;
@@ -124,6 +128,26 @@ class _SectionState extends ConsumerState<FolderSidebarSection> {
             ],
           ),
         ),
+        if (widget.onMarket case final open?)
+          _RowFrame(
+            depth: 0,
+            selected: false,
+            label: l10n.market,
+            onTap: open,
+            child: Row(
+              children: [
+                const SizedBox(width: KkjTokens.spacingHitMinAndroid),
+                Icon(
+                  Icons.storefront_outlined,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: KkjTokens.spacing3),
+                Expanded(
+                  child: Text(l10n.market, style: theme.textTheme.bodyMedium),
+                ),
+              ],
+            ),
+          ),
         _RowFrame(
           depth: 0,
           selected: cur == 'root',

@@ -2843,7 +2843,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get marketSignInAgain => 'Please sign in again.';
 
   @override
-  String get marketMine => 'My products';
+  String get marketDraftSave => 'Save draft';
+
+  @override
+  String get marketDraftSaved => 'Draft saved on this device.';
+
+  @override
+  String get marketDraftRestored => 'Restored your saved draft.';
+
+  @override
+  String get marketDraftClear => 'Start over';
+
+  @override
+  String get marketDraftFailed => 'Could not save the draft.';
+
+  @override
+  String get marketMine => 'My assets';
 
   @override
   String get marketMineEmpty => 'You have not uploaded anything yet.';

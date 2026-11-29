@@ -5066,10 +5066,40 @@ abstract class AppLocalizations {
   /// **'Please sign in again.'**
   String get marketSignInAgain;
 
+  /// No description provided for @marketDraftSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save draft'**
+  String get marketDraftSave;
+
+  /// No description provided for @marketDraftSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft saved on this device.'**
+  String get marketDraftSaved;
+
+  /// No description provided for @marketDraftRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored your saved draft.'**
+  String get marketDraftRestored;
+
+  /// No description provided for @marketDraftClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over'**
+  String get marketDraftClear;
+
+  /// No description provided for @marketDraftFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the draft.'**
+  String get marketDraftFailed;
+
   /// No description provided for @marketMine.
   ///
   /// In en, this message translates to:
-  /// **'My products'**
+  /// **'My assets'**
   String get marketMine;
 
   /// No description provided for @marketMineEmpty.

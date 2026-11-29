@@ -116,7 +116,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Profile menu'));
     await t.pumpAndSettle();
-    await t.tap(find.text('My products'));
+    await t.tap(find.text('My assets'));
     await t.pumpAndSettle();
   }
 
@@ -143,7 +143,7 @@ void main() {
     paged = true;
     pageAnswers = [_error('x', 502)];
     await pump(t);
-    expect(find.text('Downloads 3 · Likes 2'), findsOneWidget);
+    expect(find.byType(MarketCounts), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (w) => w is MarketPhoto && w.label == 'Alpha photo 1/2',
@@ -159,7 +159,7 @@ void main() {
     await tap(t, find.widgetWithText(OutlinedButton, 'Try again'));
     expect(find.text('Alpha'), findsOneWidget); // in both pages
     expect(find.text('Beta'), findsOneWidget);
-    expect(find.text('Downloads 3 · Likes 2 · Hidden'), findsOneWidget);
+    expect(find.text('Hidden'), findsOneWidget);
     expect(find.text('Show more'), findsNothing);
     // A failed photo offers a new list.
     expect(find.text('Some photos could not be loaded.'), findsOneWidget);

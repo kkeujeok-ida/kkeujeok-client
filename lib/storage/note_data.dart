@@ -10,6 +10,8 @@ const noteDataDirName = 'notes';
 /// Where the app documents directory is; injected so tests use a temp dir.
 typedef DocumentsDir = Future<Directory> Function();
 
+const marketDraftDirName = 'market_draft';
+
 class NoteData {
   NoteData([DocumentsDir documents = getApplicationDocumentsDirectory])
     : _documents = documents;
@@ -26,10 +28,18 @@ class NoteData {
     return Directory('${root.path}${Platform.pathSeparator}$noteDataDirName');
   }
 
-  /// Deletes the note data directory and the asset cache beside it. Nothing
-  /// stored yet is not an error.
+  /// Deletes the note data directory, the asset cache beside it and the market
+  /// upload drafts. Nothing stored yet is not an error.
   Future<void> clear() async {
     final root = await _documents();
+    final drafts = Directory(
+      '${root.path}${Platform.pathSeparator}$marketDraftDirName',
+    );
+    try {
+      if (await drafts.exists()) await drafts.delete(recursive: true);
+    } on PathNotFoundException {
+      // already gone
+    }
     final assets = Directory('${root.path}${Platform.pathSeparator}assets');
     try {
       if (await assets.exists()) await assets.delete(recursive: true);

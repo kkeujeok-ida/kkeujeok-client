@@ -211,12 +211,8 @@ class _Sidebar extends StatelessWidget {
               child: FolderSidebarSection(
                 onSelected: onFolderSelected,
                 hideSelection: trashOpen,
+                onMarket: onMarket,
               ),
-            ),
-            _SidebarItem(
-              icon: Icons.storefront_outlined,
-              label: l10n.market,
-              onTap: onMarket,
             ),
             _SidebarItem(
               icon: Icons.delete_outline,

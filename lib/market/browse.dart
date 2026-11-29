@@ -752,12 +752,7 @@ class _DetailState extends State<_Detail> {
         ),
         if (d != null) ...[
           space,
-          Text(
-            [
-              l.marketMineLikes(_likes),
-              l.marketMineDownloads(c.downloads),
-            ].join(' · '),
-          ),
+          MarketCounts(downloads: c.downloads, likes: _likes),
           if (d.description.isNotEmpty) ...[space, Text(d.description)],
         ],
         space,

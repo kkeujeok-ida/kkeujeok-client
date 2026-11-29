@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:kkeujeok/l10n/app_localizations.dart';
+import 'package:kkeujeok/market/draft.dart';
 import 'package:kkeujeok/market/api.dart';
 import 'package:kkeujeok/market/market_screen.dart';
 import 'package:kkeujeok/market/upload_photos.dart';
@@ -129,6 +130,32 @@ void main() {
     for (final b in bodies)
       RegExp(r'"productId":"([^"]+)"').firstMatch(b)!.group(1),
   };
+
+  test('a draft is kept per account and a logout removes it', () async {
+    final dir = Directory.systemTemp.createTempSync('kkj-draft-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final data = NoteData(() async => dir);
+    final store = MarketDraftStore(data.rootDir);
+    await store.write(
+      'a',
+      UploadDraft(
+        productId: 'p1',
+        kind: MarketKind.cover,
+        choice: 'file',
+        file: (name: 'a.png', bytes: _png),
+        title: 'T',
+        description: 'd',
+        photos: [(id: 'x', bytes: _png)],
+      ),
+    );
+    final d = (await store.read('a'))!;
+    expect((d.productId, d.kind, d.title), ('p1', MarketKind.cover, 'T'));
+    expect(d.file!.bytes, _png);
+    expect(d.photos.single.bytes, _png);
+    expect(await store.read('b'), isNull);
+    await data.clear();
+    expect(await store.read('a'), isNull);
+  });
 
   test('a big photo is shrunk, a small one kept, junk refused', () {
     final big = img.encodeJpg(_noise(1600, 1200), quality: 100);

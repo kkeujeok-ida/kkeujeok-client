@@ -17,6 +17,7 @@ import '../storage/user_assets.dart';
 import '../ui/custom_assets.dart';
 import '../ui/providers.dart';
 import 'api.dart';
+import 'draft.dart';
 import 'my_products.dart' show MarketPhoto;
 import 'upload_photos.dart';
 import 'upload_sources.dart';
@@ -143,6 +144,106 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
   bool _stale = false;
   ({String code, String? field})? _error;
 
+  late final _drafts = MarketDraftStore(ref.read(noteDataProvider).rootDir);
+  late final _account = ref.read(authGatewayProvider).account?.sub ?? '';
+
+  /// What the stored draft holds, to tell whether anything changed since.
+  List<Object?>? _saved;
+
+  /// What to say about the draft: `saved`, `restored` or `failed`.
+  String? _draftNote;
+
+  /// Something was entered: a draft read late must not cover it.
+  bool _touched = false;
+
+  List<Object?> get _snapshot => [
+    _kind,
+    _choice,
+    _item?.file?.bytes,
+    _title.text,
+    _description.text,
+    for (final p in _photos) p.id,
+  ];
+
+  bool get _entered =>
+      _choice.isNotEmpty ||
+      _title.text.isNotEmpty ||
+      _description.text.isNotEmpty ||
+      _photos.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.edit == null) unawaited(_restore());
+  }
+
+  Future<void> _restore() async {
+    final d = await _drafts.read(_account);
+    if (d == null || !mounted || _touched) return;
+    setState(() {
+      _productId = d.productId;
+      _kind = d.kind;
+      _choice = d.choice;
+      final file = d.file;
+      _item = file == null ? null : (file: file, error: null, reason: null);
+      _title.text = d.title;
+      _description.text = d.description;
+      _photos
+        ..clear()
+        ..addAll([for (final p in d.photos) (id: p.id, bytes: p.bytes)]);
+      _saved = _snapshot;
+      _draftNote = 'restored';
+    });
+  }
+
+  Future<void> _saveDraft() async {
+    _touched = true;
+    final now = _snapshot;
+    var note = 'saved';
+    try {
+      await _drafts.write(
+        _account,
+        UploadDraft(
+          productId: _productId,
+          kind: _kind,
+          choice: _choice,
+          file: _item?.file,
+          title: _title.text,
+          description: _description.text,
+          photos: [
+            for (final p in _photos)
+              if (p.bytes case final bytes?) (id: p.id, bytes: bytes),
+          ],
+        ),
+      );
+    } catch (_) {
+      note = 'failed';
+    }
+    if (!mounted) return;
+    setState(() {
+      if (note == 'saved') _saved = now;
+      _draftNote = note;
+    });
+  }
+
+  void _clearDraft() {
+    unawaited(_drafts.delete(_account));
+    _edit(() {
+      _pick++;
+      _productId = newId();
+      _firstSent = null;
+      _choice = '';
+      _item = null;
+      _title.clear();
+      _description.clear();
+      _photos.clear();
+      _photoError = null;
+      _rights = false;
+      _saved = null;
+      _draftNote = null;
+    });
+  }
+
   @override
   void dispose() {
     _title.dispose();
@@ -162,12 +263,11 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
           _photosChanged ||
           _shrinking > 0,
     null =>
-      _choice.isNotEmpty ||
-          _title.text.isNotEmpty ||
-          _description.text.isNotEmpty ||
-          _photos.isNotEmpty ||
-          _shrinking > 0 ||
-          _rights,
+      !(_saved != null &&
+              !_rights &&
+              _shrinking == 0 &&
+              listEquals(_saved, _snapshot)) &&
+          (_entered || _shrinking > 0 || _rights),
   };
 
   bool get _ready =>
@@ -177,6 +277,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
       (widget.edit != null ? _dirty : _item?.file != null && _rights);
 
   void _edit(VoidCallback change) => setState(() {
+    _touched = true;
     change();
     _error = null;
   });
@@ -335,6 +436,7 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
         file: file,
         photos: [for (final p in _photos) p.bytes!],
       );
+      unawaited(_drafts.delete(_account));
       if (!mounted || !route.isActive) return;
       navigator.popUntil((r) => r == route); // an open "close?" goes too
       navigator.pop(
@@ -736,21 +838,45 @@ class _UploadDialogState extends ConsumerState<UploadDialog> {
                   live(busyText),
                   LinearProgressIndicator(semanticsLabel: busyText),
                 ],
+                if (edit == null)
+                  if (_draftNote case final note?)
+                    live(switch (note) {
+                      'saved' => l.marketDraftSaved,
+                      'restored' => l.marketDraftRestored,
+                      _ => l.marketDraftFailed,
+                    }),
                 const SizedBox(height: KkjTokens.spacing3),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(
-                        0,
-                        KkjTokens.spacingHitMinAndroid,
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: KkjTokens.spacing2,
+                  children: [
+                    if (edit == null) ...[
+                      if (_saved != null)
+                        TextButton(
+                          onPressed: _busy ? null : _clearDraft,
+                          child: Text(l.marketDraftClear),
+                        ),
+                      TextButton(
+                        onPressed: _entered && _shrinking == 0 && !_busy
+                            ? _saveDraft
+                            : null,
+                        child: Text(l.marketDraftSave),
+                      ),
+                    ],
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(
+                          0,
+                          KkjTokens.spacingHitMinAndroid,
+                        ),
+                      ),
+                      onPressed: _ready && !_busy ? _publish : null,
+                      child: Text(
+                        edit != null ? l.marketSave : l.marketUploadPublish,
                       ),
                     ),
-                    onPressed: _ready && !_busy ? _publish : null,
-                    child: Text(
-                      edit != null ? l.marketSave : l.marketUploadPublish,
-                    ),
-                  ),
+                  ],
                 ),
               ],
             ),

@@ -94,6 +94,52 @@ List<String> _counts(AppLocalizations l, MarketProduct p) => [
   if (p.hidden) l.marketMineHidden,
 ];
 
+/// Download and like counts as icons with numbers; the words are what a
+/// screen reader says.
+class MarketCounts extends StatelessWidget {
+  const MarketCounts({
+    super.key,
+    required this.downloads,
+    required this.likes,
+    this.hidden = false,
+    this.style,
+  });
+
+  final int downloads, likes;
+  final bool hidden;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final text = style ?? DefaultTextStyle.of(context).style;
+    Widget one(IconData icon, String label, int n) => Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: KkjTokens.spacing1,
+        children: [
+          Icon(icon, size: 16, color: text.color),
+          Text('$n', style: text),
+        ],
+      ),
+    );
+    return Wrap(
+      spacing: KkjTokens.spacing3,
+      children: [
+        one(
+          Icons.download_outlined,
+          l.marketMineDownloads(downloads),
+          downloads,
+        ),
+        one(Icons.favorite_border, l.marketMineLikes(likes), likes),
+        if (hidden) Text(l.marketMineHidden, style: text),
+      ],
+    );
+  }
+}
+
 String marketKindName(AppLocalizations l, String kind) => switch (kind) {
   'brush' => l.marketUploadKindBrush,
   'paper' => l.marketUploadKindPaper,
@@ -435,8 +481,10 @@ class _MyProductsScreenState extends State<MyProductsScreen> {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelMedium,
             ),
-            Text(
-              counts.join(' · '),
+            MarketCounts(
+              downloads: p.downloads,
+              likes: p.likes,
+              hidden: p.hidden,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: Kk.colorInkSecondary,
               ),
@@ -511,7 +559,7 @@ class _DetailState extends State<_Detail> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(marketKindName(l, p.kind)),
-        Text(_counts(l, p).join(' · ')),
+        MarketCounts(downloads: p.downloads, likes: p.likes, hidden: p.hidden),
         if (p.description.isNotEmpty) ...[
           const SizedBox(height: KkjTokens.spacing3),
           Text(p.description),

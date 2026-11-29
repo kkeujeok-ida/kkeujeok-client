@@ -2717,7 +2717,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get marketSignInAgain => '다시 로그인해 주세요.';
 
   @override
-  String get marketMine => '내 상품';
+  String get marketDraftSave => '임시저장';
+
+  @override
+  String get marketDraftSaved => '임시저장했어요. 이 기기에만 남아요.';
+
+  @override
+  String get marketDraftRestored => '임시저장한 내용을 불러왔어요.';
+
+  @override
+  String get marketDraftClear => '비우기';
+
+  @override
+  String get marketDraftFailed => '임시저장하지 못했어요.';
+
+  @override
+  String get marketMine => '내 에셋';
 
   @override
   String get marketMineEmpty => '아직 올린 상품이 없어요.';

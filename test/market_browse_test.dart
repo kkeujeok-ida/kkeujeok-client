@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:kkeujeok/l10n/app_localizations.dart';
 import 'package:kkeujeok/market/api.dart';
 import 'package:kkeujeok/market/market_screen.dart';
+import 'package:kkeujeok/market/my_products.dart' show MarketCounts;
 import 'package:kkeujeok/ui/providers.dart';
 
 import 'fake_auth_gateway.dart';
@@ -135,7 +136,7 @@ void main() {
     await pump(t);
     await tap(t, find.text('Chalk'));
     expect(find.text('dusty'), findsOneWidget);
-    expect(find.text('Likes 3 · Downloads 5'), findsOneWidget);
+    expect(_counts(5, 3), findsOneWidget);
     expect(find.bySemanticsLabel('Chalk photo 1/1'), findsWidgets);
     final get = find.widgetWithText(FilledButton, 'Get');
     expect(t.widget<FilledButton>(get).onPressed, isNotNull);
@@ -143,16 +144,16 @@ void main() {
     hold = Completer<void>();
     await t.tap(find.text('Like'));
     await t.pump(); // before the answer
-    expect(find.text('Likes 4 · Downloads 5'), findsOneWidget);
+    expect(_counts(5, 4), findsOneWidget);
     hold!.complete();
     await t.pumpAndSettle();
-    expect(find.text('Likes 3 · Downloads 5'), findsOneWidget);
-    expect(find.byIcon(Icons.favorite_border), findsOneWidget);
+    expect(_counts(5, 3), findsOneWidget);
+    expect(find.byIcon(Icons.favorite_border), findsWidgets);
 
     likeAnswer = () => _json({'liked': true, 'likes': 9});
     await tap(t, find.text('Like'));
     expect(calls.last, 'PUT /v1/products/id-Chalk/like');
-    expect(find.text('Likes 9 · Downloads 5'), findsOneWidget);
+    expect(_counts(5, 9), findsOneWidget);
     await tap(t, find.byTooltip('Close'));
     expect(find.text('dusty'), findsNothing);
   });
@@ -175,3 +176,7 @@ void main() {
     expect(calls, ['GET /v1/products/id-Chalk', 'GET /v1/market']);
   });
 }
+
+Finder _counts(int downloads, int likes) => find.byWidgetPredicate(
+  (w) => w is MarketCounts && w.downloads == downloads && w.likes == likes,
+);
