@@ -1,6 +1,13 @@
 // Synthetic handwriting and drawing helpers for the store screenshots.
 import 'dart:math' as math;
 
+import 'ko.dart';
+
+/// Korean listing: `flutter test --dart-define=KO=true ...`.
+const isKorean = bool.fromEnvironment('KO');
+const outDir = isKorean ? '../store_assets/ko' : '../store_assets';
+String tr(String en) => isKorean ? korean[en] ?? en : en;
+
 // Glyphs: strokes split by '/', points "x,y"; x in 0..10 of the letter width,
 // y in tenths of the cap height (x-height starts at 4, descenders reach 13).
 // "o cx cy rx ry" is an oval. A stroke starting with '~' is drawn curved.
@@ -90,6 +97,84 @@ const _glyphs = {
   '·': '4.4,5.6 5.6,6',
 };
 
+const _cons = {
+  'ㄱ': '0,1 9,0.6 8.6,4 6,10',
+  'ㄴ': '1,0 1,8.6 3,9.4 10,9',
+  'ㄷ': '1,1 9,0.6/1.6,1 1.4,9 10,9',
+  'ㄹ': '1,0.5 9,0.4 9,4.6 1.4,5 1.2,9.4 10,9',
+  'ㅁ': '1,1 1.4,9.4/1,1 9,0.8 8.8,9/1.4,9 9,8.8',
+  'ㅂ': '1,0 1.4,9.4/9,0 8.8,9.4/1,4.8 9,4.6/1.4,9.2 8.8,9',
+  'ㅅ': '5.4,0 4,5 0,10/4.4,4 6.5,7 10,9.6',
+  'ㅇ': 'o 5 5 4.6 4.8',
+  'ㅈ': '0.8,1 9,0.8 6,5.5 0,10/4.8,5 10,9.8',
+  'ㅊ': '4,0 6,1/0.8,3 9,2.8 6,6.5 0,10/4.8,6 10,9.8',
+  'ㅋ': '0,1 9,0.6 8.6,4 6,10/1,5 8.4,4.6',
+  'ㅌ': '9,0.4 1.4,0.8 1.6,9 10,9/1.6,4.8 8.6,4.6',
+  'ㅍ': '0.4,1 9.6,0.8/3,1.4 3.2,8.6/7,1.4 6.8,8.6/0,9 10,8.8',
+  'ㅎ': '4,0 6,1/1,2.8 9,2.6/o 5 7 3.2 2.9',
+};
+const _double = {'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ'};
+const _initials = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const _vowels = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const _finals = [
+  '',
+  'ㄱ',
+  'ㄲ',
+  'ㄱㅅ',
+  'ㄴ',
+  'ㄴㅈ',
+  'ㄴㅎ',
+  'ㄷ',
+  'ㄹ',
+  'ㄹㄱ',
+  'ㄹㅁ',
+  'ㄹㅂ',
+  'ㄹㅅ',
+  'ㄹㅌ',
+  'ㄹㅍ',
+  'ㄹㅎ',
+  'ㅁ',
+  'ㅂ',
+  'ㅂㅅ',
+  'ㅅ',
+  'ㅆ',
+  'ㅇ',
+  'ㅈ',
+  'ㅊ',
+  'ㅋ',
+  'ㅌ',
+  'ㅍ',
+  'ㅎ',
+];
+// upright vowels (box: the right column) and flat ones (box: the bottom row)
+const _tall = {
+  'ㅏ': '3,0 3.2,10/3,4.6 9,4.4',
+  'ㅐ': '2,0.5 2.2,9.5/2,4.8 8,4.6/8,0 8.2,10',
+  'ㅑ': '3,0 3.2,10/3,3.2 9,3/3,6.6 9,6.4',
+  'ㅒ': '2,0.5 2.2,9.5/2,3.4 8,3.2/2,6.4 8,6.2/8,0 8.2,10',
+  'ㅓ': '0,4.8 6,4.6/6,0 6.2,10',
+  'ㅔ': '0,4.8 4,4.6/4,0.5 4.2,9.5/9,0 9.2,10',
+  'ㅕ': '0,3.4 6,3.2/0,6.6 6,6.4/6,0 6.2,10',
+  'ㅖ': '0,3.4 4,3.2/0,6.4 4,6.2/4,0.5 4.2,9.5/9,0 9.2,10',
+  'ㅣ': '5,0 5.2,10',
+};
+const _flat = {
+  'ㅗ': '5,0 5,7/0,7.6 10,7.2',
+  'ㅛ': '3,0 3,7/7,0 7,7/0,7.6 10,7.2',
+  'ㅜ': '0,2.4 10,2/5,2.4 5,10',
+  'ㅠ': '0,2.4 10,2/3,2.4 2.6,10/7,2.4 7,10',
+  'ㅡ': '0,5.4 10,5',
+};
+const _mixed = {
+  'ㅘ': ['ㅗ', 'ㅏ'],
+  'ㅙ': ['ㅗ', 'ㅐ'],
+  'ㅚ': ['ㅗ', 'ㅣ'],
+  'ㅝ': ['ㅜ', 'ㅓ'],
+  'ㅞ': ['ㅜ', 'ㅔ'],
+  'ㅟ': ['ㅜ', 'ㅣ'],
+  'ㅢ': ['ㅡ', 'ㅣ'],
+};
+
 // Advance widths in letter heights; the rest are .44 (lower) or .56.
 const _widths = {
   'i': .14,
@@ -119,9 +204,15 @@ const _widths = {
   '·': .2,
   ' ': .3,
 };
-double _wd(String ch) =>
-    _widths[ch] ??
-    (ch.toLowerCase() == ch && ch.toUpperCase() != ch ? .44 : .56);
+bool _hangul(String ch) {
+  final r = ch.codeUnitAt(0);
+  return r >= 0xAC00 && r <= 0xD7A3;
+}
+
+double _wd(String ch) => _hangul(ch)
+    ? .95
+    : _widths[ch] ??
+          (ch.toLowerCase() == ch && ch.toUpperCase() != ch ? .44 : .56);
 
 typedef _Spin = ({double a, double x, double y});
 
@@ -274,11 +365,79 @@ class Pg {
     _inGlyph = false;
   }
 
+  void _consonant(
+    String k,
+    double x,
+    double y,
+    double w,
+    double h,
+    String c,
+    double pw,
+    String tool,
+  ) {
+    final d = _double[k];
+    if (d == null) return _glyph(_cons[k]!, x, y, w, h, c, pw, tool);
+    _glyph(_cons[d]!, x, y, w * .46, h, c, pw, tool);
+    _glyph(_cons[d]!, x + w * .54, y, w * .46, h, c, pw, tool);
+  }
+
+  void _syllable(
+    int code,
+    double x,
+    double y,
+    double s,
+    String c,
+    double pw,
+    String tool,
+  ) {
+    final i = code - 0xAC00;
+    final ini = _initials[i ~/ 588],
+        v = _vowels[(i % 588) ~/ 28],
+        fin = _finals[i % 28];
+    final h = fin.isEmpty ? s : s * .62; // body height above the final
+    if (_tall.containsKey(v)) {
+      _consonant(ini, x, y + h * .12, s * .5, h * .7, c, pw, tool);
+      _glyph(_tall[v]!, x + s * .6, y, s * .4, h * .98, c, pw, tool);
+    } else if (_flat.containsKey(v)) {
+      _consonant(ini, x + s * .18, y, s * .64, h * .52, c, pw, tool);
+      _glyph(
+        _flat[v]!,
+        x + s * .02,
+        y + h * .56,
+        s * .94,
+        h * .42,
+        c,
+        pw,
+        tool,
+      );
+    } else {
+      final m = _mixed[v]!;
+      _consonant(ini, x + s * .04, y, s * .48, h * .5, c, pw, tool);
+      _glyph(_flat[m[0]]!, x, y + h * .54, s * .66, h * .4, c, pw, tool);
+      _glyph(_tall[m[1]]!, x + s * .68, y, s * .32, h * .98, c, pw, tool);
+    }
+    if (fin.isEmpty) return;
+    final fw = s * .68 / fin.length;
+    for (var k = 0; k < fin.length; k++) {
+      _consonant(
+        fin[k],
+        x + s * .2 + k * fw,
+        y + s * .68,
+        fw * .9,
+        s * .32,
+        c,
+        pw,
+        tool,
+      );
+    }
+  }
+
   /// Width of [t] at letter height [s].
-  double measure(String t, double s) => t
-      .split('')
-      .where((ch) => !'{}^_'.contains(ch))
-      .fold(0, (a, ch) => a + (_wd(ch) + (ch == ' ' ? 0 : .13)) * s);
+  double measure(String t, double s) =>
+      tr(t)
+          .split('')
+          .where((ch) => !'{}^_'.contains(ch))
+          .fold(0, (a, ch) => a + (_wd(ch) + (ch == ' ' ? 0 : .13)) * s);
 
   /// Writes [t] with top-left (x, y), letter height [s]; returns the end x.
   /// `^c` and `_c` raise or lower a letter, `{...}` is written then struck out.
@@ -299,7 +458,7 @@ class Pg {
     _spin = (a: angle ?? j(.026), x: x + measure(t, s) / 2, y: y + s / 2);
     double? script;
     var struck = 0.0, dy = j(s * .05), size = s;
-    for (final ch in t.split('')) {
+    for (final ch in tr(t).split('')) {
       if (ch == '_' || ch == '^') {
         script = ch == '_' ? s * .45 : -s * .2;
       } else if (ch == '{') {
@@ -322,6 +481,18 @@ class Pg {
         x += _wd(ch) * s * (1 + j(.35));
         dy = j(s * .09); // each word sits a bit differently
         size = s * (1 + j(.07));
+      } else if (_hangul(ch)) {
+        final wd = size * .95 * (1 + j(.05));
+        _syllable(
+          ch.codeUnitAt(0),
+          x,
+          y + dy + j(s * .045) + (s - size),
+          wd * .92,
+          c,
+          pw,
+          tool,
+        );
+        x += wd + size * .1;
       } else {
         final g = _glyphs[ch] ?? (throw StateError('no glyph $ch'));
         final k = script == null ? 1.0 : .6;

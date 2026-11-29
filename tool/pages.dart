@@ -802,7 +802,11 @@ Pg diary1() {
 
   // calendar
   const x0 = 28.0, y0 = 100.0, cw = 62.0, ch = 52.0;
-  for (final (i, d) in ['S', 'M', 'T', 'W', 'T', 'F', 'S'].indexed) {
+  for (final (i, d)
+      in (isKorean
+              ? ['일', '월', '화', '수', '목', '금', '토']
+              : ['S', 'M', 'T', 'W', 'T', 'F', 'S'])
+          .indexed) {
     p.text(d, x0 + i * cw + 24, 80, s: 13, c: i == 0 ? red : brown);
   }
   const marks = {

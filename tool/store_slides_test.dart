@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'handwriting.dart' show isKorean, outDir;
 import 'store_pages_test.dart' show loadFonts;
 
 const _w = 2560.0, _h = 1440.0;
@@ -115,7 +116,7 @@ void main() {
   testWidgets('slides', (t) async {
     await t.runAsync(() async {
       await loadFonts();
-      const dir = '../store_assets';
+      const dir = outDir;
       final shot = <String, ui.Image>{
         for (final n in [
           '01-lecture-biology',
@@ -157,38 +158,56 @@ void main() {
         _card(c, shot['02']!, const ui.Offset(2260, 1110), 1100, turn: -7);
         _card(c, shot['01']!, const ui.Offset(1900, 730), 1240, turn: -3);
         _card(c, shot['logo']!, const ui.Offset(340, 330), 320, radius: 74);
-        _text(c, 'Kkeujeok', const ui.Offset(540, 270), 96);
+        _text(c, isKorean ? '끄적' : 'Kkeujeok', const ui.Offset(540, 270), 96);
         _text(
           c,
-          'Scribble it.\nKeep it.\nMake it yours.',
+          isKorean
+              ? '끄적이고,\n간직하고,\n내 것으로.'
+              : 'Scribble it.\nKeep it.\nMake it yours.',
           const ui.Offset(180, 600),
           140,
         );
         _text(
           c,
-          'Handwritten notes that feel like paper',
+          isKorean
+              ? '종이처럼 써지는 손글씨 노트'
+              : 'Handwritten notes that feel like paper',
           const ui.Offset(186, 1120),
           50,
           color: _soft,
           weight: FontWeight.w400,
         );
-        _chip(c, 'Pens & brushes', const ui.Offset(180, 1220));
-        _chip(c, 'Drive sync', const ui.Offset(560, 1220));
-        _chip(c, 'Market', const ui.Offset(860, 1220));
+        _chip(
+          c,
+          isKorean ? '펜과 브러시' : 'Pens & brushes',
+          const ui.Offset(180, 1220),
+        );
+        _chip(
+          c,
+          isKorean ? '드라이브 동기화' : 'Drive sync',
+          const ui.Offset(isKorean ? 450 : 560, 1220),
+        );
+        _chip(
+          c,
+          isKorean ? '마켓' : 'Market',
+          const ui.Offset(isKorean ? 784 : 860, 1220),
+        );
       });
 
       // 2: study and work notes
       await slide('2-study-and-work', const ui.Color(0xFFE7F1FF), (c) {
         _text(
           c,
-          'Notes that think the way you do',
+          isKorean ? '생각하는 모양 그대로 필기' : 'Notes that think the way you do',
           const ui.Offset(_w / 2, 90),
           104,
           center: true,
         );
         _text(
           c,
-          'Diagrams, formulas, charts and sticky notes on one page',
+          isKorean
+              ? '도식, 수식, 차트, 스티커 메모까지 한 장에'
+              : 'Diagrams, formulas, charts and sticky notes on one page',
           const ui.Offset(_w / 2, 232),
           50,
           color: _soft,
@@ -202,10 +221,15 @@ void main() {
 
       // 3: diary and journaling
       await slide('3-journal', const ui.Color(0xFFFFEEE3), (c) {
-        _text(c, 'Doodle your days', const ui.Offset(150, 130), 112);
         _text(
           c,
-          'Diaries, planners and travel logs:\nhighlighters, crayons, watercolor\nand tape, just like a real notebook.',
+          isKorean ? '하루를 끄적이다' : 'Doodle your days',
+          const ui.Offset(150, 130),
+          112,
+        );
+        _text(
+          c,
+          isKorean ? '일기, 플래너, 여행 기록까지.\n형광펜, 크레용, 수채 브러시,\n테이프로 진짜 공책처럼.' : 'Diaries, planners and travel logs:\nhighlighters, crayons, watercolor\nand tape, just like a real notebook.',
           const ui.Offset(156, 310),
           48,
           color: _soft,
@@ -227,14 +251,14 @@ void main() {
       await slide('4-tools', const ui.Color(0xFFEFEAFB), (c) {
         _text(
           c,
-          'Tune every stroke',
+          isKorean ? '획 하나까지 내 마음대로' : 'Tune every stroke',
           const ui.Offset(_w / 2, 56),
           100,
           center: true,
         );
         _text(
           c,
-          '12 pens and brushes, pressure and tilt curves, blend modes, your own tip images',
+          isKorean ? '12가지 펜과 브러시, 필압·기울기 곡선, 블렌드 모드, 나만의 팁 이미지' : '12 pens and brushes, pressure and tilt curves, blend modes, your own tip images',
           const ui.Offset(_w / 2, 190),
           46,
           color: _soft,
@@ -282,17 +306,26 @@ void main() {
 
       // 5: market
       await slide('5-market', const ui.Color(0xFFE4F6EA), (c) {
-        _text(c, 'Share what\nyou make', const ui.Offset(150, 170), 124);
         _text(
           c,
-          'Brushes, papers and covers.\nAnyone can upload.\nAnyone can download.',
+          isKorean ? '만든 것을\n함께 나누기' : 'Share what\nyou make',
+          const ui.Offset(150, 170),
+          124,
+        );
+        _text(
+          c,
+          isKorean ? '브러시, 속지, 표지.\n누구나 올리고,\n누구나 내려받아요.' : 'Brushes, papers and covers.\nAnyone can upload.\nAnyone can download.',
           const ui.Offset(156, 530),
           54,
           color: _soft,
           weight: FontWeight.w400,
         );
-        _chip(c, 'Upload', const ui.Offset(150, 830));
-        _chip(c, 'Download', const ui.Offset(420, 830));
+        _chip(c, isKorean ? '업로드' : 'Upload', const ui.Offset(150, 830));
+        _chip(
+          c,
+          isKorean ? '다운로드' : 'Download',
+          const ui.Offset(isKorean ? 370 : 420, 830),
+        );
         _card(c, shot['08']!, const ui.Offset(2130, 1180), 900, turn: 7);
         _card(c, shot['09']!, const ui.Offset(1700, 660), 1660, turn: -3);
       });

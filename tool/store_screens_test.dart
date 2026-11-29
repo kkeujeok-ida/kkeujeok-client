@@ -38,7 +38,9 @@ Future<void> _shot(WidgetTester t, String name) => t.runAsync(() async {
   final layer = t.binding.renderViews.first.debugLayer! as OffsetLayer;
   final img = await layer.toImage(const ui.Rect.fromLTWH(0, 0, 2560, 1440));
   final png = await img.toByteData(format: ui.ImageByteFormat.png);
-  File('../store_assets/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+  File('$outDir/$name.png')
+    ..createSync(recursive: true)
+    ..writeAsBytesSync(png!.buffer.asUint8List());
 });
 
 Future<void> _landscape(WidgetTester t) async {
@@ -59,16 +61,36 @@ final _filed = {
 class _Folders extends FolderTreeNotifier {
   @override
   Future<FolderView> build() async => FolderView(
-    folders: const [
-      LibraryFolder('school', 'School', 'root'),
-      LibraryFolder('work', 'Work', 'root'),
-      LibraryFolder('journal', 'Journal', 'root'),
+    folders: [
+      LibraryFolder('school', isKorean ? '학교' : 'School', 'root'),
+      LibraryFolder('work', isKorean ? '업무' : 'Work', 'root'),
+      LibraryFolder('journal', isKorean ? '일기' : 'Journal', 'root'),
     ],
     noteFolder: _filed,
   );
 }
 
-// ---- market sample photos (400 x 300 pt)
+// ---- market sample photos
+
+const _korNames = {
+  'Chunky Crayon': '통통 크레용',
+  'Soft Watercolor': '말랑 수채화',
+  'Sketch Charcoal': '스케치 목탄',
+  'Starry Spray': '별빛 스프레이',
+  'Bold Marker': '굵은 마커',
+  'Lecture Grid': '강의용 모눈',
+  'Cream Lined': '크림 줄노트',
+  'Midnight Dots': '한밤의 도트',
+  'Cornell Study': '코넬 공부장',
+  'Wide Journal': '넓은 일기장',
+  'Peach Bubbles': '복숭아 방울',
+  'Deep Sea': '깊은 바다',
+  'Spring Garden': '봄 정원',
+  'Night Sky': '밤하늘',
+  'Berry Mix': '베리 믹스',
+};
+
+// (400 x 300 pt)
 
 const _tools = ['crayon', 'watercolor', 'charcoal', 'spray', 'marker'];
 
@@ -141,8 +163,10 @@ String _kind(String title) => switch (_products()[title]!.name[0]) {
 Map<String, Object> _card(int i, String title) => {
   'productId': 'id-$title',
   'kind': _kind(title),
-  'title': title,
-  'uploader': ['mia', 'juno', 'haru', 'sam.draws', 'leo'][i % 5],
+  'title': isKorean ? _korNames[title]! : title,
+  'uploader': (isKorean
+      ? ['민지', '준호', '하루', '서연', '지훈']
+      : ['mia', 'juno', 'haru', 'sam.draws', 'leo'])[i % 5],
   'version': 1,
   'photoUrl': 'https://r2.test/${Uri.encodeComponent(title)}',
   'likes': 40 + i * 17,
@@ -207,18 +231,18 @@ void main() {
     final docs = Directory.systemTemp.createTempSync('kkj-store-');
     // (title, built-in cover or null for the first page, sample page)
     final notes = <(String, String?, Pg Function())>[
-      ('Photosynthesis', null, lecture1),
-      ('Sea Trip', 'cloud', diary2),
-      ('Sprint Sync', null, meeting1),
-      ('Calculus', null, lecture2),
-      ('November Diary', 'bear-peek', diary1),
-      ('Journey Map', null, meeting2),
-      ('Sketchbook', 'shooting-star', diary2),
-      ('Reading Log', 'sprout-hill', diary1),
-      ('Recipes', 'blossom', meeting1),
-      ('Ideas', 'moon', meeting2),
-      ('English Vocab', 'pencil', lecture1),
-      ('Plans 2027', 'mountain', meeting1),
+      (isKorean ? '광합성' : 'Photosynthesis', null, lecture1),
+      (isKorean ? '바다 여행' : 'Sea Trip', 'cloud', diary2),
+      (isKorean ? '스프린트 회의' : 'Sprint Sync', null, meeting1),
+      (isKorean ? '미분과 적분' : 'Calculus', null, lecture2),
+      (isKorean ? '11월 다이어리' : 'November Diary', 'bear-peek', diary1),
+      (isKorean ? '여정 지도' : 'Journey Map', null, meeting2),
+      (isKorean ? '스케치북' : 'Sketchbook', 'shooting-star', diary2),
+      (isKorean ? '독서 기록' : 'Reading Log', 'sprout-hill', diary1),
+      (isKorean ? '레시피' : 'Recipes', 'blossom', meeting1),
+      (isKorean ? '아이디어' : 'Ideas', 'moon', meeting2),
+      (isKorean ? '영어 단어' : 'English Vocab', 'pencil', lecture1),
+      (isKorean ? '2027 계획' : 'Plans 2027', 'mountain', meeting1),
       for (var i = 13; i <= 29; i++)
         (
           'Page $i',
@@ -266,6 +290,7 @@ void main() {
     await pumpApp(
       t,
       noteData: NoteData(() async => docs),
+      device: const [ui.Locale(isKorean ? 'ko' : 'en')],
       prefs: {'librarySort': 'editedDesc'},
       overrides: [folderTreeProvider.overrideWith(_Folders.new)],
     );
@@ -298,7 +323,10 @@ void main() {
       (r) async => switch (r.url.path) {
         '/health' => json({'status': 'ok'}),
         '/v1/terms' => json({'version': 'v1', 'accepted': true}),
-        '/v1/me' => json({'nickname': 'haru', 'blocked': false}),
+        '/v1/me' => json({
+          'nickname': isKorean ? '하루' : 'haru',
+          'blocked': false,
+        }),
         '/v1/market' => json({
           'popular': _cards([
             'Soft Watercolor',
@@ -334,13 +362,14 @@ void main() {
     );
     await pumpApp(
       t,
+      device: const [ui.Locale(isKorean ? 'ko' : 'en')],
       overrides: [
         marketApiUrlProvider.overrideWithValue('https://api.test'),
         marketHttpProvider.overrideWithValue(server),
       ],
     );
     await _landscape(t);
-    await t.tap(find.text('Market').first);
+    await t.tap(find.text(isKorean ? '마켓' : 'Market').first);
     await _settle(t);
     await _shot(t, '09-market');
     debugNetworkImageHttpClientProvider = null;
