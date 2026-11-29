@@ -45,13 +45,13 @@ Future<void> _fonts() async {
 void main() {
   // (page, note title, open the pen dialog: saved as 07-pen-settings)
   for (final (build, title, popover) in <(Pg Function(), String, bool)>[
-    (lecture1, '생명과학 3주차', false),
-    (lecture2, '수학 5강', false),
-    (meeting1, '스프린트 회의', false),
-    (meeting2, '기획 워크숍', false),
-    (diary1, '11월 다이어리', false),
-    (diary2, '강릉 여행', false),
-    (meeting1, '도구 설정', true),
+    (lecture1, 'Bio week 3', false),
+    (lecture2, 'Calculus', false),
+    (meeting1, 'Sprint sync', false),
+    (meeting2, 'Workshop', false),
+    (diary1, 'November', false),
+    (diary2, 'Sea trip', false),
+    (meeting1, 'Pen setup', true),
   ]) {
     testWidgets(title, (t) async {
       WidgetsApp.debugAllowBannerOverride = false;
@@ -96,7 +96,7 @@ void main() {
       await pumpApp(
         t,
         noteData: NoteData(() async => docs),
-        device: const [ui.Locale('ko', 'KR')],
+        device: const [ui.Locale('en', 'US')],
         prefs: {'hintDone.penEdit': true},
         overrides: [hintStoreProvider.overrideWithValue(hints)],
       );

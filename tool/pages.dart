@@ -12,17 +12,22 @@ typedef Pt = (double, double);
 
 extension Draw on Pg {
   /// A flat colour area (the paint bucket's element).
-  void area(List<Pt> pts, String c) => els.add({
-    'id': 'f${els.length}',
-    'type': 'fill',
-    'color': c,
-    'tolerance': 0,
-    'path': [
-      [
-        for (final p in pts) [p.$1, p.$2],
+  void area(List<Pt> pts, String c) {
+    final xs = [for (final p in pts) p.$1];
+    final a = math.min(1.6, (xs.reduce(math.max) - xs.reduce(math.min)) * .02);
+    els.add({
+      'id': 'f${els.length}',
+      'type': 'fill',
+      'color': c,
+      'tolerance': 0,
+      'path': [
+        [
+          // small dots stay round, big areas miss their outline
+          for (final p in pts) [p.$1 + j(a), p.$2 + j(a)],
+        ],
       ],
-    ],
-  });
+    });
+  }
 
   List<Pt> ring(double cx, double cy, double rx, double ry, [double a = 0]) => [
     for (var i = 0; i < 40; i++)
@@ -45,6 +50,7 @@ extension Draw on Pg {
   void disc(double cx, double cy, double r, String fill, [String? edge]) =>
       shape(ring(cx, cy, r, r), fill, edge);
 
+  /// A box drawn by hand: crooked corners, edges that overshoot.
   void card(
     double x,
     double y,
@@ -52,22 +58,30 @@ extension Draw on Pg {
     double h,
     String fill, [
     String? edge,
-  ]) => shape(
-    [
-      (x, y + 4),
-      (x + 4, y),
-      (x + w - 4, y),
-      (x + w, y + 4),
-      (x + w, y + h - 4),
-      (x + w - 4, y + h),
-      (x + 4, y + h),
-      (x, y + h - 4),
-    ],
-    fill,
-    edge,
-  );
+  ]) {
+    final q = [
+      (x + j(3), y + j(3)),
+      (x + w + j(3), y + j(3)),
+      (x + w + j(3), y + h + j(3)),
+      (x + j(3), y + h + j(3)),
+    ];
+    area(q, fill);
+    if (edge == null) return;
+    for (var i = 0; i < 4; i++) {
+      final a = q[i], b = q[(i + 1) % 4];
+      final dx = (b.$1 - a.$1).sign, dy = (b.$2 - a.$2).sign;
+      line(
+        [
+          (a.$1 - dx * j(4), a.$2 - dy * j(3)),
+          (b.$1 + dx * j(5), b.$2 + dy * j(3)),
+        ],
+        c: edge,
+        w: 1.7,
+      );
+    }
+  }
 
-  /// A typed text box (the app's text tool, Pretendard).
+  /// A block of small handwriting, one line per `\n`.
   void type(
     String t,
     double x,
@@ -76,20 +90,19 @@ extension Draw on Pg {
     double width = 200,
     String c = ink,
     bool bold = false,
-  }) => els.add({
-    'id': 't${els.length}',
-    'type': 'text',
-    'x': x,
-    'y': y,
-    'width': width,
-    'text': t,
-    'size': size,
-    'color': c,
-    'bold': bold,
-    'italic': false,
-    'rotation': 0,
-    'runs': <Object?>[],
-  });
+  }) {
+    for (final (i, l) in t.split('\n').indexed) {
+      text(
+        l,
+        x + j(3),
+        y + i * size * 1.42 + j(1.5),
+        s: size * 1.08,
+        c: c,
+        w: size * (bold ? .13 : .088),
+        maxW: width,
+      );
+    }
+  }
 
   /// Poster lettering: dark rim, coloured body, thin shine.
   void title(
@@ -100,8 +113,7 @@ extension Draw on Pg {
     String body, [
     String rim = ink,
   ]) {
-    text(t, x + 2, y + 2, s: s, c: rim, w: s * .19, tool: 'marker');
-    text(t, x, y, s: s, c: body, w: s * .11, tool: 'marker');
+    text(t, x, y, s: s, c: body, w: s * .13, tool: 'marker', angle: j(.035));
   }
 
   void dashed(Pt a, Pt b, [String c = gray]) {
@@ -122,10 +134,7 @@ extension Draw on Pg {
     String c, {
     double s = 14,
   }) {
-    final w = t.runes.fold<double>(
-      0,
-      (a, r) => a + (r >= 0xAC00 ? s * 1.08 : s * .6),
-    );
+    final w = measure(t, s);
     card(x, y, w + 16, s + 12, fill, c);
     text(t, x + 9, y + 6, s: s, c: c);
   }
@@ -150,11 +159,11 @@ extension Draw on Pg {
 // ---- lecture 1: photosynthesis poster
 Pg lecture1() {
   final p = Pg('01-lecture-biology', 'dot-s', 'cream', 11);
-  p.title('광합성', 26, 18, 46, '#40c057', '#1b5e20');
-  p.text('빛을 양분으로!', 190, 38, s: 19, c: orange);
-  p.under(190, 320, 62, orange);
+  p.title('Photosynthesis', 26, 18, 46, '#40c057', '#1b5e20');
+  p.text('light → food!', 396, 40, s: 19, c: orange);
+  p.under(396, 520, 64, orange);
   p.type(
-    '생명과학 3주차 · 식물의 에너지 만들기\n엽록체에서 일어나는 두 단계를 한 장에 정리',
+    'Bio week 3 - how plants make energy\ntwo stages inside the chloroplast',
     30,
     76,
     width: 300,
@@ -184,11 +193,11 @@ Pg lecture1() {
   p.line([(402, 232), (444, 205)], c: green, w: 3);
   p.line([(472, 208), (520, 260)], c: green, w: 3);
   p.line([(548, 260), (592, 224)], c: green, w: 3);
-  p.pill('그라나', 330, 112, '#fff3a6', '#1b5e20');
+  p.pill('grana', 330, 112, '#fff3a6', '#1b5e20');
   p.arrow(372, 140, 390, 200);
-  p.pill('스트로마', 566, 100, '#fff3a6', '#1b5e20');
+  p.pill('stroma', 566, 100, '#fff3a6', '#1b5e20');
   p.arrow(590, 128, 556, 168);
-  p.pill('틸라코이드', 520, 340, '#fff3a6', '#1b5e20');
+  p.pill('thylakoid', 520, 340, '#fff3a6', '#1b5e20');
   p.arrow(540, 338, 522, 300);
 
   // sun and inputs
@@ -212,37 +221,43 @@ Pg lecture1() {
   p.arrow(332, 200, 342, 216, c: yellow);
   for (final (x, y) in [(234.0, 232.0), (252.0, 264.0), (222.0, 288.0)]) {
     p.disc(x, y, 11, '#74c0fc', blue);
-    p.type('H₂O', x - 8, y - 6, size: 8, width: 30, bold: true);
+    p.type('H_2O', x - 8, y - 6, size: 8, width: 30, bold: true);
   }
   p.arrow(268, 258, 304, 250, c: blue);
-  p.text('물', 192, 252, s: 18, c: blue);
+  p.text('water', 204, 308, s: 18, c: blue);
   for (final (x, y) in [(748.0, 190.0), (770.0, 222.0), (742.0, 252.0)]) {
     p.disc(x, y, 12, '#ced4da', gray);
-    p.type('CO₂', x - 9, y - 6, size: 8, width: 30, bold: true);
+    p.type('CO_2', x - 9, y - 6, size: 8, width: 30, bold: true);
   }
   p.arrow(728, 226, 704, 232);
-  p.text('이산화', 722, 272, s: 14, c: gray);
-  p.text('탄소', 722, 292, s: 14, c: gray);
+  p.text('carbon', 722, 272, s: 14, c: gray);
+  p.text('dioxide', 722, 292, s: 14, c: gray);
 
   // left column
   p.card(22, 122, 160, 190, '#e7f5ff', blue);
   p.hl(32, 96, 150, '#74c0fc', 10);
-  p.text('명반응', 34, 134, s: 19, c: blue);
+  p.text('Light rxn', 34, 134, s: 19, c: blue);
   p.type(
-    '장소: 틸라코이드 막\n빛 에너지를 흡수해\n물을 분해한다.\n\n· 산소(O₂) 방출\n· ATP 생성\n· NADPH 생성\n빛이 있어야 진행',
+    'in thylakoid membrane\ncatches light energy,\nsplits {watter} water\n\n· O_2 released\n· makes ATP\n· makes NADPH\nneeds light!',
     34,
     166,
     width: 140,
   );
   p.card(22, 322, 160, 108, '#fff0f6', '#d6336c');
-  p.text('색소', 34, 332, s: 17, c: '#d6336c');
+  p.text('Pigments', 34, 332, s: 17, c: '#d6336c');
   for (final (i, c) in ['#2b8a3e', '#82c91e', '#fab005', '#f76707'].indexed) {
     p.disc(40, 366 + i * 16.1, 5, c, ink);
   }
-  p.type('엽록소 a\n엽록소 b\n카로틴\n잔토필', 54, 358, size: 11.5, width: 100);
+  p.type(
+    'chlorophyll a\nchlorophyll b\ncarotene\nxanthophyll',
+    54,
+    358,
+    size: 11.5,
+    width: 100,
+  );
 
   // right: calvin cycle
-  p.text('캘빈 회로', 872, 22, s: 21, c: purple);
+  p.text('Calvin cycle', 872, 22, s: 21, c: purple);
   p.under(872, 976, 50, purple);
   const cx = 942.0, cy = 158.0, r = 78.0;
   for (var i = 0; i < 3; i++) {
@@ -260,13 +275,13 @@ Pg lecture1() {
       (e.$1 + 9 * math.cos(a - 2.2), e.$2 + 9 * math.sin(a - 2.2)),
     ], c);
   }
-  p.pill('고정', 920, 66, '#f3d9fa', purple);
-  p.pill('환원', 1010, 196, '#c5f6fa', teal);
-  p.pill('재생', 822, 196, '#ffe8cc', orange);
-  p.type('스트로마에서\nCO₂ → 포도당', 906, 145, size: 11, width: 100, bold: true);
+  p.pill('fix', 920, 66, '#f3d9fa', purple);
+  p.pill('reduce', 1010, 196, '#c5f6fa', teal);
+  p.pill('redo', 822, 196, '#ffe8cc', orange);
+  p.type('in stroma\nCO_2 → sugar', 906, 145, size: 11, width: 100, bold: true);
 
   // graph
-  p.text('빛의 세기와 광합성량', 808, 252, s: 16);
+  p.text('light vs. rate', 808, 252, s: 16);
   p.arrow(830, 420, 1076, 420);
   p.arrow(830, 420, 830, 282);
   p.area([
@@ -284,13 +299,13 @@ Pg lecture1() {
     smooth: true,
   );
   p.dashed((950, 318), (950, 418), red);
-  p.text('광포화점', 920, 428, s: 12, c: red);
-  p.text('빛', 1062, 428, s: 13);
+  p.text('saturation', 920, 428, s: 12, c: red);
+  p.text('light', 1062, 428, s: 13);
 
   // equation banner
   p.card(200, 382, 590, 70, '#fff3bf', orange);
   p.text('6CO_2 + 12H_2O → C_6H_1_2O_6 + 6O_2 + 6H_2O', 216, 408, s: 19);
-  p.text('암기!', 722, 354, s: 18, c: red);
+  p.text('learn!!', 722, 354, s: 18, c: red);
   p.oval(745, 363, 32, 17, c: red);
 
   // comparison table
@@ -302,20 +317,20 @@ Pg lecture1() {
   for (final x in [150.0, 470.0]) {
     p.line([(x, 466), (x, 558)], w: 1, wob: .2);
   }
-  p.type('구분', 66, 470, size: 12, bold: true, width: 60);
-  p.type('명반응', 286, 470, size: 12, bold: true, width: 80);
-  p.type('암반응 (캘빈 회로)', 576, 470, size: 12, bold: true, width: 160);
-  p.type('필요한 것', 50, 498, size: 12, width: 90, bold: true);
-  p.type('만드는 것', 50, 533, size: 12, width: 90, bold: true);
-  p.type('빛, 물, ADP, NADP⁺', 162, 498, size: 12, width: 300);
-  p.type('O₂, ATP, NADPH', 162, 533, size: 12, width: 300);
-  p.type('CO₂, ATP, NADPH', 482, 498, size: 12, width: 300);
-  p.type('포도당, ADP, NADP⁺', 482, 533, size: 12, width: 300);
+  p.type('stage', 66, 470, size: 12, bold: true, width: 60);
+  p.type('Light rxn', 286, 470, size: 12, bold: true, width: 80);
+  p.type('Dark rxn (Calvin)', 576, 470, size: 12, bold: true, width: 160);
+  p.type('needs', 50, 498, size: 12, width: 90, bold: true);
+  p.type('makes', 50, 533, size: 12, width: 90, bold: true);
+  p.type('light, water, ADP, NADP^+', 162, 498, size: 12, width: 300);
+  p.type('O_2, ATP, NADPH', 162, 533, size: 12, width: 300);
+  p.type('CO_2, ATP, NADPH', 482, 498, size: 12, width: 300);
+  p.type('glucose, ADP, NADP^+', 482, 533, size: 12, width: 300);
 
   p.sticky(924, 452, 154, 106, '#fff3a6', () {
-    p.text('시험 범위', 14, 20, s: 17, c: red);
-    p.text('두 반응의', 14, 50, s: 14);
-    p.text('관계 설명!', 14, 74, s: 14);
+    p.text('ON THE TEST', 14, 20, s: 17, c: red);
+    p.text('how do the two', 14, 50, s: 14);
+    p.text('connect??', 14, 74, s: 14);
   });
   return p;
 }
@@ -324,8 +339,8 @@ Pg lecture1() {
 Pg lecture2() {
   final p = Pg('02-lecture-math', 'grid-s', 'black', 12);
   const y = '#ffe066', s = '#74c0fc', k = '#faa2c1', g = '#8ce99a';
-  p.title('미분과 적분', 24, 18, 34, y, '#e8590c');
-  p.text('수학 2 - 5강 총정리', 280, 32, s: 15, c: s);
+  p.title('Calculus', 24, 18, 34, y, '#e8590c');
+  p.text('Math II - lecture 5 recap', 280, 32, s: 15, c: s);
 
   // main graph
   double f(double x) => 250 - 62 * math.sin((x - 60) / 62) - (x - 60) * .12;
@@ -351,36 +366,36 @@ Pg lecture2() {
     p.disc(x, f(x), 5, c);
     p.dashed((x, f(x)), (x, 330), c);
   }
-  p.text('극댓값', 128, 150, s: 15, c: k);
-  p.text('극솟값', 330, 308, s: 15, c: g);
+  p.text('local max', 128, 150, s: 15, c: k);
+  p.text('local min', 344, 308, s: 15, c: g);
   p.text("f'(x) = 0", 112, 100, s: 17, c: white);
   p.arrow(150, 120, 156, 142, c: white);
   p.text('a', 146, 340, s: 15, c: y);
   p.text('b', 326, 340, s: 15, c: y);
   p.text('x', 474, 322, s: 15, c: white);
   p.text('y', 44, 86, s: 15, c: white);
-  p.text('넓이 S', 204, 292, s: 15, c: white);
+  p.text('area S', 204, 292, s: 15, c: white);
 
   // formulas
   p.card(498, 70, 292, 182, '#212529', y);
-  p.text('도함수의 정의', 514, 84, s: 17, c: y);
+  p.text('def. of derivative', 514, 84, s: 17, c: y);
   p.text("f'(x) = ", 514, 138, s: 19, c: white);
   p.text('f(x+h) - f(x)', 598, 116, s: 16, c: white);
   p.line([(598, 146), (776, 144)], c: white, w: 1.8);
   p.text('h', 678, 158, s: 16, c: white);
-  p.text('h → 0 극한', 604, 188, s: 13, c: k);
+  p.text('limit h → 0', 604, 188, s: 13, c: k);
   p.text("(x^n)' = nx^n^-^1", 540, 218, s: 19, c: g);
 
   p.card(806, 18, 272, 234, '#212529', s);
-  p.text('미분 공식표', 822, 32, s: 17, c: s);
+  p.text('cheat sheet', 822, 32, s: 17, c: s);
   for (final (i, t) in [
-    '상수 c → 0',
+    'const c → 0',
     'x → 1',
-    'x² → 2x',
-    'x³ → 3x²',
+    'x^2 → 2x',
+    'x^3 → 3x^2',
     'sin x → cos x',
-    'cos x → −sin x',
-    'eˣ → eˣ',
+    'cos x → -sin x',
+    'e^x → e^x',
     'ln x → 1/x',
   ].indexed) {
     p.disc(826, 69.0 + i * 22, 2.5, y);
@@ -388,7 +403,7 @@ Pg lecture2() {
   }
 
   // sign table
-  p.text('증감표', 26, 372, s: 17, c: k);
+  p.text('sign chart', 26, 372, s: 17, c: k);
   for (var i = 0; i < 4; i++) {
     p.line([(26, 398.0 + i * 34), (470, 398.0 + i * 34)], c: white, w: 1.2);
   }
@@ -396,9 +411,9 @@ Pg lecture2() {
     p.line([(x, 398), (x, 500)], c: white, w: 1.2);
   }
   for (final (r, row) in [
-    ['x', '…', '-1', '…', '1', '…'],
-    ["f'(x)", '+', '0', '−', '0', '+'],
-    ['f(x)', '증가', '2', '감소', '-2', '증가'],
+    ['x', '...', '-1', '...', '1', '...'],
+    ["f'(x)", '+', '0', '-', '0', '+'],
+    ['f(x)', 'up', '2', 'down', '-2', 'up'],
   ].indexed) {
     for (final (c, t) in row.indexed) {
       p.type(
@@ -415,7 +430,7 @@ Pg lecture2() {
   p.oval(134, 532, 116, 22, c: k);
 
   // integral
-  p.text('정적분', 498, 270, s: 19, c: g);
+  p.text('Definite integral', 498, 270, s: 19, c: g);
   p.under(498, 566, 296, g);
   p.line(
     [(532, 316), (522, 314), (518, 326), (516, 366), (510, 378), (500, 374)],
@@ -427,9 +442,9 @@ Pg lecture2() {
   p.text('a', 520, 376, s: 13, c: white);
   p.text('f(x) dx = F(b) - F(a)', 548, 338, s: 18, c: white);
   p.card(498, 406, 292, 150, '#212529', g);
-  p.text('예제', 512, 418, s: 15, c: g);
+  p.text('Example', 512, 418, s: 15, c: g);
   p.type(
-    '0부터 2까지 3x² + 2x 를 적분하시오.\n\n[ x³ + x² ] 에 2와 0 대입\n= (8 + 4) − 0',
+    'integrate 3x^2 + 2x from 0 to 2\n\n[ x^3 + x^2 ] plug in 2 and 0\n= (8 + 4) - 0',
     512,
     444,
     size: 12.5,
@@ -440,7 +455,7 @@ Pg lecture2() {
   p.oval(704, 532, 46, 19, c: k);
 
   // volume sketch
-  p.text('회전체의 부피', 806, 270, s: 17, c: y);
+  p.text('volume of revolution', 806, 270, s: 17, c: y);
   p.area([
     (840, 390),
     (880, 350),
@@ -467,8 +482,8 @@ Pg lecture2() {
   );
   p.arrow(820, 390, 1076, 390, c: white);
   p.sticky(900, 474, 174, 86, '#fff3a6', () {
-    p.text('V = 단면의', 14, 18, s: 16);
-    p.text('넓이를 적분!', 14, 50, s: 16, c: red);
+    p.text('V = integrate', 14, 18, s: 16);
+    p.text('the slices!', 14, 50, s: 16, c: red);
   });
   return p;
 }
@@ -477,9 +492,9 @@ Pg lecture2() {
 Pg meeting1() {
   final p = Pg('03-meeting-sprint', 'dot-s', 'white', 13);
   p.hl(24, 270, 46, '#74c0fc', 20);
-  p.text('주간 스프린트 회의', 26, 22, s: 26, c: navy);
+  p.text('Weekly Sprint Sync', 26, 22, s: 26, c: navy);
   p.type(
-    '11월 23일 (월) 10:00 · 회의실 B · 참석: 민지, 준호, 서연, 지훈, 하늘',
+    'Mon Nov 23, 10am · Room B · Mia, Jun, Sam, Leo, Ava',
     28,
     68,
     width: 460,
@@ -488,28 +503,28 @@ Pg meeting1() {
 
   // kanban
   for (final (i, col) in [
-    ('할 일', '#fff0f6', '#d6336c'),
-    ('진행 중', '#fff9db', orange),
-    ('완료', '#ebfbee', green),
+    ('To do', '#fff0f6', '#d6336c'),
+    ('Doing', '#fff9db', orange),
+    ('Done', '#ebfbee', green),
   ].indexed) {
     final x = 24.0 + i * 166;
     p.card(x, 96, 154, 300, col.$2, col.$3);
     p.text(col.$1, x + 12, 108, s: 17, c: col.$3);
     final cards = [
       [
-        ('설문 결과 정리', '하늘 · 11/27'),
-        ('결제 화면 설계', '서연 · 12/01'),
-        ('도움말 문구', '지훈 · 12/02'),
+        ('survey results', 'Ava · 11/27'),
+        ('checkout screen', 'Sam · 12/01'),
+        ('help copy', 'Leo · 12/02'),
       ],
       [
-        ('첫 화면 개편', '민지 · 11/26'),
-        ('로그인 오류 분석', '준호 · 11/25'),
-        ('알림 설정 추가', '준호 · 11/30'),
+        ('new home page', 'Mia · 11/26'),
+        ('login bug!', 'Jun · 11/25'),
+        ('push settings', 'Jun · 11/30'),
       ],
       [
-        ('시안 B안 확정', '민지 · 완료'),
-        ('베타 모집 공지', '지훈 · 완료'),
-        ('속도 개선 1차', '서연 · 완료'),
+        ('pick design B', 'Mia · done'),
+        ('beta invite', 'Leo · done'),
+        ('speed pass 1', 'Sam · done'),
       ],
     ][i];
     for (final (j, c) in cards.indexed) {
@@ -527,16 +542,16 @@ Pg meeting1() {
     }
   }
   p.oval(267, 257, 86, 46, c: red, w: 2.4);
-  p.text('최우선!', 256, 404, s: 16, c: red);
+  p.text('FIRST!', 256, 404, s: 16, c: red);
 
   // bar chart
   p.card(534, 20, 300, 220, white, navy);
-  p.text('주간 활성 사용자', 548, 34, s: 16, c: navy);
+  p.text('weekly active users', 548, 34, s: 16, c: navy);
   p.line([(556, 206), (818, 206)], w: 1.4);
   for (final (i, h) in [46.0, 62.0, 58.0, 88.0, 104.0, 132.0].indexed) {
     final x = 566.0 + i * 42;
     p.card(x, 206 - h, 26, h, i == 5 ? '#ffa94d' : '#a5d8ff', navy);
-    p.type('${i + 1}주', x + 5, 212, size: 10, width: 30, c: gray);
+    p.type('w${i + 1}', x + 5, 212, size: 10, width: 30, c: gray);
   }
   p.line(
     [(578, 148), (620, 132), (662, 134), (704, 106), (746, 90), (786, 62)],
@@ -548,7 +563,7 @@ Pg meeting1() {
 
   // donut
   p.card(850, 20, 228, 220, white, navy);
-  p.text('문의 유형', 864, 34, s: 16, c: navy);
+  p.text('support tickets', 864, 34, s: 16, c: navy);
   const slices = ['#ff8787', '#ffd43b', '#69db7c', '#74c0fc'];
   var a = -math.pi / 2;
   for (final (i, frac) in [.46, .27, .17, .10].indexed) {
@@ -573,14 +588,19 @@ Pg meeting1() {
     );
     a = end;
   }
-  for (final (i, t) in ['로그인 46%', '동기화 27%', '내보내기 17%', '기타 10%'].indexed) {
+  for (final (i, t) in [
+    'login 46%',
+    'sync 27%',
+    'export 17%',
+    'other 10%',
+  ].indexed) {
     p.disc(998, 104.0 + i * 24, 5, slices[i]);
     p.type(t, 1008, 97.0 + i * 24, size: 10.5, width: 70);
   }
 
   // gantt
   p.card(534, 256, 544, 188, white, navy);
-  p.text('출시 일정', 548, 268, s: 16, c: navy);
+  p.text('Road to launch', 548, 268, s: 16, c: navy);
   for (var i = 0; i <= 5; i++) {
     final x = 640.0 + i * 84;
     p.dashed((x, 296), (x, 436), '#adb5bd');
@@ -589,37 +609,37 @@ Pg meeting1() {
     p.type(t, 668.0 + i * 84, 280, size: 10, width: 40, c: gray);
   }
   for (final (i, t) in [
-    ('기획', 640.0, 130.0, '#b197fc'),
-    ('디자인', 690.0, 150.0, '#faa2c1'),
-    ('개발', 760.0, 210.0, '#74c0fc'),
-    ('검수', 890.0, 110.0, '#ffd43b'),
+    ('plan', 640.0, 130.0, '#b197fc'),
+    ('design', 690.0, 150.0, '#faa2c1'),
+    ('build', 760.0, 210.0, '#74c0fc'),
+    ('QA', 890.0, 110.0, '#ffd43b'),
   ].indexed) {
     final y = 308.0 + i * 32;
     p.type(t.$1, 550, y + 2, size: 12, width: 70, bold: true);
     p.card(t.$2, y, t.$3, 18, t.$4, ink);
   }
   p.shape([(1010, 400), (1019, 410), (1010, 420), (1001, 410)], red, ink);
-  p.text('출시!', 1026, 402, s: 14, c: red);
+  p.text('ship!', 1026, 402, s: 14, c: red);
 
   // decisions
-  p.text('결정 사항', 26, 434, s: 18, c: navy);
+  p.text('Decisions', 26, 434, s: 18, c: navy);
   p.under(26, 112, 460, navy);
   p.hl(120, 176, 486);
-  p.text('1. 출시는 12/14 로 확정', 36, 474, s: 16);
-  p.text('2. 로그인 오류를 가장 먼저 해결', 36, 504, s: 16);
-  p.text('3. 첫 화면은 시안 B 로 진행', 36, 534, s: 16);
-  p.text('다음 회의', 534, 462, s: 17, c: navy);
-  p.text('11/30 (월) 10:00', 546, 500, s: 17);
+  p.text('1. launch = {Dec 7} Dec 14', 36, 474, s: 16);
+  p.text('2. fix login bug before all', 36, 504, s: 16);
+  p.text('3. home page goes with B', 36, 534, s: 16);
+  p.text('next meeting', 534, 462, s: 17, c: navy);
+  p.text('Mon 11/30, 10am', 546, 500, s: 17);
   p.oval(634, 508, 106, 24, c: red);
   p.sticky(776, 456, 146, 102, '#ffc9de', () {
-    p.text('위험 요소', 14, 18, s: 16, c: red);
-    p.text('검수 기간이', 14, 48, s: 13);
-    p.text('빠듯함', 14, 72, s: 13);
+    p.text('RISK', 14, 18, s: 16, c: red);
+    p.text('QA window is', 14, 48, s: 13);
+    p.text('really tight', 14, 72, s: 13);
   });
   p.sticky(932, 456, 146, 102, '#c5e3ff', () {
-    p.text('아이디어', 14, 18, s: 16, c: blue);
-    p.text('첫 실행 때', 14, 48, s: 13);
-    p.text('안내 3장', 14, 72, s: 13);
+    p.text('idea', 14, 18, s: 16, c: blue);
+    p.text('on first run,', 14, 48, s: 13);
+    p.text('3 tip cards', 14, 72, s: 13);
   });
   return p;
 }
@@ -627,9 +647,9 @@ Pg meeting1() {
 // ---- meeting 2: user journey workshop
 Pg meeting2() {
   final p = Pg('04-meeting-journey', 'grid-s', 'cream', 14);
-  p.title('사용자 여정 지도', 24, 18, 30, '#9775fa', '#3b1f7a');
+  p.title('User Journey Map', 24, 18, 30, '#9775fa', '#3b1f7a');
   p.type(
-    '신제품 기획 워크숍 · 목표: 처음 쓰는 사람도 3분 안에 첫 노트',
+    'product workshop · goal: first note in under 3 min',
     352,
     34,
     width: 460,
@@ -638,7 +658,7 @@ Pg meeting2() {
   );
 
   const cols = ['#c5e3ff', '#cdf0c4', '#fff3a6', '#ffd8a8', '#ffc9de'];
-  const steps = ['발견', '설치', '첫 실행', '첫 노트', '공유'];
+  const steps = ['discover', 'install', 'first run', 'first note', 'share'];
   for (var i = 0; i < 5; i++) {
     final x = 112.0 + i * 160;
     p.shape(
@@ -653,29 +673,29 @@ Pg meeting2() {
       cols[i],
       navy,
     );
-    p.text(steps[i], x + 80 - steps[i].length * 9, 83, s: 17, c: navy);
+    p.text(steps[i], x + 78 - p.measure(steps[i], 17) / 2, 83, s: 17, c: navy);
   }
-  for (final (i, t) in ['행동', '생각', '감정'].indexed) {
+  for (final (i, t) in ['does', 'thinks', 'feels'].indexed) {
     p.text(t, 36, [140.0, 214.0, 318.0][i], s: 18, c: navy);
   }
   for (final y in [190.0, 266.0, 392.0]) {
     p.dashed((24, y), (910, y));
   }
   for (final (i, t) in [
-    '친구 추천과\n검색으로 알게 됨',
-    '스토어에서\n내려받기',
-    '권한 안내와\n로그인',
-    '펜을 골라\n써 보기',
-    '그림 파일로\n보내기',
+    'friend tells them,\nor store search',
+    'downloads from\nthe store',
+    'permission popups\n+ sign in',
+    'picks a pen,\nscribbles',
+    'sends it as\nan image',
   ].indexed) {
     p.type(t, 128.0 + i * 160, 130, size: 11.5, width: 150);
   }
   for (final (i, t) in [
-    '"필기가\n편할까?"',
-    '"용량이\n작네"',
-    '"로그인을\n꼭 해야 해?"',
-    '"생각보다\n부드럽다"',
-    '"예쁘게\n나왔다!"',
+    '"is writing\ncomfy?"',
+    '"oh, it\'s\nsmall"',
+    '"do I HAVE to\nsign in?"',
+    '"smoother than\nI thought"',
+    '"looks so\ncute!"',
   ].indexed) {
     p.card(122.0 + i * 160, 200, 136, 56, cols[i], '#868e96');
     p.type(t, 134.0 + i * 160, 211, size: 12, width: 120, bold: true);
@@ -695,28 +715,35 @@ Pg meeting2() {
     p.face(q.$1, q.$2, 14, i == 2 ? '#ff8787' : '#ffe066', sad: i == 2);
   }
   p.oval(510, 364, 40, 28, c: red, w: 2.4);
-  p.text('이탈 구간!', 560, 366, s: 16, c: red);
+  p.text('they quit here!', 560, 366, s: 16, c: red);
 
   // matrix
-  p.text('개선 우선순위', 26, 404, s: 18, c: navy);
+  p.text('what to fix first', 26, 404, s: 18, c: navy);
   p.area([(60, 434), (250, 434), (250, 494), (60, 494)], '#d3f9d8');
   p.arrow(60, 554, 450, 554);
   p.arrow(60, 554, 60, 428);
   p.line([(250, 434), (250, 552)], c: gray, w: 1);
   p.line([(62, 494), (444, 494)], c: gray, w: 1);
-  p.type('바로 하기\n간편 로그인 · 예시 노트', 72, 446, size: 12, width: 170, bold: true);
-  p.type('계획 세우기\n함께 쓰기 · 웹 보기', 262, 446, size: 12, width: 170);
-  p.type('나중에\n테마 · 스티커', 72, 506, size: 12, width: 170);
-  p.type('보류\n음성 녹음', 262, 506, size: 12, width: 170);
-  p.text('효과', 24, 432, s: 11, c: gray);
-  p.text('노력', 456, 546, s: 11, c: gray);
+  p.type(
+    'DO NOW\neasy login · sample notes',
+    72,
+    446,
+    size: 12,
+    width: 170,
+    bold: true,
+  );
+  p.type('PLAN\nco-editing · web view', 262, 446, size: 12, width: 170);
+  p.type('LATER\nthemes · stickers', 72, 506, size: 12, width: 170);
+  p.type('PARKED\nvoice memo', 262, 506, size: 12, width: 170);
+  p.text('value', 24, 432, s: 11, c: gray);
+  p.text('effort', 456, 546, s: 11, c: gray);
 
-  p.text('실행 계획', 496, 404, s: 18, c: navy);
+  p.text('action items', 496, 404, s: 18, c: navy);
   for (final (i, t) in [
-    '로그인 없이 시작하기',
-    '예시 노트 3개 넣기',
-    '권한 안내 문구 줄이기',
-    '12월 2주 시험 출시',
+    'start without login',
+    'add 3 sample notes',
+    'shorter permission text',
+    'soft launch Dec wk 2',
   ].indexed) {
     p.check(500, 440.0 + i * 30, i < 2);
     p.text(t, 526, 440.0 + i * 30, s: 15);
@@ -724,7 +751,7 @@ Pg meeting2() {
 
   // persona
   p.card(928, 18, 152, 372, white, navy);
-  p.text('대표 사용자', 944, 30, s: 15, c: navy);
+  p.text('our persona', 944, 30, s: 15, c: navy);
   p.face(1004, 108, 46, '#ffe8cc');
   p.area([
     (958, 100),
@@ -737,24 +764,31 @@ Pg meeting2() {
     (1000, 90),
     (976, 84),
   ], '#5c3d2e');
-  p.type('김하루, 22세\n대학생', 944, 166, size: 12.5, bold: true, width: 130);
   p.type(
-    '· 태블릿으로 필기\n· 강의 자료에 메모\n· 예쁜 정리 좋아함\n\n원하는 것\n빠른 시작, 편한 펜\n\n불편한 것\n긴 가입 절차',
+    'Haru, 22\ncollege student',
+    944,
+    166,
+    size: 12.5,
+    bold: true,
+    width: 130,
+  );
+  p.type(
+    '· writes on a tablet\n· marks up slides\n· likes pretty notes\n\nwants:\nfast start, good pen\n\nhates:\nlong sign-ups',
     944,
     212,
     size: 11.5,
     width: 134,
   );
   p.sticky(750, 418, 156, 118, '#cdf0c4', () {
-    p.text('다음까지', 14, 18, s: 17, c: green);
-    p.text('화면 초안', 14, 52, s: 15);
-    p.text('2종 준비', 14, 80, s: 15);
+    p.text('by next time', 14, 18, s: 17, c: green);
+    p.text('2 screen', 14, 52, s: 15);
+    p.text('drafts', 14, 80, s: 15);
   });
   p.sticky(922, 412, 156, 136, '#fff3a6', () {
-    p.text('담당', 14, 18, s: 17, c: orange);
-    p.text('민지: 화면', 14, 52, s: 14);
-    p.text('준호: 개발', 14, 78, s: 14);
-    p.text('서연: 문구', 14, 104, s: 14);
+    p.text('owners', 14, 18, s: 17, c: orange);
+    p.text('Mia: screens', 14, 52, s: 14);
+    p.text('Jun: code', 14, 78, s: 14);
+    p.text('Sam: copy', 14, 104, s: 14);
   });
   return p;
 }
@@ -762,13 +796,13 @@ Pg meeting2() {
 // ---- diary 1: monthly spread
 Pg diary1() {
   final p = Pg('05-diary-november', 'plain', 'cream', 15);
-  p.title('11월', 28, 16, 42, '#ff922b', '#7f3d0c');
-  p.text('가을 기록', 150, 36, s: 19, c: brown);
-  p.under(150, 244, 62, orange);
+  p.title('November', 28, 16, 42, '#ff922b', '#7f3d0c');
+  p.text('fall diary', 262, 36, s: 19, c: brown);
+  p.under(262, 350, 62, orange);
 
   // calendar
   const x0 = 28.0, y0 = 100.0, cw = 62.0, ch = 52.0;
-  for (final (i, d) in ['일', '월', '화', '수', '목', '금', '토'].indexed) {
+  for (final (i, d) in ['S', 'M', 'T', 'W', 'T', 'F', 'S'].indexed) {
     p.text(d, x0 + i * cw + 24, 80, s: 13, c: i == 0 ? red : brown);
   }
   const marks = {
@@ -791,20 +825,26 @@ Pg diary1() {
     );
   }
   for (final (d, t) in [
-    (5, '생일'),
-    (11, '시험'),
-    (14, '영화'),
-    (21, '산책'),
-    (28, '바다'),
+    (5, 'bday'),
+    (11, 'exam'),
+    (14, 'movie'),
+    (21, 'walk'),
+    (28, 'sea'),
   ]) {
     final i = d - 1;
     p.text(t, x0 + (i % 7) * cw + 16, y0 + (i ~/ 7) * ch + 24, s: 15);
   }
 
   // habit tracker
-  p.text('습관 기록', 30, 374, s: 17, c: brown);
+  p.text('habits', 30, 374, s: 17, c: brown);
   const dots = ['#74c0fc', '#8ce99a', '#d0bfff', '#ffc078', '#faa2c1'];
-  for (final (r, h) in ['물 마시기', '산책', '독서', '일찍 자기', '일기'].indexed) {
+  for (final (r, h) in [
+    'water',
+    'walk',
+    'read',
+    'sleep early',
+    'journal',
+  ].indexed) {
     final y = 404.0 + r * 31;
     p.text(h, 34, y + 2, s: 13);
     for (var i = 0; i < 14; i++) {
@@ -878,12 +918,12 @@ Pg diary1() {
   p.line([(842, 12), (884, 40)], c: '#ffe066', w: 22, tool: 'highlighter');
 
   p.hl(486, 640, 308, '#ffc078', 14);
-  p.text('21일, 공원 산책', 488, 290, s: 19, c: brown);
+  p.text('21st - park walk', 488, 290, s: 19, c: brown);
   for (final (i, t) in [
-    '노란 은행잎이 길에 가득해서',
-    '발밑에서 바스락 소리가 났다.',
-    '따뜻한 커피를 마시며',
-    '벤치에 한참 앉아 있었다.',
+    'yellow ginkgo leaves everywhere,',
+    'crunching under my shoes.',
+    'got a warm coffee and just',
+    'sat on the bench for ages.',
   ].indexed) {
     p.text(t, 490, 326.0 + i * 30, s: 15);
   }
@@ -907,8 +947,13 @@ Pg diary1() {
 
   // right column
   p.card(890, 20, 190, 152, '#fff9db', orange);
-  p.text('이번 달 목표', 904, 32, s: 15, c: orange);
-  for (final (i, t) in ['책 두 권 읽기', '매일 만 보 걷기', '일기 쓰기', '요리 배우기'].indexed) {
+  p.text('this month', 904, 32, s: 15, c: orange);
+  for (final (i, t) in [
+    'read 2 books',
+    '10k steps',
+    'write daily',
+    'learn a dish',
+  ].indexed) {
     p.check(904, 62.0 + i * 27, i != 3);
     p.text(t, 926, 62.0 + i * 27, s: 12);
   }
@@ -936,10 +981,10 @@ Pg diary1() {
       );
     }
   }
-  p.text('길에서 만난 친구', 922, 320, s: 13, c: brown);
+  p.text('met this guy!', 922, 320, s: 13, c: brown);
 
   p.card(890, 354, 190, 96, white, brown);
-  p.text('오늘 기분', 904, 366, s: 14, c: brown);
+  p.text('mood today', 904, 366, s: 14, c: brown);
   for (final (i, c) in [
     '#ff8787',
     '#ffc078',
@@ -952,17 +997,17 @@ Pg diary1() {
   p.oval(1020, 414, 18, 18, c: red, w: 2.4);
 
   p.sticky(488, 456, 190, 102, '#ffc9de', () {
-    p.text('오늘의 행복', 16, 18, s: 17, c: red);
-    p.text('바람이 시원했다', 16, 50, s: 14);
-    p.text('국수가 맛있었다', 16, 76, s: 14);
+    p.text('happy things', 16, 18, s: 17, c: red);
+    p.text('cool breeze', 16, 50, s: 14);
+    p.text('yummy noodles', 16, 76, s: 14);
   });
   p.sticky(692, 456, 186, 102, '#c5e3ff', () {
-    p.text('사고 싶은 것', 16, 18, s: 16, c: blue);
-    p.text('새 목도리', 16, 50, s: 14);
-    p.text('색연필 세트', 16, 76, s: 14);
+    p.text('wishlist', 16, 18, s: 16, c: blue);
+    p.text('new scarf', 16, 50, s: 14);
+    p.text('color pencils', 16, 76, s: 14);
   });
-  p.text('다음 달도 천천히,', 896, 478, s: 15, c: brown);
-  p.text('따뜻하게!', 930, 508, s: 18, c: red);
+  p.text('next month: slow', 896, 478, s: 15, c: brown);
+  p.text('& cozy!', 930, 508, s: 18, c: red);
   p.under(930, 1030, 534);
   return p;
 }
@@ -970,8 +1015,8 @@ Pg diary1() {
 // ---- diary 2: travel scrapbook
 Pg diary2() {
   final p = Pg('06-diary-travel', 'dot-s', 'white', 16);
-  p.title('바다 여행', 26, 16, 44, '#339af0', '#0b3d6e');
-  p.text('1박 2일 / 강릉', 296, 36, s: 18, c: teal);
+  p.title('Sea Trip', 26, 16, 44, '#339af0', '#0b3d6e');
+  p.text('2 days in Gangneung', 296, 36, s: 18, c: teal);
 
   // main picture
   p.card(26, 92, 452, 300, white, ink);
@@ -1037,10 +1082,10 @@ Pg diary2() {
   p.line([(448, 82), (492, 112)], c: '#ffe066', w: 22, tool: 'highlighter');
   p.hl(34, 306, 456, '#74c0fc');
   for (final (i, t) in [
-    '파도 소리를 듣고 있으니',
-    '복잡하던 마음이 조용해졌다.',
-    '모래에 이름도 쓰고',
-    '조개도 두 개 주웠다.',
+    'listening to the waves,',
+    'my busy head went quiet.',
+    'wrote our names in the sand',
+    'and found two shells!',
   ].indexed) {
     p.text(t, 34, 410.0 + i * 33, s: 18);
   }
@@ -1057,7 +1102,7 @@ Pg diary2() {
     (770, 112),
     (736, 70),
   ], '#a5d8ff');
-  p.text('우리의 길', 512, 32, s: 17, c: green);
+  p.text('our route', 512, 32, s: 17, c: green);
   const stops = [(548.0, 230.0), (610.0, 150.0), (692.0, 190.0), (724.0, 92.0)];
   for (var i = 0; i < 3; i++) {
     p.dashed(stops[i], stops[i + 1], red);
@@ -1079,8 +1124,8 @@ Pg diary2() {
     );
     p.disc(q.$1, q.$2 - 18, 4, white);
     p.text(
-      ['서울', '강릉역', '시장', '안목 해변'][i],
-      q.$1 - [20.0, 66.0, 14.0, 70.0][i],
+      ['Seoul', 'station', 'market', 'Anmok beach'][i],
+      q.$1 - [20.0, 66.0, 14.0, 106.0][i],
       q.$2 + [6.0, -18.0, 6.0, 8.0][i],
       s: 13,
     );
@@ -1088,15 +1133,15 @@ Pg diary2() {
 
   // timetable
   p.card(498, 292, 330, 266, white, navy);
-  p.text('일정표', 512, 304, s: 17, c: navy);
+  p.text('schedule', 512, 304, s: 17, c: navy);
   p.line([(570, 336), (570, 540)], c: navy, w: 2);
   for (final (i, t) in [
-    ('07:10', '기차 출발'),
-    ('09:30', '강릉 도착'),
-    ('11:00', '중앙 시장 구경'),
-    ('13:00', '점심: 초당 순두부'),
-    ('15:30', '안목 해변 카페'),
-    ('18:00', '노을 보기'),
+    ('07:10', 'train leaves'),
+    ('09:30', 'arrive!'),
+    ('11:00', 'central market'),
+    ('13:00', 'lunch: soft tofu'),
+    ('15:30', 'beach cafe'),
+    ('18:00', 'sunset'),
   ].indexed) {
     final y = 340.0 + i * 36;
     p.disc(
@@ -1112,8 +1157,14 @@ Pg diary2() {
 
   // expenses
   p.card(846, 20, 234, 190, '#fff9db', orange);
-  p.text('여행 경비', 860, 32, s: 17, c: orange);
-  p.type('기차표 (왕복)\n숙소\n식사\n카페와 간식\n기념품', 862, 62, size: 12.5, width: 130);
+  p.text('spent', 860, 32, s: 17, c: orange);
+  p.type(
+    'train (both ways)\nroom\nfood\ncafe + snacks\nsouvenirs',
+    862,
+    62,
+    size: 12.5,
+    width: 130,
+  );
   p.type(
     '55,200\n80,000\n42,000\n18,500\n12,000',
     1004,
@@ -1167,25 +1218,25 @@ Pg diary2() {
   ]) {
     p.disc(x, y, 2.5, '#fff3bf');
   }
-  p.text('주운 것들', 904, 330, s: 15, c: brown);
+  p.text('found these', 904, 330, s: 15, c: brown);
 
   p.sticky(846, 360, 234, 108, '#c5e3ff', () {
-    p.text('다음에 또 오면', 16, 18, s: 17, c: blue);
-    p.text('서핑 배워 보기', 16, 52, s: 15);
-    p.text('일출 꼭 보기', 16, 80, s: 15);
+    p.text('next time:', 16, 18, s: 17, c: blue);
+    p.text('try surfing', 16, 52, s: 15);
+    p.text('see the sunrise', 16, 80, s: 15);
   });
-  p.text('기분: 최고!', 862, 492, s: 20, c: red);
+  p.text('mood: the best!', 862, 492, s: 20, c: red);
   p.line(
     [
-      (1040, 538),
-      (1012, 514),
-      (1016, 496),
-      (1030, 494),
-      (1040, 506),
-      (1050, 494),
-      (1064, 496),
-      (1068, 514),
-      (1040, 538),
+      (1056, 538),
+      (1028, 514),
+      (1032, 496),
+      (1046, 494),
+      (1056, 506),
+      (1066, 494),
+      (1080, 496),
+      (1084, 514),
+      (1056, 538),
     ],
     c: red,
     w: 3,
