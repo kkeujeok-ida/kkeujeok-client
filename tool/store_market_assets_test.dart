@@ -334,10 +334,10 @@ final _shots = <String, _Shot Function(Map<String, Object?> brush)>{
     },
     over: (c) {
       c.drawRRect(
-        ui.RRect.fromLTRBR(90, 860, 170, 940, const ui.Radius.circular(8)),
+        ui.RRect.fromLTRBR(90, 750, 170, 830, const ui.Radius.circular(8)),
         _fill(0xFFB23A2E),
       );
-      _text(c, '끄', 130, 872, 48, color: 0xFFF6E9DA, center: true);
+      _text(c, '끄', 130, 762, 48, color: 0xFFF6E9DA, center: true);
     },
   ),
   // dense: a night full of dots, many colours, edge to edge
@@ -368,7 +368,7 @@ final _shots = <String, _Shot Function(Map<String, Object?> brush)>{
         s([(x, y), (x + 3, y + 2)], colors[4], 6 + p.rnd.nextDouble() * 9);
       }
     },
-    over: (c) => _text(c, 'galaxy spray', 60, 770, 46, color: 0xCCFFFFFF),
+    over: (c) => _text(c, 'galaxy spray', 130, 770, 46, color: 0xCCFFFFFF),
   ),
   // washes: overlapping hills and a few blooms
   '4-soft-watercolor': (brush) => (
@@ -444,7 +444,7 @@ final _shots = <String, _Shot Function(Map<String, Object?> brush)>{
       );
       for (var i = 0; i < 7; i++) {
         final x = 95.0 + i * 48;
-        s([(x, 440), (x + 26, 388)], '#23306b', 16);
+        s([(x, 420), (x + 26, 368)], '#23306b', 16);
       }
     },
     over: (c) {
