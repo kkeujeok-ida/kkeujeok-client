@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkeujeok/l10n/app_localizations.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
@@ -11,6 +12,7 @@ import 'package:kkeujeok/ops/ops.dart';
 import 'package:kkeujeok/render/page_painter.dart';
 import 'package:kkeujeok/storage/asset_store.dart';
 import 'package:kkeujeok/storage/note_data.dart';
+import 'package:kkeujeok/storage/note_store.dart';
 import 'package:kkeujeok/ui/note_editor.dart';
 import 'package:kkeujeok/ui/page_overview.dart';
 
@@ -123,15 +125,38 @@ void main() {
     List<int> pages = const [0, 1, 2],
     List<int>? bytes,
     Future<bool> Function(Uri)? openUrl,
+    bool conflicted = false,
+    List<Map<String, Object?>> elements = const [],
   }) async {
+    final store = NoteStore(data);
     await t.runAsync(() async {
       final hash = await AssetStore(data)
           .write(Uint8List.fromList(bytes ?? pdf), 'pdf');
       final f = File('${docs.path}/$noteDataDirName/${_id(1)}/working.kkj')
         ..parent.createSync(recursive: true);
-      f.writeAsBytesSync(encodeKkj(_note(hash, pages)));
+      final note = _note(hash, pages);
+      (note.pages.first['elements'] as List).addAll(elements);
+      f.writeAsBytesSync(encodeKkj(note));
+      if (conflicted) {
+        await store.updateSync(
+          _id(1),
+          (s) => s.copyWith(
+            conflicts: [
+              {
+                'pageId': _id(1001),
+                'kind': 'bothEdited',
+                'rev': _id(1),
+                'theirsRev': _id(2),
+                'detectedAt': '2026-12-01T00:00:00.000Z',
+                'originalIndex': 0,
+                'resolvedAt': null,
+              },
+            ],
+          ),
+        );
+      }
     });
-    await pumpApp(t, noteData: data, openUrl: openUrl);
+    await pumpApp(t, noteData: data, noteStore: store, openUrl: openUrl);
     await settle(t);
     await t.tap(find.text('Planner'));
     await settle(t);
@@ -312,5 +337,52 @@ void main() {
     await settle(t);
     expect(painter(t).viewport!.offset, start);
     expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('a conflicted page follows with no blocked notice', (t) async {
+    await open(t, conflicted: true);
+    final notice = words(t).conflictReadOnlyBlocked;
+    final start = painter(t).viewport!.offset;
+    t.takeAnnouncements();
+    for (final key in [null, LogicalKeyboardKey.keyE]) {
+      if (key != null) await t.sendKeyEvent(key);
+      await tapLink(t);
+      expect(painter(t).viewport!.offset.dy, lessThan(start.dy - 300));
+      expect(
+        t.takeAnnouncements().map((a) => a.message),
+        isNot(contains(notice)),
+      );
+      await t.tap(find.byType(SnackBarAction));
+      await settle(t);
+    }
+    // The notice itself still comes for a try to write.
+    await t.tapAt(at(t, 400, 400), kind: PointerDeviceKind.stylus);
+    await settle(t);
+    expect(t.takeAnnouncements().map((a) => a.message), contains(notice));
+  });
+
+  testWidgets('an answer tape over a link takes the tap', (t) async {
+    await open(
+      t,
+      elements: [
+        {
+          'id': _id(9),
+          'type': 'stroke',
+          'tool': 'tape',
+          'color': '#FFEB3B',
+          'width': 20,
+          'usePressure': false,
+          'points': [
+            [100, 97, 0.5, 0],
+            [200, 97, 0.5, 10],
+          ],
+        },
+      ],
+    );
+    final start = painter(t).viewport!.offset;
+    await tapLink(t);
+    expect(painter(t).viewport!.offset, start);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(painter(t).page['elements'], hasLength(1));
   });
 }

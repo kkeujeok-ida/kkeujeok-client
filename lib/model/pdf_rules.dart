@@ -211,7 +211,7 @@ typedef PdfLink = Map<String, Object?>;
 // as another one.
 final _webUri = RegExp(r'^https?://', caseSensitive: false);
 final _hidden = RegExp(
-  r'[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]',
+  r'[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]',
 );
 
 /// `pdf.linkHit`: `{page}` or `{uri}` of the link under a note page point, or
