@@ -202,3 +202,63 @@ Map<String, Object?> pdfPageDisplay(Map<String, Object?> i) {
     'invertElements': false,
   };
 }
+
+/// A `Link` annotation as read from the PDF: `rect` in PDF user space and
+/// either a destination `page` or a `uri`.
+typedef PdfLink = Map<String, Object?>;
+
+// Control, bidi and zero-width characters would make the confirmed address read
+// as another one.
+final _webUri = RegExp(r'^https?://', caseSensitive: false);
+final _hidden = RegExp(
+  r'[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]',
+);
+
+/// `pdf.linkHit`: `{page}` or `{uri}` of the link under a note page point, or
+/// null. The last counting annotation wins.
+Map<String, Object?>? pdfLinkHit(Map<String, Object?> i) {
+  final box = i['box'] as List, rotate = i['rotate'] as int;
+  final userUnit = i['userUnit'] as num, count = i['pageCount'] as int;
+  final x = (i['point'] as List)[0] as num, y = (i['point'] as List)[1] as num;
+  Map<String, Object?>? found;
+  for (final l in i['links'] as List) {
+    final r = (l as Map)['rect'], uri = l['uri'], page = l['page'];
+    if (!_rect(r)) continue;
+    Map<String, Object?>? to;
+    if (uri is String) {
+      if (_webUri.hasMatch(uri) && !_hidden.hasMatch(uri)) to = {'uri': uri};
+    } else if (page is int && page >= 0 && page < count) {
+      to = {'page': page};
+    }
+    if (to == null) continue;
+    final a = pdfPagePoint(box, rotate, userUnit, [(r as List)[0], r[1]]);
+    final b = pdfPagePoint(box, rotate, userUnit, [r[2], r[3]]);
+    if (x >= (a[0] < b[0] ? a[0] : b[0]) &&
+        x <= (a[0] > b[0] ? a[0] : b[0]) &&
+        y >= (a[1] < b[1] ? a[1] : b[1]) &&
+        y <= (a[1] > b[1] ? a[1] : b[1])) {
+      found = to;
+    }
+  }
+  return found;
+}
+
+/// `pdf.linkTarget`: the index of the note page an in-document link goes to,
+/// or null.
+int? pdfLinkTarget(List pages, int from, int page) {
+  if (from < 0 || from >= pages.length) return null;
+  final here = (pages[from] as Map)['background'];
+  if (!isPdfBackground(here)) return null;
+  int? last;
+  for (var i = 0; i < pages.length; i++) {
+    final bg = (pages[i] as Map)['background'];
+    if (!isPdfBackground(bg) ||
+        (bg as Map)['asset'] != (here as Map)['asset'] ||
+        bg['page'] != page) {
+      continue;
+    }
+    if (i >= from) return i;
+    last = i;
+  }
+  return last;
+}

@@ -1751,6 +1751,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pdfImportSaveFailed => 'Could not save the PDF as a note.';
 
   @override
+  String get linkMoved => 'Went to the linked page';
+
+  @override
+  String get linkBack => 'Back';
+
+  @override
+  String get linkNotInNote => 'The linked page is not in this note';
+
+  @override
+  String get linkConfirm => 'Open this address?';
+
+  @override
+  String get linkOpen => 'Open';
+
+  @override
+  String get linkOpenFailed => 'Could not open the address';
+
+  @override
   String get pdfDownloading => 'Downloading PDF';
 
   @override

@@ -56,7 +56,8 @@ import '../model/brush_advanced.dart';
 import '../render/asset_images.dart';
 import '../render/brush_assets.dart';
 import '../render/pdf_pages.dart';
-import '../model/pdf_rules.dart' show isPdfBackground;
+import '../model/pdf_rules.dart'
+    show isPdfBackground, pdfLinkHit, pdfLinkTarget;
 import '../model/canvas_rules.dart';
 import '../export/canvas_png.dart';
 import '../render/page_painter.dart';
@@ -129,6 +130,9 @@ const double _toolbarHeight = 34;
 /// Who owns the touches right now. The first input keeps them until every
 /// contact is up; a stylus/mouse is the one exception and takes over.
 enum _Mode { none, touchStroke, touchIdle, gesture, ignored, pen }
+
+/// A PDF link on note page [pageId]: a PDF page number or a web address.
+typedef _PageLink = ({String pageId, int? page, String? uri});
 
 /// True once a stylus has been seen (hover or contact) in this app run: from
 /// then on a finger never draws, it only pinches and pans. A device that has a
@@ -692,6 +696,118 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   // A press that began on a tape and may end as its toggle.
   ({int pointer, String id, Offset at, Duration t})? _tapeTap;
 
+  // ---- PDF links (spec/pdf.md "Following a link") ------------------------
+
+  // A press that began on a link and may end as following it.
+  ({int pointer, _PageLink link, Offset at, Duration t})? _linkTap;
+
+  /// The link a press at a screen point would follow: none when the tool, a
+  /// sticky, tape or text box takes it. The lasso's handles only exist on an
+  /// editable page, where the lasso follows no link.
+  _PageLink? _linkUnder(Offset local) {
+    if (_tool == _Tool.laser) return null;
+    final doc = _vp!.toPage(local);
+    final i = _pageAt(doc);
+    if (i < 0) return null;
+    final page = _pages[i], bg = page['background'];
+    if (!isPdfBackground(bg)) return null;
+    final pageId = page['id'] as String;
+    if (_tool != _Tool.pen &&
+        _tool != _Tool.shape &&
+        !_readOnly &&
+        !_receiving &&
+        !_history.isLocked(pageId)) {
+      return null;
+    }
+    final map = bg as Map;
+    final read = _pdf.links(map);
+    if (read == null) return null;
+    final p = doc - _geometry().rects[i].topLeft;
+    final to = pdfLinkHit({
+      'box': map['box'],
+      'rotate': (map['rotate'] as num).toInt(),
+      'userUnit': map['userUnit'],
+      'pageCount': read.pageCount,
+      'links': read.links,
+      'point': [p.dx, p.dy],
+    });
+    if (to == null ||
+        _stickyAt(doc) != null ||
+        _stickyCovered(doc) ||
+        _tapeUnder(local) != null ||
+        _textAtDoc(doc) != null) {
+      return null;
+    }
+    return (
+      pageId: pageId,
+      page: to['page'] as int?,
+      uri: to['uri'] as String?,
+    );
+  }
+
+  void _followLink(_PageLink link) {
+    final uri = link.uri;
+    if (uri != null) {
+      unawaited(_askLink(uri));
+      return;
+    }
+    final l10n = AppLocalizations.of(context);
+    final from = _pages.indexWhere((p) => p['id'] == link.pageId);
+    final to = pdfLinkTarget(_pages, from, link.page!);
+    if (to == null) {
+      _snack(l10n.linkNotInNote);
+      return;
+    }
+    if (to == from) return;
+    _goTo(_laidOut(_Fit.width, to), _Fit.width);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        appSnackBar(
+          content: Text(l10n.linkMoved),
+          action: SnackBarAction(
+            label: l10n.linkBack,
+            onPressed: () {
+              if (!mounted) return;
+              // By id: the page may have moved or gone since.
+              final i = _pages.indexWhere((p) => p['id'] == link.pageId);
+              if (i >= 0) _goTo(_laidOut(_Fit.width, i), _Fit.width);
+            },
+          ),
+        ),
+      );
+  }
+
+  /// A web address opens only after a yes that shows all of it.
+  Future<void> _askLink(String address) async {
+    final l10n = AppLocalizations.of(context);
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l10n.linkConfirm),
+        content: SingleChildScrollView(child: Text(address)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(l10n.linkOpen),
+          ),
+        ],
+      ),
+    );
+    if (open != true || !mounted) return;
+    var ok = false;
+    try {
+      ok = await ref.read(urlOpenerProvider)(Uri.parse(address));
+    } catch (_) {
+      ok = false;
+    }
+    if (!ok) _snack(l10n.linkOpenFailed);
+  }
+
   void _toggleTape(String id) => setState(
     () => _openTapes = _openTapes.contains(id)
         ? ({..._openTapes}..remove(id))
@@ -743,6 +859,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final pageId = _pages[hit.page]['id'] as String;
     if (!_canEditPage(pageId)) return false;
     _tapeTap = null;
+    _linkTap = null;
     _pointer = e.pointer;
     _strokePageId = pageId;
     _sd = _StickyDrag(pageId, hit.sticky, hit.part, doc, e.localPosition);
@@ -4541,6 +4658,17 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
             (e.kind == PointerDeviceKind.touch && _touches.isNotEmpty)
         ? null
         : (pointer: e.pointer, id: tid, at: e.localPosition, t: e.timeStamp);
+    // A finger or the left button on a link may follow it; the stylus draws.
+    // A second finger drops it.
+    final link =
+        (e.kind == PointerDeviceKind.touch && _touches.isEmpty) ||
+            (e.kind == PointerDeviceKind.mouse &&
+                e.buttons == kPrimaryMouseButton)
+        ? _linkUnder(e.localPosition)
+        : null;
+    _linkTap = link == null
+        ? null
+        : (pointer: e.pointer, link: link, at: e.localPosition, t: e.timeStamp);
     switch (e.kind) {
       case PointerDeviceKind.touch:
         _touchDown(e);
@@ -5189,7 +5317,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     // Selecting (to copy) works on read-only and locked pages too.
     final select = _tool == _Tool.lasso || _tool == _Tool.pick;
     if (!select && _history.isLocked(target['id'] as String?)) {
-      _blocked();
+      if (_linkTap?.pointer != e.pointer) _blocked();
       _mode = _mode == _Mode.touchStroke ? _Mode.touchIdle : _Mode.ignored;
       return;
     }
@@ -5641,6 +5769,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         (e.localPosition - _tapeTap!.at).distance >= tapeTapSlop) {
       _tapeTap = null;
     }
+    if (e.pointer == _linkTap?.pointer &&
+        (e.localPosition - _linkTap!.at).distance >= tapeTapSlop) {
+      _linkTap = null;
+    }
     if ((e.pointer == _tapPointer || _textTap?.pointer == e.pointer) &&
         (e.localPosition - _tapAt).distance > _tapSlop) {
       _tapPointer = -1;
@@ -5731,6 +5863,29 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         _discardStroke();
         _toggleTape(tp.id);
         _release(e.pointer);
+        return;
+      }
+    }
+    final lt = _linkTap;
+    if (lt != null && lt.pointer == e.pointer) {
+      _linkTap = null;
+      if (!_leaving &&
+          _mode != _Mode.gesture &&
+          isTapeTap(
+            (e.timeStamp - lt.t).inMilliseconds,
+            (e.localPosition - lt.at).distance,
+          )) {
+        // The link consumes the tap: whatever the press started is dropped.
+        _textTap = null;
+        _tapPointer = -1;
+        _dtFirst = null;
+        _discardStroke();
+        if (_pick != null) {
+          _pick = null;
+          _pickBack();
+        }
+        _release(e.pointer);
+        _followLink(lt.link);
         return;
       }
     }
@@ -5845,6 +6000,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
               _sd != null ||
               _stickyCovered(_vp!.toPage(_tapAt)) ||
               _tapeUnder(_tapAt) != null ||
+              _linkUnder(_tapAt) != null ||
               _textTap?.pointer == e.pointer ||
               _textAtDoc(_vp!.toPage(_tapAt)) != null,
         )) {
@@ -5897,6 +6053,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     if (e.pointer == _tapPointer) _tapPointer = -1;
     if (e.pointer == _tapeTap?.pointer) _tapeTap = null;
+    if (e.pointer == _linkTap?.pointer) _linkTap = null;
     if (_textTap?.pointer == e.pointer) _textTap = null;
     if (_pick?.pointer == e.pointer) {
       _pick = null;

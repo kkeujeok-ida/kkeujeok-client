@@ -377,6 +377,14 @@ final Map<String, void Function(Case)> runners = {
   'pdf.pageDisplay': (c) =>
       _same(pdfPageDisplay(_json(c['input'])), c['expected']),
   'pdf.pageOps': _runOp,
+  'pdf.linkHit': (c) =>
+      expect({'link': pdfLinkHit(_json(c['input']))}, c['expected']),
+  'pdf.linkTarget': (c) {
+    final i = _json(c['input']);
+    expect({
+      'index': pdfLinkTarget(i['pages'] as List, i['from'], i['page']),
+    }, c['expected']);
+  },
   'pdf.pageMatrix': (c) {
     final i = _json(c['input']);
     List p(Json m) => m['point'] as List;

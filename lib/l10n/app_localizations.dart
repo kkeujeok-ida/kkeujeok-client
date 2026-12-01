@@ -3104,6 +3104,42 @@ abstract class AppLocalizations {
   /// **'Could not save the PDF as a note.'**
   String get pdfImportSaveFailed;
 
+  /// No description provided for @linkMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Went to the linked page'**
+  String get linkMoved;
+
+  /// No description provided for @linkBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get linkBack;
+
+  /// No description provided for @linkNotInNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The linked page is not in this note'**
+  String get linkNotInNote;
+
+  /// No description provided for @linkConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this address?'**
+  String get linkConfirm;
+
+  /// No description provided for @linkOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get linkOpen;
+
+  /// No description provided for @linkOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the address'**
+  String get linkOpenFailed;
+
   /// No description provided for @pdfDownloading.
   ///
   /// In en, this message translates to:

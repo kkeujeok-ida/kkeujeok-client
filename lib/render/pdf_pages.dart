@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ffi';
 import 'dart:isolate';
 import 'dart:math' as math;
@@ -82,6 +83,68 @@ Uint8List? renderPdfPage(
   }
 }
 
+/// The links of one PDF page and the page count of its document.
+typedef PdfPageLinks = ({List<PdfLink> links, int pageCount});
+
+/// Destinations in the same document and URI actions of PDF page [index] (from
+/// 0), in the order of the file; null when PDFium cannot read the page. Runs in
+/// its own isolate.
+PdfPageLinks? readPdfLinks(String path, int index) {
+  final p = getPdfium();
+  p.FPDF_InitLibrary();
+  final np = path.toNativeUtf8();
+  final doc = p.FPDF_LoadDocument(np.cast(), nullptr);
+  calloc.free(np);
+  if (doc == nullptr) return null;
+  try {
+    final page = p.FPDF_LoadPage(doc, index);
+    if (page == nullptr) return null;
+    final pos = calloc<Int>();
+    final link = calloc<FPDF_LINK>();
+    final rect = calloc<FS_RECTF>();
+    try {
+      final links = <PdfLink>[];
+      while (p.FPDFLink_Enumerate(page, pos, link) != 0) {
+        final l = link.value;
+        if (p.FPDFLink_GetAnnotRect(l, rect) == 0) continue;
+        final r = rect.ref;
+        final at = <String, Object?>{
+          'rect': [r.left, r.bottom, r.right, r.top],
+        };
+        // The action decides first: FPDFLink_GetDest also answers for an
+        // other-document action, which is not a link.
+        final action = p.FPDFLink_GetAction(l);
+        final type = action == nullptr ? null : p.FPDFAction_GetType(action);
+        if (type == PDFACTION_URI) {
+          final n = p.FPDFAction_GetURIPath(doc, action, nullptr, 0);
+          if (n <= 1) continue;
+          final buf = calloc<Uint8>(n);
+          p.FPDFAction_GetURIPath(doc, action, buf.cast(), n);
+          at['uri'] = utf8.decode(buf.asTypedList(n - 1), allowMalformed: true);
+          calloc.free(buf);
+        } else if (type == null || type == PDFACTION_GOTO) {
+          final dest = type == null
+              ? p.FPDFLink_GetDest(doc, l)
+              : p.FPDFAction_GetDest(doc, action);
+          if (dest == nullptr) continue;
+          at['page'] = p.FPDFDest_GetDestPageIndex(doc, dest);
+        } else {
+          continue;
+        }
+        links.add(at);
+      }
+      return (links: links, pageCount: p.FPDF_GetPageCount(doc));
+    } finally {
+      calloc.free(pos);
+      calloc.free(link);
+      calloc.free(rect);
+      p.FPDF_ClosePage(page);
+    }
+  } finally {
+    p.FPDF_CloseDocument(doc);
+  }
+}
+
 class _Entry {
   _Entry(this.image, this.rect, this.scale)
     : bytes = image.width * image.height * 4;
@@ -143,6 +206,8 @@ class PdfPages extends ChangeNotifier {
   final _timers = <String, Timer>{};
   final _inflight = <String>{};
   final _broken = <String>{};
+  final _links = <String, PdfPageLinks>{};
+  final _linkQueue = <String, ({String hash, int index})>{};
   var _bytes = 0;
   var _running = false;
   var _disposed = false;
@@ -156,6 +221,7 @@ class PdfPages extends ChangeNotifier {
     }
     _timers.clear();
     _queue.clear();
+    _linkQueue.clear();
     for (final e in _lru.values) {
       e.image.dispose();
     }
@@ -182,6 +248,7 @@ class PdfPages extends ChangeNotifier {
   /// [다시 시도]: forgets a render failure and fetches again if need be.
   void retry(String hash) {
     _broken.remove(hash);
+    _links.removeWhere((k, _) => k.startsWith('$hash:'));
     sync.retry(hash, 'pdf');
     notifyListeners();
   }
@@ -194,6 +261,22 @@ class PdfPages extends ChangeNotifier {
       _lru[key] = e..touched = DateTime.now();
     }
     return e;
+  }
+
+  /// The links of the PDF page [bg] names; null until they are read (asking
+  /// starts the read) and while the PDF is not on this device or unreadable.
+  PdfPageLinks? links(Map bg) {
+    final key = _key(bg), hash = '${bg['asset']}';
+    if (_disposed || _broken.contains(hash) || !sync.local.contains(hash)) {
+      return null;
+    }
+    final known = _links[key];
+    if (known != null) return known;
+    if (!_linkQueue.containsKey(key)) {
+      _linkQueue[key] = (hash: hash, index: bg['page'] as int);
+      if (!_running) unawaited(_pump());
+    }
+    return null;
   }
 
   /// The whole-page image of [bg], or null while it is being made.
@@ -266,7 +349,13 @@ class PdfPages extends ChangeNotifier {
   Future<void> _pump() async {
     _running = true;
     try {
-      while (!_disposed && _queue.isNotEmpty) {
+      while (!_disposed && (_queue.isNotEmpty || _linkQueue.isNotEmpty)) {
+        // Links first: they are quick and a tap waits for them. The same loop
+        // as the renders, as PDFium takes one call at a time.
+        if (_linkQueue.isNotEmpty) {
+          await _readLinks(_linkQueue.keys.first);
+          continue;
+        }
         final job = _queue.remove(_queue.keys.last)!;
         _inflight.add(job.key);
         try {
@@ -279,6 +368,25 @@ class PdfPages extends ChangeNotifier {
       _running = false;
     }
   }
+
+  Future<void> _readLinks(String key) async {
+    // Stays queued while it is read, so it is not asked for twice.
+    final job = _linkQueue[key]!;
+    PdfPageLinks? read;
+    try {
+      final path = await store.pdfPath(job.hash);
+      if (path != null) read = await _readInIsolate(path, job.index);
+    } catch (_) {
+      read = null;
+    }
+    // An unreadable PDF or page has no links.
+    _links[key] = read ?? (links: const [], pageCount: 0);
+    _linkQueue.remove(key);
+  }
+
+  // A static scope: the isolate closure must not capture this object.
+  static Future<PdfPageLinks?> _readInIsolate(String path, int index) =>
+      Isolate.run(() => readPdfLinks(path, index));
 
   Future<void> _run(_Job job) async {
     {
@@ -433,6 +541,7 @@ void paintPdfBackground(
     dst,
     paint,
   );
+  if (visible != null) pdf.links(bg); // read ahead for the first tap
   final base = pdf.base(bg, w, h);
   if (base != null) draw(base, full);
   if (visible != null && base != null) {
