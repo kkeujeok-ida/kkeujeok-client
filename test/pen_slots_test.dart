@@ -78,7 +78,7 @@ void main() {
     final h = t.ensureSemantics();
     final c = await _pump(t);
     final ruler = find.byWidgetPredicate(
-      (w) => w is CustomPaint && w.size.width > 19.2 && w.size.height == 28.8,
+      (w) => w is CustomPaint && w.size.width > 16.32 && w.size.height == 24.48,
     );
     expect(find.byIcon(Icons.straighten), findsNothing);
     expect(ruler, findsNothing);

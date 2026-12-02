@@ -111,7 +111,7 @@ class PenToolbar extends StatefulWidget {
 
   /// Length of one slot along a horizontal bar (tighter than the 48 dp cell
   /// the vertical bar is wide).
-  static const slotAlong = 42.0;
+  static const slotAlong = 32.0;
 
   /// Width of the vertical bar: one slot cell.
   static const verticalWidth = KkjLight.componentsPenSlotHitSize;
@@ -803,9 +803,9 @@ class _PenSlot extends ConsumerWidget {
   final bool fromRight;
 
   static const _w = KkjLight.componentsPenSlotHitSize;
-  static const _nibW = 19.2;
-  static const _nibH = 28.8;
-  static const _rulerW = 6.4; // 8 units of the 24 x 36 glyph box at 0.8
+  static const _nibW = 16.32;
+  static const _nibH = 24.48;
+  static const _rulerW = 5.44; // 8 units of the 24 x 36 glyph box at 0.68
   static const _edge = -3.0; // an unselected nib's start past the dock edge
 
   @override
