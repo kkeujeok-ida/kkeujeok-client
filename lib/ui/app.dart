@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/app_localizations.dart';
+import '../platform/caption_inset.dart';
 import '../storage/language_store.dart';
 import 'library.dart' show libraryRouteObserver;
 import 'kk.dart';
@@ -113,6 +114,8 @@ class App extends ConsumerWidget {
       localeListResolutionCallback: (locales, _) =>
           resolveLocale(LanguageChoice.system, locales),
       navigatorObservers: [libraryRouteObserver],
+      // Lenovo full screen: drop the caption bar from padding.top (Epic 75).
+      builder: (context, child) => CaptionInsetTrim(child: child!),
       home: const _Gate(),
     );
   }

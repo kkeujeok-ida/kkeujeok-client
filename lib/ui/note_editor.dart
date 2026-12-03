@@ -48,7 +48,6 @@ import '../model/tape_hit.dart';
 import '../model/straighten.dart';
 import '../model/text_layout.dart';
 import '../model/toolbar_pos.dart';
-import '../platform/caption_inset.dart';
 import '../platform/gesture_exclusion.dart';
 import '../platform/pen_key.dart';
 import '../ops/history.dart';
@@ -681,17 +680,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _beforeEraser = _tool;
     _setTool(_Tool.eraser);
   }
-
-  // Caption bar height Flutter counts in padding.top (see caption_inset.dart).
-  double _captionPx = 0;
-
-  Future<void> _readCaption() async {
-    final px = await captionInsetTop();
-    if (mounted && px != _captionPx) setState(() => _captionPx = px);
-  }
-
-  @override
-  void didChangeMetrics() => unawaited(_readCaption());
 
   void _setTool(_Tool t) {
     if (t == _tool || _pointer != null) return;
@@ -3286,7 +3274,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void initState() {
     super.initState();
     listenPenButton(_penButtonToggle);
-    _readCaption();
     _tick.addListener(_forwardTick);
     _tick.addListener(_layerSettle);
     WidgetsBinding.instance.addObserver(this);
@@ -6687,9 +6674,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       ..downloadingLabel = l10n.pdfDownloading
       ..failedLabel = l10n.pdfDownloadFailed
       ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-    var pad = MediaQuery.paddingOf(context);
-    final caption = _captionPx / MediaQuery.devicePixelRatioOf(context);
-    if (caption > 0) pad = pad.copyWith(top: math.max(0, pad.top - caption));
+    final pad = MediaQuery.paddingOf(context);
     const gap = KkjTokens.spacing3;
     final page = _page;
     final locked = _pageLocked;
