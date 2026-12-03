@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.LocaleList
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.WindowInsets
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -40,7 +41,13 @@ class MainActivity : FlutterActivity() {
         return super.dispatchGenericMotionEvent(event)
     }
 
+    private var penKey: MethodChannel? = null
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The Lenovo pen button is a key of its own device; Dart picks it out.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            penKey?.invokeMethod("key", mapOf("code" to event.keyCode, "device" to event.device?.name))
+        }
         if (penDiagOn) {
             diag("key action=${event.action} code=${KeyEvent.keyCodeToString(event.keyCode)} " +
                 "scan=${event.scanCode} device=${event.device?.name}")
@@ -114,6 +121,21 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 result.success(null)
+            }
+
+        penKey = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok_ida.app/penKey")
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok_ida.app/window")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "captionTop") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val top = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !isInMultiWindowMode)
+                    window.decorView.rootWindowInsets
+                        ?.getInsets(WindowInsets.Type.captionBar())?.top ?: 0
+                else 0
+                result.success(top)
             }
 
         penDiag = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.kkeujeok_ida.app/penDiag")

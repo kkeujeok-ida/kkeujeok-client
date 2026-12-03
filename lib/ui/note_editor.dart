@@ -48,7 +48,9 @@ import '../model/tape_hit.dart';
 import '../model/straighten.dart';
 import '../model/text_layout.dart';
 import '../model/toolbar_pos.dart';
+import '../platform/caption_inset.dart';
 import '../platform/gesture_exclusion.dart';
+import '../platform/pen_key.dart';
 import '../ops/history.dart';
 import '../ops/ops.dart';
 import '../ops/resolve_conflict.dart';
@@ -668,6 +670,28 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   // The laser overlay (spec/laser.md): never [_pointer], [_points] or an op.
   late final _laser = LaserTrail(this);
+
+  // The tool to return to when the pen button toggles the eraser off.
+  _Tool _beforeEraser = _Tool.pen;
+
+  // Lenovo pen button (a key tap, never a hold): eraser <-> the tool before.
+  void _penButtonToggle() {
+    if (_readOnly || _isOff('eraser')) return;
+    if (_tool == _Tool.eraser) return _setTool(_beforeEraser);
+    _beforeEraser = _tool;
+    _setTool(_Tool.eraser);
+  }
+
+  // Caption bar height Flutter counts in padding.top (see caption_inset.dart).
+  double _captionPx = 0;
+
+  Future<void> _readCaption() async {
+    final px = await captionInsetTop();
+    if (mounted && px != _captionPx) setState(() => _captionPx = px);
+  }
+
+  @override
+  void didChangeMetrics() => unawaited(_readCaption());
 
   void _setTool(_Tool t) {
     if (t == _tool || _pointer != null) return;
@@ -3261,6 +3285,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   @override
   void initState() {
     super.initState();
+    listenPenButton(_penButtonToggle);
+    _readCaption();
     _tick.addListener(_forwardTick);
     _tick.addListener(_layerSettle);
     WidgetsBinding.instance.addObserver(this);
@@ -4120,6 +4146,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   @override
   void dispose() {
+    listenPenButton(null);
     for (final c in _caches.values) {
       c.dispose();
     }
@@ -6660,7 +6687,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       ..downloadingLabel = l10n.pdfDownloading
       ..failedLabel = l10n.pdfDownloadFailed
       ..devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
-    final pad = MediaQuery.paddingOf(context);
+    var pad = MediaQuery.paddingOf(context);
+    final caption = _captionPx / MediaQuery.devicePixelRatioOf(context);
+    if (caption > 0) pad = pad.copyWith(top: math.max(0, pad.top - caption));
     const gap = KkjTokens.spacing3;
     final page = _page;
     final locked = _pageLocked;
