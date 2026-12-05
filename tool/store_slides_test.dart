@@ -265,14 +265,18 @@ void main() {
       Future<void> slide(
         String name,
         ui.Color ground,
-        void Function(ui.Canvas) draw,
-      ) async {
+        void Function(ui.Canvas) draw, {
+        // Output size; drawing stays in 2560-wide coordinates, scaled down.
+        double w = _w,
+        double h = _h,
+      }) async {
         final rec = ui.PictureRecorder();
         final c = ui.Canvas(rec)
-          ..clipRect(const ui.Rect.fromLTWH(0, 0, _w, _h))
-          ..drawColor(ground, ui.BlendMode.src);
+          ..clipRect(ui.Rect.fromLTWH(0, 0, w, h))
+          ..drawColor(ground, ui.BlendMode.src)
+          ..scale(w / _w);
         draw(c);
-        final img = await rec.endRecording().toImage(_w.toInt(), _h.toInt());
+        final img = await rec.endRecording().toImage(w.toInt(), h.toInt());
         final png = await img.toByteData(format: ui.ImageByteFormat.png);
         File('$out/$name.png')
           ..parent.createSync(recursive: true)
@@ -320,6 +324,33 @@ void main() {
           const ui.Offset(isKorean ? 784 : 860, 1220),
         );
       });
+
+      // Play feature graphic (1024 x 500): the cover, without chips.
+      await slide('0-feature-graphic', _cream, (c) {
+        _card(c, shot['05']!, const ui.Offset(2140, 250), 1100, turn: 9);
+        _card(c, shot['02']!, const ui.Offset(2260, 1000), 1100, turn: -7);
+        _card(c, shot['01']!, const ui.Offset(1880, 640), 1200, turn: -3);
+        _card(c, shot['logo']!, const ui.Offset(310, 270), 280, radius: 66);
+        _text(c, 'Kkeujeok', const ui.Offset(490, 218), 92);
+        _text(
+          c,
+          isKorean
+              ? '원하는대로\n쓰고 그리고\n끄적이다.'
+              : 'Write it, draw it,\nscribble it\nyour way.',
+          const ui.Offset(170, 480),
+          isKorean ? 140 : 128,
+        );
+        _text(
+          c,
+          isKorean
+              ? '종이처럼 써지는 손글씨 노트'
+              : 'Handwritten notes that feel like paper',
+          const ui.Offset(176, 1010),
+          60,
+          color: _soft,
+          weight: FontWeight.w400,
+        );
+      }, w: 1024, h: 500);
 
       // 2: study and work notes
       await slide('2-study-and-work', const ui.Color(0xFFE7F1FF), (c) {
