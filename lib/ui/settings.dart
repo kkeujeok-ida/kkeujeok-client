@@ -309,7 +309,66 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ThemeChoice.allDark: l10n.themeAllDark,
     };
 
-    // A titled single-choice list (language, theme).
+    // A titled choice as one row of buttons.
+    Widget segmented<T>(
+      String title,
+      Map<T, String> opts,
+      T current,
+      void Function(T) pick,
+    ) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KkjTokens.spacing4,
+            KkjTokens.spacing3,
+            KkjTokens.spacing4,
+            KkjTokens.spacing1,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(title, style: theme.textTheme.labelMedium),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KkjTokens.spacing4),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: SegmentedButton<T>(
+              showSelectedIcon: false,
+              segments: [
+                for (final e in opts.entries)
+                  ButtonSegment(value: e.key, label: Text(e.value)),
+              ],
+              selected: {current},
+              onSelectionChanged: (v) => pick(v.first),
+              style: ButtonStyle(
+                minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+                // Reduce-motion: no slide animation on the selection change.
+                animationDuration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : kThemeChangeDuration,
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (st) => st.contains(WidgetState.selected)
+                      ? Kk.colorAccentSoft
+                      : Kk.colorSurfaceRaised,
+                ),
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (st) => st.contains(WidgetState.selected)
+                      ? Kk.colorAccentText
+                      : Kk.colorInkPrimary,
+                ),
+                side: WidgetStatePropertyAll(
+                  BorderSide(color: Kk.colorBorderControl),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    // A titled single-choice list (language).
     Widget group<T>(
       String title,
       Map<T, String> opts,
@@ -496,123 +555,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'language': group(l10n.language, options, choice, (v) {
         ref.read(languageProvider.notifier).select(v);
       }),
-      'theme': Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KkjTokens.spacing4,
-              KkjTokens.spacing3,
-              KkjTokens.spacing4,
-              KkjTokens.spacing1,
-            ),
-            child: Semantics(
-              header: true,
-              child: Text(l10n.theme, style: theme.textTheme.labelMedium),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KkjTokens.spacing4),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: SegmentedButton<ThemeChoice>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final e in themes.entries)
-                    ButtonSegment(value: e.key, label: Text(e.value)),
-                ],
-                selected: {ref.watch(themeProvider)},
-                onSelectionChanged: (v) =>
-                    ref.read(themeProvider.notifier).select(v.first),
-                style: ButtonStyle(
-                  minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
-                  // Reduce-motion: no slide animation on the selection change.
-                  animationDuration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : kThemeChangeDuration,
-                  backgroundColor: WidgetStateProperty.resolveWith(
-                    (st) => st.contains(WidgetState.selected)
-                        ? Kk.colorAccentSoft
-                        : Kk.colorSurfaceRaised,
-                  ),
-                  foregroundColor: WidgetStateProperty.resolveWith(
-                    (st) => st.contains(WidgetState.selected)
-                        ? Kk.colorAccentText
-                        : Kk.colorInkPrimary,
-                  ),
-                  side: WidgetStatePropertyAll(
-                    BorderSide(color: Kk.colorBorderControl),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+      'theme': segmented(
+        l10n.theme,
+        themes,
+        ref.watch(themeProvider),
+        ref.read(themeProvider.notifier).select,
       ),
       'leftHanded': SwitchListTile(
         title: Text(l10n.leftHanded),
         value: ref.watch(leftHandedProvider),
         onChanged: ref.read(leftHandedProvider.notifier).set,
       ),
-      'penOnly': Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KkjTokens.spacing4,
-              KkjTokens.spacing3,
-              KkjTokens.spacing4,
-              KkjTokens.spacing1,
-            ),
-            child: Semantics(
-              header: true,
-              child: Text(
-                l10n.penOnlyTitle,
-                style: theme.textTheme.labelMedium,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KkjTokens.spacing4),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: SegmentedButton<PenOnlyMode>(
-                showSelectedIcon: false,
-                segments: [
-                  for (final e in {
-                    PenOnlyMode.auto: l10n.penOnlyAuto,
-                    PenOnlyMode.on: l10n.penOnlyOn,
-                    PenOnlyMode.off: l10n.penOnlyOff,
-                  }.entries)
-                    ButtonSegment(value: e.key, label: Text(e.value)),
-                ],
-                selected: {ref.watch(penOnlyProvider)},
-                onSelectionChanged: (s) =>
-                    ref.read(penOnlyProvider.notifier).select(s.first),
-                style: ButtonStyle(
-                  minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
-                  // Reduce-motion: no slide animation on the selection change.
-                  animationDuration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : kThemeChangeDuration,
-                  backgroundColor: WidgetStateProperty.resolveWith(
-                    (st) => st.contains(WidgetState.selected)
-                        ? Kk.colorAccentSoft
-                        : Kk.colorSurfaceRaised,
-                  ),
-                  foregroundColor: WidgetStateProperty.resolveWith(
-                    (st) => st.contains(WidgetState.selected)
-                        ? Kk.colorAccentText
-                        : Kk.colorInkPrimary,
-                  ),
-                  side: WidgetStatePropertyAll(
-                    BorderSide(color: Kk.colorBorderControl),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+      'penOnly': segmented(
+        l10n.penOnlyTitle,
+        {
+          PenOnlyMode.auto: l10n.penOnlyAuto,
+          PenOnlyMode.on: l10n.penOnlyOn,
+          PenOnlyMode.off: l10n.penOnlyOff,
+        },
+        ref.watch(penOnlyProvider),
+        ref.read(penOnlyProvider.notifier).select,
       ),
       'straighten': SwitchListTile(
         title: Text(l10n.straighten),
@@ -689,13 +651,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ref.read(gestureBindingsProvider.notifier).reset();
         ref.read(oneFingerScrollProvider.notifier).set(true);
       }, color: Kk.colorAccent),
-      'noteDock': group<bool>(
+      'noteDock': segmented(
         l10n.noteDock,
         {false: l10n.dockToolbar, true: l10n.dockPuck},
         ref.watch(notePuckProvider),
         ref.read(notePuckProvider.notifier).set,
       ),
-      'canvasDock': group<bool>(
+      'canvasDock': segmented(
         l10n.canvasDock,
         {false: l10n.dockToolbar, true: l10n.dockPuck},
         ref.watch(canvasPuckProvider),

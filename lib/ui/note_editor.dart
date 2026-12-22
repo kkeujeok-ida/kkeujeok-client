@@ -82,6 +82,7 @@ import '../model/puck_pos.dart';
 import '../model/tool_visibility.dart';
 import 'pen_toolbar.dart';
 import '../storage/hint_store.dart';
+import '../storage/last_view_store.dart';
 import 'export_save.dart';
 import 'providers.dart';
 import 'received.dart';
@@ -335,6 +336,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   List<num>? _holdAnchor;
   Timer? _holdTimer;
   PageViewport? _vp;
+  late final _lastViews = ref.read(lastViewStoreProvider);
+  // Where the note was last looked at, and the view made from it: while [_vp]
+  // is still that view, a new layout or document places it again.
+  LastView? _resumeAt;
+  PageViewport? _resumed;
   // The scale badge at the top right: whole percent, null when hidden.
   final _zoomBadge = ValueNotifier<int?>(null);
   Timer? _zoomBadgeTimer;
@@ -3239,13 +3245,65 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final n = _pages.length;
     final vp = _vp;
     if (n < 2 || vp == null) return 0;
-    final mid = vp.toPage(
-      Offset(
-        _size.width / 2,
-        _padding.top + (_size.height - _padding.vertical) / 2,
-      ),
+    return activeIndexOf(_geometry().rects, vp.toPage(_viewMid));
+  }
+
+  /// The middle of the padded view.
+  Offset get _viewMid => Offset(
+    _size.width / 2,
+    _padding.top + (_size.height - _padding.vertical) / 2,
+  );
+
+  /// Puts the stored place back at the middle of the view, at the width fit
+  /// (spec/page-view.md "Last place"). False when there is none or its page is
+  /// gone, or the view was moved since.
+  bool _resume() {
+    final at = _resumeAt;
+    if (at == null || !identical(_vp, _resumed)) return false;
+    final i = _pages.indexWhere((p) => p['id'] == at.pageId);
+    if (i < 0) return false;
+    final r = _geometry().rects[i];
+    final s = _laidOut(_Fit.width, i).scale;
+    var v = _clamp(
+      PageViewport(s, _viewMid - (r.topLeft + Offset(at.x, at.y)) * s),
     );
-    return activeIndexOf(_geometry().rects, mid);
+    if (_isTurn) {
+      // A turned view rests on a unit, whatever the size it was left in.
+      final us = _turnUnits(s);
+      final c = (_laidMode.isVertical ? r.center.dy : r.center.dx) * s;
+      final u = us.indexWhere((u) => c >= u.start && c <= u.start + u.size);
+      if (u >= 0) {
+        final o = turnOffset(us, _turnLen, u, u, _turnOffsetOf(v));
+        v = _clamp(
+          PageViewport(
+            s,
+            _laidMode.isVertical
+                ? Offset(v.offset.dx, _padding.top - o)
+                : Offset(_padding.left - o, v.offset.dy),
+          ),
+        );
+      }
+    }
+    _vp = _resumed = v;
+    _fit = _Fit.free;
+    return true;
+  }
+
+  /// Remembers the place on this device only; the note itself is not touched.
+  void _saveView() {
+    final vp = _anim.isAnimating ? _to : _vp;
+    if (vp == null || _isCanvas || _pages.isEmpty) return;
+    final mid = vp.toPage(_viewMid);
+    final rects = _geometry().rects;
+    final i = activeIndexOf(rects, mid);
+    final p = mid - rects[i].topLeft;
+    unawaited(
+      _lastViews.write(widget.note.noteId, (
+        pageId: _pages[i]['id'] as String,
+        x: p.dx,
+        y: p.dy,
+      )),
+    );
   }
 
   Map<String, dynamic>? get _page {
@@ -3278,6 +3336,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   @override
   void initState() {
     super.initState();
+    if (!_isCanvas) _resumeAt = _lastViews.read(widget.note.noteId);
     listenPenButton(_penButtonToggle);
     _tick.addListener(_forwardTick);
     _tick.addListener(_layerSettle);
@@ -4107,6 +4166,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void _relayout() {
     if (_vp == null || _pages.isEmpty) return;
     _stopAnim();
+    if (_resume()) return;
     _vp = _fit != _Fit.free ? _laidOut(_fit, _keepPage) : _clamp(_vp!);
   }
 
@@ -4133,12 +4193,14 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (state != AppLifecycleState.resumed) {
       _commitText();
       _saveNow();
+      _saveView();
     }
   }
 
   @override
   void dispose() {
     listenPenButton(null);
+    _saveView();
     for (final c in _caches.values) {
       c.dispose();
     }
@@ -6428,6 +6490,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _padding = padding;
     _extra = extra;
     _stopAnim();
+    if (_resume()) return;
     if (modeChanged) _fit = _Fit.width;
     if (anchor != null && _fit == _Fit.free) {
       final r = _geometry().rects[anchor];

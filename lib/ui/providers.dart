@@ -43,6 +43,7 @@ import '../ops/ops.dart' as ops show createCanvas;
 import '../storage/asset_store.dart';
 import '../storage/image_intake.dart';
 import '../storage/language_store.dart';
+import '../storage/last_view_store.dart';
 import '../storage/library_store.dart';
 import '../storage/user_icon_store.dart';
 import '../model/user_icon.dart';
@@ -179,6 +180,11 @@ class LeftHandedNotifier extends Notifier<bool> {
 
 final leftHandedProvider = NotifierProvider<LeftHandedNotifier, bool>(
   LeftHandedNotifier.new,
+);
+
+/// Overridden in main() with the opened preferences.
+final lastViewStoreProvider = Provider<LastViewStore>(
+  (ref) => LastViewStore(null),
 );
 
 /// Overridden in main() with the opened preferences.

@@ -20,6 +20,7 @@ import 'storage/new_note_defaults_store.dart';
 import 'model/text_metrics.dart';
 import 'storage/pen_slots_store.dart';
 import 'storage/pressure_curve_store.dart';
+import 'storage/last_view_store.dart';
 import 'storage/session_hint.dart';
 import 'sync/background_upload.dart';
 import 'ui/account_gate.dart' show cleanStaleExports;
@@ -53,6 +54,7 @@ Future<void> main() async {
       hintStoreProvider.overrideWithValue(HintStore(prefs)),
       leftHandedStoreProvider.overrideWithValue(LeftHandedStore(prefs)),
       puckPosStoreProvider.overrideWithValue(PuckPosStore(prefs)),
+      lastViewStoreProvider.overrideWithValue(LastViewStore(prefs)),
       puckDwellStoreProvider.overrideWithValue(PuckDwellStore(prefs)),
       dockStyleStoreProvider.overrideWithValue(DockStyleStore(prefs)),
       favoritesStoreProvider.overrideWithValue(FavoritesStore(prefs)),

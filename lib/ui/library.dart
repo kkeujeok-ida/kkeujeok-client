@@ -1302,9 +1302,12 @@ class _PageThumbState extends ConsumerState<_PageThumb> {
 /// The `badge` of a card whose note is not `synced`: icon and text, in the
 /// badge colors of its state (UX-DR39).
 class _SyncBadge extends StatelessWidget {
-  const _SyncBadge(this.label);
+  const _SyncBadge(this.label, {this.iconOnly = false});
 
   final SyncLabel label;
+
+  /// Too little room for the text; the card's semantics still say it.
+  final bool iconOnly;
 
   @override
   Widget build(BuildContext context) {
@@ -1335,8 +1338,8 @@ class _SyncBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(KkjLight.componentsBadgeRounded),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: KkjTokens.spacing2,
+        padding: EdgeInsets.symmetric(
+          horizontal: iconOnly ? KkjTokens.spacing1 : KkjTokens.spacing2,
           vertical: KkjTokens.spacing1,
         ),
         child: Row(
@@ -1347,8 +1350,17 @@ class _SyncBadge extends StatelessWidget {
               size: KkjLight.componentsBadgeTextFontSize,
               color: fg,
             ),
-            const SizedBox(width: KkjTokens.spacing1),
-            Text(_badgeText(l, label), style: style),
+            if (!iconOnly) ...[
+              const SizedBox(width: KkjTokens.spacing1),
+              Flexible(
+                child: Text(
+                  _badgeText(l, label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1362,7 +1374,7 @@ String _badgeText(AppLocalizations l, SyncLabel s) => switch (s) {
   _ => syncText(l, s),
 };
 
-/// A card thumbnail with the badge in its corner while [label] is set.
+/// A card thumbnail with the badge in its bottom end corner while [label] is set.
 class _CardThumb extends StatelessWidget {
   const _CardThumb({
     required this.thumb,
@@ -1377,40 +1389,60 @@ class _CardThumb extends StatelessWidget {
   final SyncLabel? label;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      thumb,
-      if (label != null)
-        PositionedDirectional(
-          top: KkjTokens.spacing2,
-          end: KkjTokens.spacing2,
-          child: _SyncBadge(label!),
-        ),
-      if (canvas)
-        PositionedDirectional(
-          bottom: KkjTokens.spacing2,
-          start: KkjTokens.spacing2,
-          child: ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Kk.componentsBannerBackground,
-                borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KkjTokens.spacing2,
-                  vertical: KkjTokens.spacing1,
-                ),
-                child: Icon(
-                  Icons.draw_outlined,
-                  size: 16,
-                  color: Kk.colorInkPrimary,
-                ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      // Both badges share the bottom edge and must not overlap (Story 80.3).
+      final small = box.maxWidth < (canvas ? 120 : 72);
+      final edge = small ? KkjTokens.spacing1 : KkjTokens.spacing2;
+      return Stack(
+        children: [
+          thumb,
+          if (label != null || canvas)
+            Positioned(
+              left: edge,
+              right: edge,
+              bottom: edge,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  if (canvas)
+                    ExcludeSemantics(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Kk.componentsBannerBackground,
+                          borderRadius: BorderRadius.circular(
+                            KkjTokens.roundedSm,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: edge,
+                            vertical: KkjTokens.spacing1,
+                          ),
+                          child: Icon(
+                            Icons.draw_outlined,
+                            size: 16,
+                            color: Kk.colorInkPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (canvas && !small)
+                    const SizedBox(width: KkjTokens.spacing1),
+                  if (label != null)
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.bottomEnd,
+                        heightFactor: 1,
+                        child: _SyncBadge(label!, iconOnly: small),
+                      ),
+                    ),
+                ],
               ),
             ),
-          ),
-        ),
-    ],
+        ],
+      );
+    },
   );
 }
 

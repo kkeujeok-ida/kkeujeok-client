@@ -47,6 +47,18 @@ void main() {
     expect(find.text('Pressure curve'), findsWidgets);
   });
 
+  testWidgets('tool UI: two buttons each, the choice is kept apart', (t) async {
+    await pump(t);
+    await type(t, 'tool UI');
+    final rows = find.byType(SegmentedButton<bool>);
+    expect(rows, findsNWidgets(2));
+    await t.tap(find.descendant(of: rows.at(1), matching: find.text('Puck')));
+    await t.pumpAndSettle();
+    Set<bool> on(int i) => t.widget<SegmentedButton<bool>>(rows.at(i)).selected;
+    expect(on(0), {false});
+    expect(on(1), {true});
+  });
+
   testWidgets('no match shows no results', (t) async {
     await pump(t);
     await type(t, 'zzz');
