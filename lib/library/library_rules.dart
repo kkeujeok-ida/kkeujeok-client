@@ -71,6 +71,27 @@ RuleJson libraryRenameFolder(RuleJson i) {
   };
 }
 
+/// `library.setFolderColor`: an index into the palette, null = the default.
+RuleJson librarySetFolderColor(RuleJson i) {
+  final folders = _folders(i['folders']);
+  final id = i['id'], color = i['color'];
+  final f = folders.where((x) => x['id'] == id).firstOrNull;
+  if (f == null) return {'error': 'folderNotFound'};
+  if (color != null && !(color is int && color >= 0 && color <= 7)) {
+    return {'error': 'invalidColor'};
+  }
+  if (color == f['color']) {
+    return {'folders': folders, 'drive': null, 'inverse': null};
+  }
+  return {
+    'folders': [
+      for (final x in folders) x['id'] == id ? {...x, 'color': color} : x,
+    ],
+    'drive': {'kind': 'setFolderColor', 'id': id, 'color': color},
+    'inverse': {'op': 'setFolderColor', 'id': id, 'color': f['color']},
+  };
+}
+
 /// `library.moveFolder`.
 RuleJson libraryMoveFolder(RuleJson i) {
   final folders = _folders(i['folders']);

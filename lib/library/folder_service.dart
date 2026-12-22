@@ -30,13 +30,16 @@ typedef _Map = Map<String, Object?>;
 
 /// A folder the person sees.
 class LibraryFolder {
-  const LibraryFolder(this.id, this.name, this.parentId);
+  const LibraryFolder(this.id, this.name, this.parentId, {this.color});
 
   final String id;
   final String name;
 
   /// `root` or the id of another visible folder.
   final String parentId;
+
+  /// Index into the folder palette, null = the default.
+  final int? color;
 }
 
 /// What the library shows: [folders] in cache order, the folder of every
@@ -146,10 +149,17 @@ class _State {
           'id': (v as Map)['id'],
           'name': folder(v['id'] as String)!['name'],
           'parentId': v['parentId'],
+          'color': _color(folder(v['id'] as String)!['color']),
         },
     ];
   }
 }
+
+int? _color(Object? v) => v is int && v >= 0 && v <= 7 ? v : null;
+
+/// `appProperties.kkjColor`, null when absent or unknown.
+int? _driveColor(String? v) =>
+    v != null && RegExp(r'^[0-7]$').hasMatch(v) ? int.parse(v) : null;
 
 class FolderService {
   FolderService({
@@ -161,6 +171,8 @@ class FolderService {
     required this.upload,
     this.isOpen,
     this.log,
+    this.readLocalColors,
+    this.dropLocalColors,
     DateTime Function()? clock,
     String Function()? newFolderId,
   }) : _clock = clock ?? DateTime.now,
@@ -182,6 +194,11 @@ class FolderService {
 
   /// Folder changes are logged (`folderOp`); null in tests that do not look.
   final SyncLog? log;
+
+  /// Folder colors an older version kept on this device only (spec
+  /// `library.setFolderColor`): folder id to palette index.
+  final Map<String, int> Function()? readLocalColors;
+  final Future<void> Function(Iterable<String> ids)? dropLocalColors;
   final DateTime Function() _clock;
   final String Function() _newId;
 
@@ -234,13 +251,15 @@ class FolderService {
 
   FolderView _viewOf(_State s) {
     final t = s.tree();
+    final kept = readLocalColors?.call() ?? const {};
     return FolderView(
       folders: [
-        for (final v in t['folders'] as List)
+        for (final f in s.visible())
           LibraryFolder(
-            (v as Map)['id'] as String,
-            s.folder(v['id'] as String)!['name'] as String,
-            v['parentId'] as String,
+            f['id'] as String,
+            f['name'] as String,
+            f['parentId'] as String,
+            color: f['color'] as int? ?? _color(kept[f['id']]),
           ),
       ],
       noteFolder: {
@@ -455,6 +474,24 @@ class FolderService {
     return r;
   }
 
+  /// [color] is a palette index, null = the default. Not in the sync log,
+  /// which has no such `op`.
+  Future<FolderResult> setFolderColor(String id, int? color) async {
+    await dropLocalColors?.call([id]);
+    final r = await _local(
+      () => _apply(
+        (s) => librarySetFolderColor({
+          'folders': s.visible(),
+          'id': id,
+          'color': color,
+        }),
+        onOk: (s, _) => s.folder(id)!['color'] = color,
+      ),
+    );
+    _flushSoon();
+    return r;
+  }
+
   /// [noteId] moves to [targetParentId]; the note file is not touched.
   Future<FolderResult> moveNote(String noteId, String targetParentId) async {
     final r = await _local(
@@ -525,6 +562,10 @@ class FolderService {
           inverse['id'] as String,
           inverse['name'] as String,
         ),
+        'setFolderColor' => setFolderColor(
+          inverse['id'] as String,
+          _color(inverse['color']),
+        ),
         'moveNote' => moveNote(
           inverse['noteId'] as String,
           inverse['targetParentId'] as String,
@@ -582,6 +623,13 @@ class FolderService {
           await drive.update(
             await _ensureFolder(f['id'] as String) ?? '',
             name: op['name'] as String,
+          );
+        case 'setFolderColor':
+          final f = (await _load()).folder(op['id'] as String);
+          if (f == null) return true;
+          await drive.update(
+            await _ensureFolder(f['id'] as String) ?? '',
+            appProperties: {'kkjColor': op['color']?.toString()},
           );
         case 'moveFolder':
           final s = await _load();
@@ -981,6 +1029,7 @@ class FolderService {
         byKid,
         root,
       );
+      final listed = <String>[];
       await _mutate((s) {
         final old = {for (final f in s.folders) f['id']: f};
         final folders = <_Map>[
@@ -990,6 +1039,7 @@ class FolderService {
               'fileId': byKid[v['id']]!.id,
               'name': byKid[v['id']]!.name ?? '',
               'parentId': v['parentId'],
+              'color': _driveColor(byKid[v['id']]!.appProperties['kkjColor']),
             },
           // Created on this device, not in Drive yet.
           for (final f in s.folders)
@@ -1004,6 +1054,18 @@ class FolderService {
             if (local.contains(e.key) && !noteParentDrive.containsKey(e.key))
               e.key: e.value,
         };
+        // A color only this device has goes to Drive when Drive has none.
+        final kept = readLocalColors?.call() ?? const {};
+        for (final f in folders) {
+          final color = _color(kept[f['id']]);
+          final op = {'kind': 'setFolderColor', 'id': f['id'], 'color': color};
+          if (color != null &&
+              f['color'] == null &&
+              !s.ops.any((o) => _same(o, op))) {
+            _enqueue(s.ops, op);
+          }
+          listed.add(f['id'] as String);
+        }
         // Drive-only changes not sent yet win over what Drive says.
         for (final o in s.ops) {
           switch (o['kind']) {
@@ -1011,6 +1073,10 @@ class FolderService {
               folders
                   .where((f) => f['id'] == o['id'])
                   .forEach((f) => f['name'] = o['name']);
+            case 'setFolderColor':
+              folders
+                  .where((f) => f['id'] == o['id'])
+                  .forEach((f) => f['color'] = _color(o['color']));
             case 'moveFolder':
               folders
                   .where((f) => f['id'] == o['id'])
@@ -1035,6 +1101,10 @@ class FolderService {
           ..clear()
           ..addAll(notes);
       });
+      await dropLocalColors?.call(listed);
+      if ((await _load()).ops.any((o) => o['kind'] == 'setFolderColor')) {
+        _flushSoon();
+      }
       return true;
     } on DriveError {
       return false;

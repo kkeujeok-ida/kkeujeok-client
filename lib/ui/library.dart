@@ -2160,7 +2160,7 @@ class _FolderCard extends ConsumerWidget {
 
   Future<void> _pickColor(BuildContext context, WidgetRef ref) async {
     final l = AppLocalizations.of(context);
-    final cur = ref.read(folderColorsProvider)[folder.id];
+    final cur = folder.color;
     final pick = await showDialog<int>(
       context: context,
       builder: (ctx) => SimpleDialog(
@@ -2199,19 +2199,19 @@ class _FolderCard extends ConsumerWidget {
       ),
     );
     if (pick == null) return;
-    ref
-        .read(folderColorsProvider.notifier)
-        .set(folder.id, pick < 0 ? null : pick);
+    await ref
+        .read(folderTreeProvider.notifier)
+        .setColor(folder.id, pick < 0 ? null : pick);
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
-    final colorIndex = ref.watch(folderColorsProvider)[folder.id];
+    final colorIndex = folder.color;
     final rows = _isRows(ref.watch(libraryViewProvider));
     final iconColor = colorIndex == null
         ? Kk.colorInkSecondary
-        : folderPalette[colorIndex % folderPalette.length];
+        : folderPalette[colorIndex];
     // [small]: a button below 48dp keeps most of a small card tappable (the
     // actions are also semantic actions).
     Widget menuButton({required bool small}) => PopupMenuButton<_FolderAction>(

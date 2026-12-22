@@ -433,6 +433,8 @@ final Map<String, void Function(Case)> runners = {
       _same(libraryCreateFolder(_json(c['input'])), c['expected']),
   'library.renameFolder': (c) =>
       _same(libraryRenameFolder(_json(c['input'])), c['expected']),
+  'library.setFolderColor': (c) =>
+      _same(librarySetFolderColor(_json(c['input'])), c['expected']),
   'library.moveFolder': (c) =>
       _same(libraryMoveFolder(_json(c['input'])), c['expected']),
   'library.moveNote': (c) =>

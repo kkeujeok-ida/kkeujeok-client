@@ -289,4 +289,64 @@ void main() {
       expect(lines, contains('"done":true'));
     },
   );
+
+  test('a folder color goes to Drive and comes from another device', () async {
+    final t = await _setup();
+    await t.service.createFolder('a', 'root');
+    await t.service.setFolderColor(_a, 3);
+    expect(await t.service.flush(), isTrue);
+    expect(t.folder(_a).appProperties['kkjColor'], '3');
+
+    Future<int?> color() async => (await t.service.view()).folder(_a)!.color;
+    t.folder(_a).appProperties['kkjColor'] = '5'; // another device
+    await t.service.refresh();
+    expect(await color(), 5);
+
+    t.env.online = false;
+    await t.service.setFolderColor(_a, null);
+    expect(await color(), isNull);
+    t.env.online = true;
+    await t.service.refresh();
+    expect(t.folder(_a).appProperties.containsKey('kkjColor'), isFalse);
+    expect(await color(), isNull);
+
+    t.folder(_a).appProperties['kkjColor'] = '9'; // unknown value
+    await t.service.refresh();
+    expect(await color(), isNull);
+  });
+
+  test('colors kept on the device go up once, where Drive has none', () async {
+    final env = await UploadEnv.create();
+    var kept = <String, int>{};
+    final ids = [_a, _b];
+    final service = FolderService(
+      drive: env.drive,
+      device: env.device,
+      store: env.store,
+      allowed: () async => true,
+      online: () async => true,
+      upload: (_) async => true,
+      newFolderId: () => ids.removeAt(0),
+      readLocalColors: () => kept,
+      dropLocalColors: (l) async =>
+          kept = {...kept}..removeWhere((k, _) => l.contains(k)),
+    );
+    await service.createFolder('a', 'root');
+    await service.createFolder('b', 'root');
+    await service.flush();
+    final a = env.drive.byKkeujeokId(_a)!, b = env.drive.byKkeujeokId(_b)!;
+    b.appProperties['kkjColor'] = '1';
+    kept = {_a: 2, _b: 6};
+    expect((await service.view()).folder(_a)!.color, 2); // before the refresh
+    await service.refresh();
+    await service.flush();
+    expect(kept, isEmpty);
+    expect(a.appProperties['kkjColor'], '2');
+    expect(b.appProperties['kkjColor'], '1');
+    // Cleared on another device: it does not come back.
+    a.appProperties.remove('kkjColor');
+    await service.refresh();
+    final v = await service.view();
+    expect([v.folder(_a)!.color, v.folder(_b)!.color], [null, 1]);
+  });
 }

@@ -750,6 +750,8 @@ final Provider<FolderService> folderServiceProvider = Provider<FolderService>(
     online: ref.read(networkProbeProvider),
     isOpen: (id) async => await ref.read(openNoteProvider).read() == id,
     log: ref.read(syncLogProvider),
+    readLocalColors: ref.read(penSlotsStoreProvider).readFolderColors,
+    dropLocalColors: ref.read(penSlotsStoreProvider).dropFolderColors,
     upload: (id) async {
       await ref.read(noteUploaderProvider).upload(id);
       final s = await ref.read(noteStoreProvider).readSync(id);
@@ -857,6 +859,9 @@ class FolderTreeNotifier extends AsyncNotifier<FolderView> {
 
   Future<FolderResult> rename(String id, String name) =>
       _act((s) => s.renameFolder(id, name));
+
+  Future<FolderResult> setColor(String id, int? color) =>
+      _act((s) => s.setFolderColor(id, color));
 
   Future<FolderResult> move(String id, String parentId) =>
       _act((s) => s.moveFolder(id, parentId));

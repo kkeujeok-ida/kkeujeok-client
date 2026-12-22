@@ -432,8 +432,8 @@ class PenSlotsStore {
   static const _folderColorKey = 'folderColors';
   Map<String, int>? _folderColorSession;
 
-  /// Folder id to palette index. shortcut: color local per device, sync via
-  /// folderOp/appProperties when needed.
+  /// Folder id to palette index, kept by versions before Epic 76. The first
+  /// refresh of the folder tree sends them to Drive and drops them.
   Map<String, int> readFolderColors() {
     if (_folderColorSession != null) return _folderColorSession!;
     try {
@@ -448,7 +448,11 @@ class PenSlotsStore {
     return {};
   }
 
-  Future<void> writeFolderColors(Map<String, int> m) {
+  Future<void> dropFolderColors(Iterable<String> ids) {
+    final m = {...readFolderColors()};
+    final before = m.length;
+    ids.forEach(m.remove);
+    if (m.length == before) return Future.value();
     _folderColorSession = m;
     return _pending = _pending.then((_) async {
       try {
