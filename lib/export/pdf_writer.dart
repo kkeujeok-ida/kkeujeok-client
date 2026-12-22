@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:vector_math/vector_math_64.dart' show Matrix4;
 import 'package:pdf/pdf.dart';
 
+import '../model/link.dart' show linkColor;
 import '../model/note.dart';
 import '../model/pressure_curve.dart';
 import '../model/sticky.dart' show stickyBand;
@@ -213,7 +214,25 @@ Future<Uint8List> buildPdf({
       }
     }
 
-    await draw(pp['elements'] as List, src['elements'] as List);
+    // The plan lists the stickies last: the link underlines go under them.
+    final entries = pp['elements'] as List;
+    final stickies = [
+      for (final e in entries)
+        if ((e as Map)['kind'] == 'sticky') e,
+    ];
+    await draw(
+      entries.sublist(0, entries.length - stickies.length),
+      src['elements'] as List,
+    );
+    for (final l in pp['underlines'] as List? ?? const []) {
+      final [x1, y, x2] = (l as List).cast<double>();
+      g.setStrokeColor(PdfColor.fromInt(linkColor));
+      g.setLineWidth(1);
+      g.moveTo(x1, y);
+      g.lineTo(x2, y);
+      g.strokePath();
+    }
+    await draw(stickies, src['elements'] as List);
     g.restoreContext();
     onProgress?.call(n + 1, pages.length);
     await Future<void>.delayed(Duration.zero);

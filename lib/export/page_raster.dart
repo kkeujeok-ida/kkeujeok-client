@@ -126,6 +126,7 @@ Future<Uint8List?> renderPageRaster(
         pdfImage: ground,
         invert: false,
         stickyMarks: stickyMarks,
+        linkLines: !keepAlpha, // the bucket and eyedropper read no underline
       ).paint(canvas, size);
       return rec.endRecording();
     }

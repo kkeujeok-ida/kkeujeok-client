@@ -3,6 +3,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show Offset;
 
 import 'package:flutter/widgets.dart'
     show AxisDirection, EdgeInsets, Offset, Rect, Size;
@@ -25,6 +26,7 @@ import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/market/validation.dart';
 import 'package:kkeujeok/model/market_record.dart';
 import 'package:kkeujeok/model/layers.dart';
+import 'package:kkeujeok/model/link.dart';
 import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/model/note_title.dart';
 import 'package:kkeujeok/model/tool_rules.dart';
@@ -377,6 +379,28 @@ final Map<String, void Function(Case)> runners = {
   'pdf.pageDisplay': (c) =>
       _same(pdfPageDisplay(_json(c['input'])), c['expected']),
   'pdf.pageOps': _runOp,
+  'link.url': (c) {
+    final url = linkUrl((c['input'] as Map)['text'] as String);
+    _same(url == null ? {'error': 'invalidLink'} : {'url': url}, c['expected']);
+  },
+  'link.layout': (c) => _same({
+    'links': [
+      for (final l in linkLayout(
+        (c['input'] as Map)['page'] as Map<String, dynamic>,
+      ))
+        {'id': l.id, 'to': l.to, 'box': l.box, 'line': l.line},
+    ],
+  }, c['expected']),
+  'link.hit': (c) {
+    final i = c['input'] as Map, p = i['point'] as List;
+    final l = linkHit(
+      i['page'] as Map<String, dynamic>,
+      Offset((p[0] as num).toDouble(), (p[1] as num).toDouble()),
+    );
+    _same({
+      'link': l == null ? null : {'id': l.id, 'to': l.to},
+    }, c['expected']);
+  },
   'pdf.linkHit': (c) =>
       expect({'link': pdfLinkHit(_json(c['input']))}, c['expected']),
   'pdf.linkTarget': (c) {
@@ -588,6 +612,8 @@ final Map<String, void Function(Case)> runners = {
   'ops.scale': _runOp,
   'ops.rotate': _runOp,
   'ops.setStrokeColor': _runOp,
+  'ops.setLink': _runOp,
+  'ops.link': _runOp,
   'ops.setStrokeWidth': _runOp,
   'ops.delete': _runOp,
   'ops.paste': _runOp,
@@ -1604,6 +1630,7 @@ final Map<String, void Function(Case)> runners = {
   'export.fileName': (c) =>
       _same(exportFileName(_json(c['input'])), c['expected']),
   'export.plan': _exportPlanCase,
+  'export.link': _exportPlanCase,
   'page.paper': (c) {
     final i = c['input'] as Map<String, dynamic>;
     _same(
@@ -1617,6 +1644,7 @@ final Map<String, void Function(Case)> runners = {
     );
   },
   'note.paper': (c) => runners['note.formatVersion']!(c),
+  'note.link': (c) => runners['note.formatVersion']!(c),
   'ops.setPaper': _runOp,
   'ops.setNewBackground': _runOp,
   'invert.paperColor': (c) =>
@@ -1966,6 +1994,7 @@ final Map<String, void Function(Case)> runners = {
   for (final id in const [
     'merge.page3way',
     'merge.paper',
+    'merge.link',
     'merge.staleSeq',
     'merge.seqAfterMerge',
     'merge.conflictSidecar',

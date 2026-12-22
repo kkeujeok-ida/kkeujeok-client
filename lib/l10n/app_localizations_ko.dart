@@ -1666,6 +1666,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get pdfImportSaveFailed => 'PDF를 노트로 저장하지 못했어요.';
 
   @override
+  String get linkEdit => '링크';
+
+  @override
+  String get linkAddress => '주소';
+
+  @override
+  String get linkAddressInvalid => 'http://나 https://로 시작하는 주소를 넣으세요';
+
+  @override
+  String get linkSetAddress => '주소로 링크';
+
+  @override
+  String get linkToPage => '페이지로 링크';
+
+  @override
+  String linkPage(int n) {
+    return '$n페이지';
+  }
+
+  @override
+  String get linkRemove => '링크 지우기';
+
+  @override
   String get linkMoved => '링크한 페이지로 이동했어요';
 
   @override

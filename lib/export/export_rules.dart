@@ -1,4 +1,5 @@
 import '../model/layers.dart' show layersTrivial;
+import '../model/link.dart' show linkLayout;
 import '../model/brush_advanced.dart' show brushAssetRefs, brushBlend;
 import '../model/image_rules.dart' show isAssetHash;
 import '../model/note.dart';
@@ -315,6 +316,11 @@ Map<String, dynamic> exportPlan(
       if (raster) continue;
       sticky ? stickies.add(e) : add(e, elements);
     }
+    final underlines = raster
+        ? const <List<double>>[]
+        : [for (final l in linkLayout(p)) l.line];
+    min += underlines.length;
+    max += underlines.length;
     // Stickies are above every other element (spec/sticky.md); none on a
     // raster page, where the picture has them.
     for (final s in stickies) {
@@ -369,6 +375,7 @@ Map<String, dynamic> exportPlan(
       'images': images,
       'omitted': omitted,
       'elements': elements,
+      if (underlines.isNotEmpty) 'underlines': underlines,
       if (ref != null && !raster)
         'pdf': {'asset': ref['asset'], 'page': ref['page']},
     });

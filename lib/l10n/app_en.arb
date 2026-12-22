@@ -1006,6 +1006,20 @@
   "pdfErrEncrypted": "Password-protected PDFs cannot be imported.",
   "pdfErrUnreadable": "This file cannot be read.",
   "pdfImportSaveFailed": "Could not save the PDF as a note.",
+  "linkEdit": "Link",
+  "linkAddress": "Address",
+  "linkAddressInvalid": "Enter an address that starts with http:// or https://",
+  "linkSetAddress": "Link to address",
+  "linkToPage": "Link to page",
+  "linkPage": "Page {n}",
+  "@linkPage": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "linkRemove": "Remove link",
   "linkMoved": "Went to the linked page",
   "linkBack": "Back",
   "linkNotInNote": "The linked page is not in this note",

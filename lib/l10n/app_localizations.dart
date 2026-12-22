@@ -3104,6 +3104,48 @@ abstract class AppLocalizations {
   /// **'Could not save the PDF as a note.'**
   String get pdfImportSaveFailed;
 
+  /// No description provided for @linkEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get linkEdit;
+
+  /// No description provided for @linkAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get linkAddress;
+
+  /// No description provided for @linkAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an address that starts with http:// or https://'**
+  String get linkAddressInvalid;
+
+  /// No description provided for @linkSetAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to address'**
+  String get linkSetAddress;
+
+  /// No description provided for @linkToPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Link to page'**
+  String get linkToPage;
+
+  /// No description provided for @linkPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {n}'**
+  String linkPage(int n);
+
+  /// No description provided for @linkRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove link'**
+  String get linkRemove;
+
   /// No description provided for @linkMoved.
   ///
   /// In en, this message translates to:

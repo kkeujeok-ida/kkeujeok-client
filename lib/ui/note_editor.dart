@@ -41,6 +41,7 @@ import '../model/page_view_mode.dart';
 import '../model/pen.dart';
 import '../model/pen_only.dart';
 import '../model/layers.dart';
+import '../model/link.dart';
 import '../model/select.dart';
 import '../model/shape.dart';
 import '../model/sticky.dart';
@@ -76,6 +77,7 @@ import 'tool_visibility_screen.dart';
 import 'laser.dart';
 import 'fill_dialog.dart';
 import 'layer_panel.dart';
+import 'link_dialog.dart';
 import 'note_order.dart';
 import 'page_layout.dart';
 import '../model/puck_pos.dart';
@@ -134,7 +136,8 @@ const double _toolbarHeight = 34;
 enum _Mode { none, touchStroke, touchIdle, gesture, ignored, pen }
 
 /// A PDF link on note page [pageId]: a PDF page number or a web address.
-typedef _PageLink = ({String pageId, int? page, String? uri});
+/// A PDF link goes to the PDF page [page], a link of the note to [toId].
+typedef _PageLink = ({String pageId, int? page, String? toId, String? uri});
 
 /// True once a stylus has been seen (hover or contact) in this app run: from
 /// then on a finger never draws, it only pinches and pans. A device that has a
@@ -717,7 +720,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   // A press that began on a tape and may end as its toggle.
   ({int pointer, String id, Offset at, Duration t})? _tapeTap;
 
-  // ---- PDF links (spec/pdf.md "Following a link") ------------------------
+  // ---- links (spec/pdf.md "Following a link", spec/link.md) --------------
 
   // A press that began on a link and may end as following it.
   ({int pointer, _PageLink link, Offset at, Duration t})? _linkTap;
@@ -731,7 +734,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final i = _pageAt(doc);
     if (i < 0) return null;
     final page = _pages[i], bg = page['background'];
-    if (!isPdfBackground(bg)) return null;
     final pageId = page['id'] as String;
     if (_tool != _Tool.pen &&
         _tool != _Tool.shape &&
@@ -740,10 +742,29 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         !_history.isLocked(pageId)) {
       return null;
     }
+    final p = doc - _geometry().rects[i].topLeft;
+    // A link of the note goes before a PDF's (spec/link.md).
+    final own = linkHit(page, p);
+    if (own != null) {
+      final sticky = _stickyAt(doc), text = _textAtDoc(doc);
+      final inLink =
+          text == null || _stickyCovered(doc) || linkOf(text.$2)?.id == own.id;
+      if ((sticky != null && sticky.part != StickyPart.body) ||
+          _tapeUnder(local) != null ||
+          !inLink) {
+        return null;
+      }
+      return (
+        pageId: pageId,
+        page: null,
+        toId: own.to['page'],
+        uri: own.to['url'],
+      );
+    }
+    if (!isPdfBackground(bg)) return null;
     final map = bg as Map;
     final read = _pdf.links(map);
     if (read == null) return null;
-    final p = doc - _geometry().rects[i].topLeft;
     final to = pdfLinkHit({
       'box': map['box'],
       'rotate': (map['rotate'] as num).toInt(),
@@ -762,6 +783,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     return (
       pageId: pageId,
       page: to['page'] as int?,
+      toId: null,
       uri: to['uri'] as String?,
     );
   }
@@ -774,8 +796,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
     final l10n = AppLocalizations.of(context);
     final from = _pages.indexWhere((p) => p['id'] == link.pageId);
-    final to = pdfLinkTarget(_pages, from, link.page!);
-    if (to == null) {
+    final to = link.page == null
+        ? _pages.indexWhere((p) => p['id'] == link.toId)
+        : pdfLinkTarget(_pages, from, link.page!) ?? -1;
+    if (to < 0) {
       _snack(l10n.linkNotInNote);
       return;
     }
@@ -1539,6 +1563,26 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
   }
 
+  Future<void> _editLink() async {
+    final page = _selPage, ids = _selected.toList();
+    final r = await showDialog<LinkChoice>(
+      context: context,
+      builder: (_) => LinkDialog(
+        link: _selLink(),
+        pages: _isCanvas ? const [] : _pages,
+        current: _pages.indexWhere((p) => p['id'] == page),
+        pdf: _pdf,
+      ),
+    );
+    if (r != null && page != null && mounted) {
+      _doSel({'op': 'setLink', 'ids': ids, 'link': r.to}, page, ids: [newId()]);
+    }
+  }
+
+  /// Where the (first) link of the selection goes.
+  LinkTo? _selLink() =>
+      _selEls().map((e) => linkOf(e)?.to).nonNulls.firstOrNull;
+
   Future<void> _pickWidth() async {
     final page = _selPage, ids = _selected.toList();
     final first = _selEls().where((e) => e['type'] == 'stroke').firstOrNull;
@@ -1971,9 +2015,13 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   /// Applies a selection op to [pageId] and saves it.
-  void _doSel(Map<String, dynamic> op, String pageId) {
+  void _doSel(
+    Map<String, dynamic> op,
+    String pageId, {
+    List<String> ids = const [],
+  }) {
     if (!_canEditSel) return;
-    final err = _history.doOp({...op, 'pageId': pageId}, _ctx());
+    final err = _history.doOp({...op, 'pageId': pageId}, _ctx(ids: ids));
     if (err == 'pageReadOnly') {
       _blocked();
     } else if (err == 'elementNotFound') {
@@ -7165,6 +7213,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                         onWidth: _pickWidth,
                         onCut: _cut,
                         onDelete: _delete,
+                        onLink: _editLink,
+                        linked: _selLink() != null,
                         resizable: resizable,
                         onMoveLayer: _isCanvas && layered
                             ? _moveSelToLayer

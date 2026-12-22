@@ -1,6 +1,7 @@
 // Spec rules `layers.normalize`, `layers.composite`, `layers.ops` (spec/layers.md);
 // ported from test/tools/layers.js. Pure, on page JSON maps.
 import 'brush_advanced.dart' show brushBlends;
+import 'link.dart' show regroupLinks;
 import 'note.dart' show copyJsonValue;
 import 'number.dart';
 
@@ -281,6 +282,7 @@ LayerResult applyLayerOpToPage(
             'layerId': nid,
           },
       ];
+      regroupLinks(copies);
       layers.insert(i + 1, {
         ...(copyJsonValue(layers[i]) as Map<String, dynamic>),
         'id': nid,

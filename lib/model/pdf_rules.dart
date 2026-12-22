@@ -215,6 +215,9 @@ final _hidden = RegExp(
   r'[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]',
 );
 
+/// True when [s] has a character that would hide part of an address.
+bool hasHiddenChar(String s) => _hidden.hasMatch(s);
+
 /// `pdf.linkHit`: `{page}` or `{uri}` of the link under a note page point, or
 /// null. The last counting annotation wins.
 Map<String, Object?>? pdfLinkHit(Map<String, Object?> i) {

@@ -11,6 +11,7 @@ import '../model/brush_advanced.dart';
 import '../model/curve.dart' show opacityPressureCurve;
 import '../model/invert.dart';
 import '../model/layers.dart';
+import '../model/link.dart';
 import '../model/note.dart'
     show effectivePaper, isCustomBackground, isValidSticky;
 import '../model/pressure_curve.dart';
@@ -1168,6 +1169,7 @@ class PagePainter extends CustomPainter {
     this.stickyMenuLabel,
     this.onStickyMenu,
     this.stickyMarks = true,
+    this.linkLines = true,
     bool? invert,
     Listenable? repaint,
   }) : invert = invert ?? Kk.allDark,
@@ -1245,6 +1247,9 @@ class PagePainter extends CustomPainter {
 
   /// False leaves out a sticky's ⋯ button and resize marks (exported files).
   final bool stickyMarks;
+
+  /// False leaves out link underlines (what the fill tool and eyedropper read).
+  final bool linkLines;
 
   Map<String, dynamic>? _bg; // page is fixed for this painter
 
@@ -1530,12 +1535,35 @@ class PagePainter extends CustomPainter {
     if (d != null && dSticky == null && drawableText(d)) {
       paintTextBox(canvas, d, invert: inv);
     }
+    // Link underlines (spec/link.md): derived, so they follow a dragged
+    // selection. Never inverted.
+    final underline = Paint()..color = const Color(linkColor);
+    final shownStickies = _stickies();
+    for (final l
+        in !linkLines
+            ? const <PageLinkBox>[]
+            : linkLayout(
+                identical(els, page['elements'])
+                    ? page
+                    : {...page, 'elements': els},
+                move: (e, box) {
+                  for (final s in shownStickies) {
+                    if (s['id'] == e['id']) return stickyRect(s);
+                  }
+                  return sp != null && sp.ids.contains(e['id'])
+                      ? MatrixUtils.transformRect(sp.m, box)
+                      : box;
+                },
+              )) {
+      final [x1, y, x2] = l.line;
+      canvas.drawRect(Rect.fromLTRB(x1, y - 0.5, x2, y + 0.5), underline);
+    }
     // Above every layer, in array order. A sticky is never inverted, so its
     // content is not either.
     final pageInv = inv, pageDark = _darkPaper;
     inv = false;
     _darkPaper = false;
-    for (final s in _stickies()) {
+    for (final s in shownStickies) {
       final r = stickyRect(s);
       _paintStickyBase(canvas, r, parseColor(s['color']));
       canvas

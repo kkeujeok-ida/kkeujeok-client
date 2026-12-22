@@ -5,6 +5,7 @@ import '../model/canvas_rules.dart';
 import '../model/eraser.dart';
 import '../model/image_rules.dart';
 import '../model/layers.dart';
+import '../model/link.dart';
 import '../model/note.dart';
 import '../model/note_title.dart';
 import '../model/number.dart';
@@ -217,6 +218,7 @@ OpResult _applyOp(Note note, Map<String, dynamic> op, Ctx ctx) =>
       'reshapeStroke' => _reshapeStroke(note, op, ctx),
       'setStrokeColor' => _strokeOp(note, op, ctx),
       'setStrokeWidth' => _strokeOp(note, op, ctx),
+      'setLink' => _setLink(note, op, ctx),
       'delete' => _delete(note, op, ctx),
       'insertElements' => insertElements(note, op, ctx),
       'paste' => _paste(note, op, ctx),
@@ -654,6 +656,42 @@ OpResult _strokeOp(Note note, Map<String, dynamic> op, Ctx ctx) {
   });
 }
 
+/// spec/link.md: the selected elements and every element of a link they are in.
+OpResult _setLink(Note note, Map<String, dynamic> op, Ctx ctx) {
+  final json = note.copyJson();
+  final to = linkTarget(op['link']);
+  final (page, idx, err) = _select(json, op, () {
+    if (op['link'] == null) return null;
+    final ok =
+        to != null && (to['url'] != null || _page(json, to['page']) != null);
+    return ok ? null : 'invalidLink';
+  });
+  if (err != null) return OpResult.error(err);
+  final els = (page!['elements'] as List).cast<Map<String, dynamic>>();
+  final links = {for (final i in idx) ?linkOf(els[i])?.id};
+  final hits = [
+    for (final (i, e) in els.indexed)
+      if ((idx.contains(i) || links.contains(linkOf(e)?.id)) &&
+          (to != null || e.containsKey('link')))
+        e,
+  ];
+  if (hits.isEmpty) return OpResult.ok(note, null);
+  final before = [for (final e in hits) copyJsonValue(e) as Map];
+  for (final e in hits) {
+    if (to == null) {
+      e.remove('link');
+    } else {
+      e['link'] = {'id': ctx.ids[0], ...to};
+    }
+  }
+  _touch(page, ctx);
+  return OpResult.ok(Note.trusted(json), {
+    'op': 'replaceElements',
+    'pageId': op['pageId'],
+    'elements': before,
+  });
+}
+
 OpResult _delete(Note note, Map<String, dynamic> op, Ctx ctx) {
   final json = note.copyJson();
   final (page, idx, err) = _select(json, op, () => null);
@@ -818,6 +856,7 @@ OpResult _paste(Note note, Map<String, dynamic> op, Ctx ctx) {
       (_noHeight(copyJsonValue(src[i]) as Map) as Map<String, dynamic>)
         ..['id'] = ctx.ids[i],
   ];
+  regroupLinks(copies);
   // A sticky's children get new ids too, after those of the elements.
   var next = src.length;
   for (final c in copies) {
