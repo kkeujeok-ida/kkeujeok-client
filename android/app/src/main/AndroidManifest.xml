@@ -4,7 +4,7 @@
     <!-- Local notification of a conflict found by a background upload (Android 13+). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
-        android:label="Kkeujeok"
+        android:label="${appLabel}"
         android:localeConfig="@xml/locales_config"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

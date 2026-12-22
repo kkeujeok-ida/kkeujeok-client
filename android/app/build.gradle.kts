@@ -62,6 +62,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // `flutter build apk -P devApp=true`: a test app that installs next to the Play Store one.
+        val devApp = project.findProperty("devApp") == "true"
+        if (devApp) applicationIdSuffix = ".dev"
+        manifestPlaceholders["appLabel"] = if (devApp) "Kkeujeok Dev" else "Kkeujeok"
     }
 
     // android/key.properties (gitignored) holds the release keystore; without it, fall back to debug keys.
