@@ -34,7 +34,18 @@ const _titleKey = 'conflictNotifyTitle';
 const _channelKey = 'conflictNotifyChannel';
 const _syncTitleKey = 'syncNotifyTitle';
 const _syncChannelKey = 'syncNotifyChannel';
-const _syncId = 0x5359; // one for all uploads
+const syncNotificationId = 0x5359; // one for all uploads
+const syncChannelId = 'sync';
+
+/// Title and channel name of the "syncing" notification, as last saved by
+/// [askConflictPermissionOnce].
+Future<({String title, String channel})> syncNotificationTexts() async {
+  final p = await SharedPreferences.getInstance();
+  return (
+    title: p.getString(_syncTitleKey) ?? 'Syncing',
+    channel: p.getString(_syncChannelKey) ?? 'Sync',
+  );
+}
 
 /// Asks for the permission once: the first time the upload gate opens or a
 /// conflict is shown in the foreground. The answer is not kept; a refusal is final (the person can
@@ -129,24 +140,25 @@ class LocalConflictNotifier implements ConflictNotifier {
   Future<void> syncing(bool on) async {
     if (!Platform.isAndroid) return;
     await _init();
-    if (!on) return _plugin.cancel(id: _syncId);
+    if (!on) return _plugin.cancel(id: syncNotificationId);
     if (!await isGranted()) return;
-    final p = await SharedPreferences.getInstance();
+    final texts = await syncNotificationTexts();
     await _plugin.show(
-      id: _syncId,
-      title: p.getString(_syncTitleKey) ?? 'Syncing',
+      id: syncNotificationId,
+      title: texts.title,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'sync',
-          p.getString(_syncChannelKey) ?? 'Sync',
+          syncChannelId,
+          texts.channel,
           importance: Importance.low,
           priority: Priority.low,
           ongoing: true,
           showProgress: true,
           indeterminate: true,
           onlyAlertOnce: true,
-          // shortcut: a killed process cannot remove it, so it expires; an
-          // upload over 10 min loses it. A foreground service if that matters.
+          // In the background it belongs to the task's foreground service,
+          // which takes it along when the process dies. This is for an app
+          // killed before the task started.
           timeoutAfter: 10 * 60 * 1000,
         ),
       ),

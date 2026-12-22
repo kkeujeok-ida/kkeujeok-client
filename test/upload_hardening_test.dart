@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkeujeok/drive/drive_client.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/model/note.dart';
+import 'package:kkeujeok/storage/note_data.dart';
 import 'package:kkeujeok/storage/note_store.dart';
 import 'package:kkeujeok/storage/sync_device_store.dart';
 import 'package:kkeujeok/storage/sync_info.dart';
@@ -463,6 +465,19 @@ void main() {
         expect(scheduled, 1);
       },
     );
+
+    test(
+      'a lease of the running background task does not replace it',
+      () async {
+        await env.save(makeNote());
+        final task = await _App.start(env.docs.path);
+        addTearDown(task.kill);
+        await task.ask('lease');
+        await coordinator.noteClosed(noteId);
+        expect(env.drive.calls, isEmpty);
+        expect(scheduled, 0);
+      },
+    );
   });
 
   group('duplicate folding', () {
@@ -562,6 +577,7 @@ void main() {
         data: env.data,
         drive: env.drive,
         online: () async => true,
+        poll: const Duration(milliseconds: 50),
       );
     }
 
@@ -574,6 +590,29 @@ void main() {
       expect(env.info.state, SyncState.synced);
       expect(env.drive.uploads, hasLength(1));
     });
+
+    test(
+      'the first run after the process was killed only asks for a retry',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'signedIn': true,
+          'accountSub': 's',
+          'accountEmail': 'e',
+          'uploadTaskPid': -1,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        Future<bool> again() => runBackgroundUpload(
+          prefs: prefs,
+          data: env.data,
+          drive: env.drive,
+          online: () async => true,
+        );
+        expect(await again(), isFalse);
+        expect(env.drive.calls, isEmpty);
+        expect(await again(), isTrue);
+        expect(env.info.state, SyncState.synced);
+      },
+    );
 
     test('not signed in, or another account: no request', () async {
       await run(prefs: {});
@@ -606,6 +645,45 @@ void main() {
       expect(await run(), isFalse); // retried: the app may die with it open
       expect(env.drive.uploads, isEmpty);
     });
+
+    // The app was closed, its process lives on (Story 78.2).
+    test('what a dead isolate of this process held is taken over', () async {
+      final app = await _App.start(env.docs.path);
+      await app.ask('open');
+      await app.ask('lease');
+      app.kill();
+      expect(await run(), isTrue);
+      expect(env.info.state, SyncState.synced);
+    });
+
+    test('waits while the app uploads, takes over when it dies', () async {
+      final app = await _App.start(env.docs.path);
+      await app.ask('open');
+      await app.ask('lease');
+      var done = false;
+      final r = run().whenComplete(() => done = true);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(done, isFalse);
+      expect(env.drive.uploads, isEmpty);
+      app.kill();
+      expect(await r, isTrue);
+      expect(env.drive.uploads, hasLength(1));
+    });
+
+    test('a note opened during its upload is not uploaded on', () async {
+      final app = await _App.start(env.docs.path);
+      addTearDown(app.kill);
+      await app.ask('open');
+      final file = File('${env.docs.path}/$openNoteFileName');
+      final mark = file.readAsStringSync();
+      file.deleteSync();
+      env.drive.before = (call) {
+        if (call == 'list') file.writeAsStringSync(mark);
+      };
+      expect(await run(), isFalse);
+      expect(env.drive.uploads, isEmpty);
+      expect(env.info.state, isNot(SyncState.synced));
+    });
   });
 
   testWidgets('renderThumbnail draws a PNG of the requested size', (t) async {
@@ -618,4 +696,39 @@ void main() {
     final h = ByteData.sublistView(b, 16, 24); // IHDR width, height
     expect((h.getUint32(0), h.getUint32(4)), (300, 425));
   });
+}
+
+/// The app: another isolate of this process that marks and leases [noteId].
+class _App {
+  _App(this._isolate, this._port);
+
+  final Isolate _isolate;
+  final SendPort _port;
+
+  static Future<_App> start(String docs) async {
+    final ready = ReceivePort();
+    final i = await Isolate.spawn(_run, (docs, ready.sendPort));
+    return _App(i, await ready.first as SendPort);
+  }
+
+  static Future<void> _run((String, SendPort) a) async {
+    final data = NoteData(() async => Directory(a.$1));
+    final port = ReceivePort();
+    a.$2.send(port.sendPort);
+    await for (final m in port) {
+      final (what, reply) = m as (String, SendPort);
+      what == 'open'
+          ? await OpenNote(data.rootDir).set(noteId)
+          : await UploadLease(data, DateTime.now).acquire(noteId);
+      reply.send(null);
+    }
+  }
+
+  Future<void> ask(String what) async {
+    final r = ReceivePort();
+    _port.send((what, r.sendPort));
+    await r.first;
+  }
+
+  void kill() => _isolate.kill(priority: Isolate.immediate);
 }

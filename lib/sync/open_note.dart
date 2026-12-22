@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../storage/atomic_file.dart';
+import 'isolate_mark.dart';
 
 const openNoteFileName = 'open-note.txt';
 
@@ -8,9 +9,9 @@ const openNoteFileName = 'open-note.txt';
 /// WorkManager task (maybe another isolate) never uploads it (spec `sync`
 /// "Triggers": no upload while a note is open).
 ///
-/// The file is `<note id> <process id>`: a mark left by a dead process (the
-/// app was killed with the editor open) does not count, so the background
-/// task uploads that note. `main` also clears it.
+/// The file is `<note id> <process id> <isolate mark>`: a mark left by a dead
+/// process or a dead isolate (the app was closed with the editor open) does not
+/// count, so the background task uploads that note. `main` also clears it.
 class OpenNote {
   OpenNote(this._dir, {int? processId}) : _pid = processId ?? pid;
 
@@ -33,7 +34,10 @@ class OpenNote {
   /// be uploaded by the background task.
   Future<void> set(String noteId) => _locked(() async {
     try {
-      await writeFileAtomic(await _file(), '$noteId $_pid'.codeUnits);
+      await writeFileAtomic(
+        await _file(),
+        '$noteId $_pid ${IsolateMark.self}'.codeUnits,
+      );
     } catch (_) {}
   });
 
@@ -54,7 +58,8 @@ class OpenNote {
       final f = await _file();
       if (!await f.exists()) return null;
       final s = (await f.readAsString()).trim().split(' ');
-      return s.length == 2 && s[1] == '$_pid' ? s[0] : null;
+      if (s.length != 3 || s[1] != '$_pid') return null;
+      return await IsolateMark.alive(s[2]) ? s[0] : null;
     } catch (_) {
       return null;
     }

@@ -5,14 +5,16 @@ import 'dart:math';
 import '../storage/note_data.dart';
 import '../storage/note_store.dart';
 import '../storage/sync_info.dart';
+import 'isolate_mark.dart';
 import 'note_uploader.dart';
 import 'open_note.dart';
 import 'sync_log.dart';
 import 'sync_rules.dart';
 import 'unsent.dart';
 
-/// A per-note `upload.lease` file (`<owner token>:<milliseconds>:<pid>`), so the
-/// app and the WorkManager task never upload one note together.
+/// A per-note `upload.lease` file
+/// (`<owner token>:<milliseconds>:<pid>:<isolate mark>`), so the app and the
+/// WorkManager task never upload one note together.
 ///
 /// - Created exclusively; its content is then put in place by temp file and
 ///   rename. In the moment between, the file is empty: an empty or
@@ -22,7 +24,8 @@ import 'unsent.dart';
 ///   is what was judged stale.
 /// - A lease written by another process id is stale at once: the app was
 ///   killed mid-upload and no one is uploading (the WorkManager task runs in
-///   the app's own process).
+///   the app's own process). So is one of an isolate of this process that no
+///   longer answers: closing the app ends its isolate, not always the process.
 /// - Only the owner token releases or renews it.
 class UploadLease {
   UploadLease(
@@ -56,8 +59,8 @@ class UploadLease {
     }
   }
 
-  ({String token, int ms, int? pid})? _parse(String? text) {
-    final m = RegExp(r'^([0-9a-f]{16}):(\d+)(?::(\d+))?$')
+  ({String token, int ms, int? pid, String? mark})? _parse(String? text) {
+    final m = RegExp(r'^([0-9a-f]{16}):(\d+)(?::(\d+))?(?::([0-9a-f]{16}))?$')
         .firstMatch(text ?? '');
     if (m == null) return null;
     final p = m.group(3);
@@ -65,12 +68,15 @@ class UploadLease {
       token: m.group(1)!,
       ms: int.parse(m.group(2)!),
       pid: p == null ? null : int.parse(p),
+      mark: m.group(4),
     );
   }
 
   Future<void> _put(File f, String token) async {
     final tmp = File('${f.path}.$token.tmp');
-    await tmp.writeAsString('$token:${_clock().millisecondsSinceEpoch}:$_pid');
+    await tmp.writeAsString(
+      '$token:${_clock().millisecondsSinceEpoch}:$_pid:${IsolateMark.self}',
+    );
     await tmp.rename(f.path);
   }
 
@@ -78,8 +84,11 @@ class UploadLease {
     final p = _parse(text);
     if (p != null) {
       if (p.pid != null && p.pid != _pid) return false;
-      return _clock().difference(DateTime.fromMillisecondsSinceEpoch(p.ms)) <
-          staleAfter;
+      if (_clock().difference(DateTime.fromMillisecondsSinceEpoch(p.ms)) >=
+          staleAfter) {
+        return false;
+      }
+      return p.mark == null || await IsolateMark.alive(p.mark!);
     }
     try {
       return DateTime.now().difference(await f.lastModified()) < staleAfter;
@@ -130,6 +139,18 @@ class UploadLease {
       }
     } catch (_) {}
     return false;
+  }
+
+  /// Whether another isolate is uploading the note now. Never throws.
+  Future<bool> heldElsewhere(String noteId) async {
+    try {
+      final f = await _file(noteId);
+      final text = await _text(f);
+      final mark = _parse(text)?.mark;
+      return mark != null && mark != IsolateMark.self && await _fresh(f, text);
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> _mine(File f, String noteId) async {
@@ -216,6 +237,13 @@ class UploadCoordinator {
     } catch (_) {}
   }
 
+  /// The lease of [noteId] is taken. A running background task is not
+  /// replaced: that would stop its upload, and it looks for unsent notes
+  /// again before it ends.
+  Future<void> _busy(String noteId) async {
+    if (!await lease.heldElsewhere(noteId)) await _schedule();
+  }
+
   // `backoff` is the class of a note whose 7 network retries ran out.
   static const _retryClasses = {
     'backoff',
@@ -274,7 +302,7 @@ class UploadCoordinator {
       if (stuck) {
         // Story 11.2: `syncing` with nothing to send ends here, offline too.
         if (!await lease.acquire(noteId)) {
-          await _schedule();
+          await _busy(noteId);
           return;
         }
         try {
@@ -294,7 +322,7 @@ class UploadCoordinator {
       if (!await lease.acquire(noteId)) {
         // Another holder is uploading it, or its lease is not stale yet: the
         // trigger is not dropped, a task comes back later.
-        await _schedule();
+        await _busy(noteId);
         return;
       }
       try {
@@ -350,7 +378,7 @@ class UploadCoordinator {
 
   Future<void> _trash(String noteId) async {
     if (!await lease.acquire(noteId)) {
-      await _schedule();
+      await _busy(noteId);
       return;
     }
     try {

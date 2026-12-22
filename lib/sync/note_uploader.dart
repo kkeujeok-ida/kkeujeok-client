@@ -970,6 +970,7 @@ class NoteUploader {
     Note remote, {
     bool announce = true,
   }) async {
+    await heartbeat?.call(noteId);
     final r = await merge.merge(
       localAtStart: localAtStart,
       base: base,
