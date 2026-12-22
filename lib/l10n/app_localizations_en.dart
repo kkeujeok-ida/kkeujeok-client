@@ -1788,13 +1788,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpOneFingerBody =>
-      'Writes, unless writing with pen only applies. Then it only scrolls a note with several pages.';
+      'Writes, unless writing with pen only applies. Then it only moves the view, which One-finger scroll in Settings can turn off.';
 
   @override
   String get helpTwoFingers => 'Two fingers';
 
   @override
-  String get helpTwoFingersBody => 'Pinch to zoom and drag to move the view.';
+  String get helpTwoFingersBody =>
+      'Pinch to zoom and drag to move the view. Once a drag starts, the zoom stays put until you lift your fingers.';
 
   @override
   String get helpThreeFingers => 'Three fingers';
@@ -1815,7 +1816,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPenOnlyBody =>
-      'Auto: once the pen has been seen on this device, fingers no longer write. On: fingers never write. Off: fingers always write. Fingers still zoom and move the view. Change it in Settings.';
+      'Auto: once the pen has been seen on this device, fingers no longer write. On: fingers never write. Off: fingers always write. Two fingers still zoom and move the view. Change it in Settings.';
 
   @override
   String get helpKeysHeader => 'External keyboard';
@@ -2150,6 +2151,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsCategoryGestures => 'Gesture settings';
+
+  @override
+  String get oneFingerScroll => 'One-finger scroll';
+
+  @override
+  String get oneFingerScrollHint =>
+      'Move the view with one finger while writing with pen only';
 
   @override
   String get gestureTwoPinch => 'Two fingers: pinch';

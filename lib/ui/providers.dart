@@ -1395,6 +1395,21 @@ final penOnlyProvider = NotifierProvider<PenOnlyNotifier, PenOnlyMode>(
   PenOnlyNotifier.new,
 );
 
+/// "One-finger scroll" (spec/gestures.md): a device setting, default on.
+class OneFingerScrollNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.read(penSlotsStoreProvider).readOneFingerScroll();
+
+  void set(bool v) {
+    state = v;
+    ref.read(penSlotsStoreProvider).writeOneFingerScroll(v);
+  }
+}
+
+final oneFingerScrollProvider = NotifierProvider<OneFingerScrollNotifier, bool>(
+  OneFingerScrollNotifier.new,
+);
+
 /// "Tools shown at once" on the toolbar: a device setting, stored at once.
 class VisibleToolsNotifier extends Notifier<int> {
   @override

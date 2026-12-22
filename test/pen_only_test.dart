@@ -398,6 +398,100 @@ void main() {
     expect(strokes(t).length, 2);
   });
 
+  // Moves of one or two fingers in screen px; the view before and after.
+  Future<(PageViewport, PageViewport)> touch(
+    WidgetTester t,
+    List<List<Offset>> steps,
+  ) async {
+    final v0 = painter(t).viewport!;
+    final ids = [for (final _ in steps.first) ++tid];
+    for (var i = 0; i < steps.length; i++) {
+      for (var k = 0; k < ids.length; k++) {
+        final ms = Duration(milliseconds: 9000 + 10 * i);
+        t.binding.handlePointerEvent(
+          i == 0
+              ? PointerDownEvent(
+                  pointer: ids[k],
+                  position: steps[i][k],
+                  timeStamp: ms,
+                )
+              : PointerMoveEvent(
+                  pointer: ids[k],
+                  position: steps[i][k],
+                  timeStamp: ms,
+                ),
+        );
+        await t.pump();
+      }
+    }
+    final v1 = painter(t).viewport!;
+    for (var k = 0; k < ids.length; k++) {
+      t.binding.handlePointerEvent(
+        PointerUpEvent(
+          pointer: ids[k],
+          position: steps.last[k],
+          timeStamp: const Duration(milliseconds: 9900),
+        ),
+      );
+    }
+    await settle(t);
+    return (v0, v1);
+  }
+
+  // The one page is taller than this window, so it can scroll.
+  Future<void> openShort(WidgetTester t, Map<String, Object> prefs) async {
+    await open(t, {'penOnlyMode': 'on', ...prefs});
+    t.view.physicalSize = const Size(900, 700);
+    await settle(t);
+  }
+
+  testWidgets('one finger moves a one-page note, unless switched off', (
+    t,
+  ) async {
+    const up = [
+      [Offset(450, 500)],
+      [Offset(450, 460)],
+      [Offset(450, 400)],
+    ];
+    await openShort(t, {});
+    var (a, b) = await touch(t, up);
+    expect(b.offset.dy - a.offset.dy, closeTo(-100, 0.01));
+    expect(b.scale, a.scale);
+    await t.pumpWidget(const SizedBox());
+    await openShort(t, {'oneFingerScroll': false});
+    (a, b) = await touch(t, up);
+    expect(b.offset, a.offset);
+    expect(strokes(t).length, 1);
+  });
+
+  testWidgets('two fingers scroll or zoom, never both', (t) async {
+    await openShort(t, {});
+    // Together 20 px: a scroll from there on, a later spread is no zoom.
+    var (a, b) = await touch(t, const [
+      [Offset(300, 500), Offset(500, 500)],
+      // The left finger 60 px ahead in one event is no pinch.
+      [Offset(240, 480), Offset(440, 480)],
+      [Offset(240, 480), Offset(440, 480)],
+      [Offset(200, 400), Offset(600, 400)],
+    ]);
+    expect(b.scale, a.scale);
+    expect(b.offset.dy, lessThan(a.offset.dy - 50));
+    // Under both thresholds nothing moves.
+    (a, b) = await touch(t, const [
+      [Offset(300, 400), Offset(500, 400)],
+      [Offset(290, 405), Offset(520, 405)],
+    ]);
+    expect(b.scale, a.scale);
+    expect(b.offset, a.offset);
+    // Deciding on zoom at a 300 px gap makes that gap scale 1.
+    (a, b) = await touch(t, const [
+      [Offset(300, 400), Offset(500, 400)],
+      [Offset(300, 400), Offset(600, 400)],
+      [Offset(300, 400), Offset(750, 400)],
+    ]);
+    expect(b.scale / a.scale, closeTo(1.5, 1e-6));
+  });
+
   testWidgets('settings: segmented button, stored, none on the editor', (
     t,
   ) async {

@@ -232,14 +232,17 @@ void main() {
       ),
     );
     await t.pump();
-    t.binding.handlePointerEvent(
-      PointerMoveEvent(
-        pointer: b,
-        position: second + const Offset(120, 120),
-        timeStamp: const Duration(milliseconds: 1600),
-      ),
-    );
-    await t.pump();
+    // Two moves decide on zoom, the third one scales.
+    for (final d in const [Offset(80, 80), Offset(81, 81), Offset(160, 160)]) {
+      t.binding.handlePointerEvent(
+        PointerMoveEvent(
+          pointer: b,
+          position: second + d,
+          timeStamp: const Duration(milliseconds: 1600),
+        ),
+      );
+      await t.pump();
+    }
     final scale = vp(t).scale;
     for (final p in [a, b]) {
       t.binding.handlePointerEvent(PointerUpEvent(pointer: p));

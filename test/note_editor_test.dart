@@ -541,7 +541,9 @@ void main() {
     const gap = KkjTokens.spacing3;
     const a0 = Offset(300, 300), b0 = Offset(400, 300);
 
-    /// Two fingers down 10 ms apart, then moved to [a1]/[b1].
+    /// Two fingers down 10 ms apart, then moved to [a1]/[b1]. The second one
+    /// lands 50 px short of [b] and moves there first: that decides on zoom
+    /// with the fingers at [a] and [b] (gestures.twoFinger).
     Future<void> pinch(
       WidgetTester t,
       Offset a1,
@@ -551,7 +553,10 @@ void main() {
       bool release = true,
     }) async {
       await ptr(t, down(31, a, 0));
-      await ptr(t, down(32, b, 10));
+      final near = b - Offset.fromDirection((b - a).direction, 50);
+      await ptr(t, down(32, near, 10));
+      await ptr(t, move(32, b, 14));
+      await ptr(t, move(32, b, 15)); // two events in a row
       await ptr(t, move(31, a1, 20));
       await ptr(t, move(32, b1, 30));
       if (release) {
@@ -683,7 +688,9 @@ void main() {
       await ptr(t, down(1, onScreen(t, 100, 100), 0));
       await ptr(t, move(1, onScreen(t, 120, 110), 20));
       await ptr(t, down(2, onScreen(t, 300, 300), 150)); // exactly 150 ms
-      await ptr(t, move(2, onScreen(t, 400, 300), 160)); // pinch
+      await ptr(t, move(2, onScreen(t, 390, 300), 158));
+      await ptr(t, move(2, onScreen(t, 400, 300), 160)); // decides on zoom
+      await ptr(t, move(2, onScreen(t, 500, 300), 165)); // pinch
       expect(viewport(t).scale, isNot(s0));
       await ptr(t, up(1, onScreen(t, 120, 110), 170));
       await ptr(t, up(2, onScreen(t, 400, 300), 170));
@@ -966,13 +973,21 @@ void main() {
       seed(_note());
       await open(t);
       await pinch(t, const Offset(300, 300), const Offset(500, 300));
-      // Drag the page to its far bottom, then shrink the screen.
+      // Drag the page to its far bottom (cancelled: it adds no page), then shrink.
       await ptr(t, down(41, const Offset(300, 200), 0));
       await ptr(t, down(42, const Offset(400, 200), 5));
+      // A small step together first: the fingers scroll from there on.
+      await ptr(t, move(41, const Offset(300, 180), 8));
+      await ptr(t, move(42, const Offset(400, 180), 8));
+      await ptr(t, move(42, const Offset(400, 180), 9));
       await ptr(t, move(41, const Offset(300, -9000), 10));
       await ptr(t, move(42, const Offset(400, -9000), 10));
-      await ptr(t, up(41, const Offset(300, -9000), 20));
-      await ptr(t, up(42, const Offset(400, -9000), 20));
+      for (final p in [41, 42]) {
+        await ptr(
+          t,
+          PointerCancelEvent(pointer: p, kind: PointerDeviceKind.touch),
+        );
+      }
       final s = viewport(t).scale;
       t.view.physicalSize = const Size(600, 500);
       await t.pumpAndSettle();
@@ -1024,6 +1039,8 @@ void main() {
       final s0 = viewport(t).scale;
       await ptr(t, down(1, const Offset(5, 400), 0)); // gray margin
       await ptr(t, down(2, const Offset(300, 400), 100));
+      await ptr(t, move(2, const Offset(440, 400), 103));
+      await ptr(t, move(2, const Offset(450, 400), 105)); // decides on zoom
       await ptr(t, move(2, const Offset(600, 400), 110));
       expect(viewport(t).scale, isNot(s0));
       await ptr(t, up(1, const Offset(5, 400), 120));
@@ -2025,6 +2042,7 @@ void main() {
         kind: PointerDeviceKind.touch,
       );
       await a.moveBy(const Offset(-60, 0));
+      await b.moveBy(const Offset(60, 0));
       await b.moveBy(const Offset(60, 0));
       await t.pump();
       await a.up();

@@ -6,6 +6,7 @@ const _sections = <(String, List<String>)>[
   (
     'gestures',
     [
+      'oneFingerScroll',
       'twoPinch',
       'twoDrag',
       'threeHorizontal',

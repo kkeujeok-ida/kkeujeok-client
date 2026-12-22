@@ -1703,13 +1703,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get helpOneFingerBody =>
-      '펜으로만 필기가 꺼져 있으면 써요. 켜져 있으면 쪽이 여러 개인 노트를 스크롤하기만 해요.';
+      '펜으로만 필기가 꺼져 있으면 써요. 켜져 있으면 화면을 옮기기만 해요. 화면 이동은 설정의 한 손가락 스크롤에서 끌 수 있어요.';
 
   @override
   String get helpTwoFingers => '손가락 두 개';
 
   @override
-  String get helpTwoFingersBody => '모으거나 벌려서 확대·축소하고, 끌어서 화면을 옮겨요.';
+  String get helpTwoFingersBody =>
+      '모으거나 벌려서 확대·축소하고, 끌어서 화면을 옮겨요. 끌기 시작하면 손을 뗄 때까지 확대되지 않아요.';
 
   @override
   String get helpThreeFingers => '손가락 세 개';
@@ -1728,7 +1729,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get helpPenOnlyBody =>
-      '자동: 이 기기에서 펜이 한 번 감지되면 손가락으로는 쓰지 않아요. 켜기: 손가락으로 쓰지 않아요. 끄기: 손가락으로도 써요. 손가락으로 확대·축소와 화면 이동은 언제나 돼요. 설정에서 바꿀 수 있어요.';
+      '자동: 이 기기에서 펜이 한 번 감지되면 손가락으로는 쓰지 않아요. 켜기: 손가락으로 쓰지 않아요. 끄기: 손가락으로도 써요. 두 손가락으로 확대·축소와 화면 이동은 언제나 돼요. 설정에서 바꿀 수 있어요.';
 
   @override
   String get helpKeysHeader => '외장 키보드';
@@ -2057,6 +2058,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get settingsCategoryGestures => '제스처 설정';
+
+  @override
+  String get oneFingerScroll => '한 손가락 스크롤';
+
+  @override
+  String get oneFingerScrollHint => '펜으로만 필기할 때 한 손가락으로 화면을 옮겨요';
 
   @override
   String get gestureTwoPinch => '두 손가락: 모으기·벌리기';

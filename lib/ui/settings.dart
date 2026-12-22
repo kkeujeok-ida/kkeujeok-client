@@ -670,12 +670,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
       ),
       'pressureCurve': const PressureCurveSection(),
-      for (final g in gestureIds) g: gestureRow(g),
-      'gesturesReset': action(
-        l10n.gesturesReset,
-        ref.read(gestureBindingsProvider.notifier).reset,
-        color: Kk.colorAccent,
+      'oneFingerScroll': SwitchListTile(
+        title: Text(l10n.oneFingerScroll),
+        subtitle: Text(l10n.oneFingerScrollHint),
+        value: ref.watch(oneFingerScrollProvider),
+        // No effect while a finger writes.
+        onChanged:
+            switch (ref.watch(penOnlyProvider)) {
+              PenOnlyMode.on => true,
+              PenOnlyMode.off => false,
+              PenOnlyMode.auto => ref.watch(stylusSeenProvider),
+            }
+            ? ref.read(oneFingerScrollProvider.notifier).set
+            : null,
       ),
+      for (final g in gestureIds) g: gestureRow(g),
+      'gesturesReset': action(l10n.gesturesReset, () {
+        ref.read(gestureBindingsProvider.notifier).reset();
+        ref.read(oneFingerScrollProvider.notifier).set(true);
+      }, color: Kk.colorAccent),
       'noteDock': group<bool>(
         l10n.noteDock,
         {false: l10n.dockToolbar, true: l10n.dockPuck},
@@ -895,6 +908,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'straighten': '${l10n.straighten} ${l10n.straightenHint}',
       'smooth': l10n.smooth,
       'pressureCurve': l10n.pressureCurve,
+      'oneFingerScroll': '${l10n.oneFingerScroll} ${l10n.oneFingerScrollHint}',
       for (final g in gestureIds) g: gestureName(g),
       'gesturesReset': l10n.gesturesReset,
       'visibleTools': l10n.visibleToolsTitle,

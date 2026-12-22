@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkeujeok/l10n/app_localizations.dart';
 import 'package:kkeujeok/model/gestures.dart';
+import 'package:kkeujeok/model/pen_only.dart';
 import 'package:kkeujeok/storage/gesture_store.dart';
+import 'package:kkeujeok/storage/pen_slots_store.dart';
 import 'package:kkeujeok/ui/providers.dart';
 import 'package:kkeujeok/ui/settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +49,7 @@ void main() {
         overrides: [
           authGatewayProvider.overrideWithValue(FakeAuthGateway()),
           gestureStoreProvider.overrideWithValue(GestureStore(sp)),
+          penSlotsStoreProvider.overrideWithValue(PenSlotsStore(sp)),
         ],
         child: MaterialApp(
           locale: const Locale('en'),
@@ -71,10 +74,23 @@ void main() {
     expect(find.textContaining('moved from'), findsOneWidget);
     expect(GestureStore(sp).read()['fourHorizontal'], 'noteMove');
 
+    // The one-finger switch: on by default, usable only with pen only.
+    final one = find.widgetWithText(SwitchListTile, 'One-finger scroll');
+    expect(t.widget<SwitchListTile>(one).value, isTrue);
+    expect(t.widget<SwitchListTile>(one).onChanged, isNull);
+    c.read(penOnlyProvider.notifier).select(PenOnlyMode.on);
+    await t.pumpAndSettle();
+    await t.ensureVisible(one);
+    await t.tap(one);
+    await t.pumpAndSettle();
+    expect(c.read(oneFingerScrollProvider), isFalse);
+    expect(PenSlotsStore(sp).readOneFingerScroll(), isFalse);
+
     final reset = find.text('Reset gestures to default');
     await t.ensureVisible(reset);
     await t.tap(reset);
     await t.pumpAndSettle();
     expect(b(), defaultGestures);
+    expect(c.read(oneFingerScrollProvider), isTrue);
   });
 }

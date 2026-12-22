@@ -224,6 +224,59 @@ void main() {
     expect(store.writes, 0);
   });
 
+  testWidgets('one finger moves a zoomed, turned canvas with the finger', (
+    t,
+  ) async {
+    await open(t, _canvas(), penOnly: true);
+    await twist(t);
+    final c = t.getCenter(find.byType(NoteEditor));
+    final a = await t.startGesture(c + const Offset(-50, 0));
+    final b = await t.startGesture(c + const Offset(50, 0));
+    for (final x in [110.0, 111.0, 450.0]) {
+      await b.moveTo(c + Offset(x, 0));
+    }
+    await a.up();
+    await b.up();
+    await tick(t);
+    PageViewport vp() => t
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((w) => w.painter)
+        .whereType<PagePainter>()
+        .first
+        .viewport!;
+    final v0 = vp();
+    final f = await t.startGesture(c);
+    await f.moveBy(const Offset(0, -20));
+    await f.moveBy(const Offset(0, -20));
+    await f.up();
+    await tick(t);
+    // The canvas was turned by about 1.5 rad: up on screen is sideways on it.
+    final d = vp().offset - v0.offset;
+    expect(vp().scale, v0.scale);
+    expect(d.distance, closeTo(40, 0.01));
+    expect(d.dx.abs(), greaterThan(35));
+  });
+
+  testWidgets('a canvas turns at once with both two-finger gestures off', (
+    t,
+  ) async {
+    await open(t, _canvas());
+    final ct = ProviderScope.containerOf(t.element(find.byType(NoteEditor)));
+    ct.read(gestureBindingsProvider.notifier)
+      ..assign('twoPinch', 'none')
+      ..assign('twoDrag', 'none');
+    await tick(t);
+    final c = t.getCenter(find.byType(NoteEditor));
+    final a = await t.startGesture(c + const Offset(-60, 0));
+    final b = await t.startGesture(c + const Offset(60, 0));
+    await b.moveTo(c + const Offset(50, 40));
+    await t.pump();
+    expect(find.byTooltip('회전 초기화'), findsOneWidget);
+    await a.up();
+    await b.up();
+    await tick(t);
+  });
+
   testWidgets('double tap does nothing while a finger writes', (t) async {
     await open(t, _canvas(), penOnly: false);
     await twist(t);

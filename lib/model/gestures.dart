@@ -1,4 +1,5 @@
 // gestures.resolve / gestures.assign (spec/gestures.md).
+import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
 /// Gesture ids in table order (the tie-break order of resolve).
@@ -83,6 +84,32 @@ assignGesture(Map<String, String> bindings, String gesture, String action) {
   }
   out[gesture] = action;
   return (bindings: out, cleared: cleared, error: null);
+}
+
+/// gestures.twoFinger: `undecided`, `scroll` or `zoom`. [a0] and [b0] are where
+/// the fingers were when the gesture started.
+String gestureTwoFinger({
+  required String mode,
+  required bool pan,
+  required bool zoom,
+  required bool turned,
+  required Offset a0,
+  required Offset b0,
+  required Offset a,
+  required Offset b,
+}) {
+  if (mode != 'undecided' || (!pan && !zoom)) return mode;
+  if (!zoom) return 'scroll';
+  if (!pan || turned) return 'zoom';
+  final da = a - a0, db = b - b0;
+  final travel = da.dx * db.dx + da.dy * db.dy > 0
+      ? math.min(da.distance, db.distance)
+      : 0.0;
+  final gap0 = (b0 - a0).distance;
+  final spread = ((b - a).distance - gap0).abs();
+  final need = math.max(48.0, 0.15 * gap0);
+  if (travel < 16 && spread < need) return 'undecided';
+  return spread / need > travel / 16 ? 'zoom' : 'scroll';
 }
 
 /// gestures.axis: `none`, `horizontal` or `vertical` from the mean displacement.

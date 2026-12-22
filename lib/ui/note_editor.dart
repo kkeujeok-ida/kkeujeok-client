@@ -30,7 +30,7 @@ import '../model/element_clipboard.dart';
 import '../model/brush.dart' show brushResolve;
 import '../model/eraser.dart';
 import '../model/gestures.dart'
-    show gestureAxis, gestureDoubleTap, gestureValue;
+    show gestureAxis, gestureDoubleTap, gestureTwoFinger, gestureValue;
 import '../model/fill_region.dart';
 import '../export/page_raster.dart';
 import '../model/ids.dart';
@@ -424,6 +424,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   int _firstId = -1, _gA = -1, _gB = -1;
   Duration _firstDown = Duration.zero;
   double _s0 = 1, _d0 = 1;
+  String _two = 'undecided'; // gestures.twoFinger of this gesture
+  String _twoNext = 'undecided'; // its answer to the last event
+  Offset _a0 = Offset.zero, _b0 = Offset.zero; // the fingers at start
   Offset _f0 = Offset.zero; // screen center of the fingers at start
   Offset _p0 = Offset.zero; // page point under the fingers' center at start
 
@@ -3099,7 +3102,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                 child: Semantics(
                   liveRegion: true,
                   label: t >= 1 ? l.pagePullRelease : l.pagePullMore,
-                  child: Center(
+                  // A short pull opens a strip lower than the ring: clipped.
+                  child: OverflowBox(
+                    maxHeight: double.infinity,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -5676,8 +5681,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void _startGesture(int a, int b) {
     _snap();
     _pull.value = 0;
-    _pullLock = false;
-    _zoomLock = false;
+    _two = _twoNext = 'undecided';
     _fit = _Fit.free;
     _mode = _Mode.gesture;
     _gA = a;
@@ -5688,18 +5692,18 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     _rotAcc = 0;
     _rot0 = _viewRot;
     _rotPrev = ra == null || rb == null ? 0 : (rb - ra).direction;
-    final vp = _vp!;
-    _s0 = vp.scale;
-    _d0 = (pa - pb).distance.clamp(1.0, double.infinity);
-    _f0 = (pa + pb) / 2;
-    _p0 = vp.toPage(_f0);
+    _s0 = _vp!.scale;
+    _a0 = pa;
+    _b0 = pb;
+    _d0 = math.max(1.0, (pa - pb).distance);
+    _anchor(pa, pb);
   }
 
-  bool _pullLock = false;
-  // Intent is settled before a pull starts: a spread past 6% is a zoom for the
-  // whole gesture; a pull needs a 32 px stretch (and a still spread) to lock.
-  bool _zoomLock = false;
-  static const _pullMargin = 32.0;
+  /// The view moves from here on with the center of the fingers.
+  void _anchor(Offset pa, Offset pb) {
+    _f0 = (pa + pb) / 2;
+    _p0 = _vp!.toPage(_f0);
+  }
 
   void _pinch() {
     if (_spA >= 0) {
@@ -5711,25 +5715,45 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     // twoDrag / twoPinch set to none switch off the pan / zoom part.
     final b = ref.read(gestureBindingsProvider);
     final doPan = b['twoDrag'] == 'pan', doZoom = b['twoPinch'] == 'zoom';
+    if (_two == 'undecided') {
+      final turned = _rotAcc.abs() >= _rotDead;
+      final next = gestureTwoFinger(
+        mode: _two,
+        pan: doPan,
+        zoom: doZoom,
+        turned: turned,
+        a0: _a0,
+        b0: _b0,
+        a: pa,
+        b: pb,
+      );
+      // The fingers report one after the other: a mode counts once two events
+      // in a row give it, so one finger running ahead decides nothing.
+      if (next == _twoNext || !doPan || !doZoom) _two = next;
+      _twoNext = next;
+      if (_two == 'undecided') {
+        if (_rotLock) setState(() {}); // a canvas still turns
+        return;
+      }
+      if (doPan && doZoom) {
+        // What it took to decide is not part of the zoom or the scroll.
+        _d0 = math.max(1.0, (pa - pb).distance);
+        if (!turned) _anchor(pa, pb);
+      }
+    }
     final focal = doPan ? (pa + pb) / 2 : _f0;
     _turnBegin();
     _turnVel = 0; // a pinch release settles by position
     // The request counts from the unsnapped start scale, so a long pinch
     // leaves the snap (spec zoom.snap, "Releasing").
-    // Once a pull has begun the gesture stays a scroll: the spread of the
-    // fingers no longer zooms, so a wobble cannot cancel the pull.
-    final ratio = doZoom ? (pa - pb).distance / _d0 : 1.0;
-    if (!_pullLock && (ratio - 1).abs() >= 0.06) _zoomLock = true;
-    final s = _pullLock || !doZoom ? _s0 : zoomSnap(_s0 * ratio, _fitScale);
+    final s = _two == 'zoom'
+        ? zoomSnap(_s0 * (pa - pb).distance / _d0, _fitScale)
+        : _s0;
     if (s != _vp?.scale) _flashZoom(s);
     final cand = PageViewport(s, focal - _p0 * s);
     final c = _clamp(cand);
-    if (_zoomLock) {
-      _pull.value = 0; // a zoom never adds a page
-    } else {
-      _pulled(cand, c, Offset.zero, abs: true);
-      if (_pull.value.abs() >= _pullMargin) _pullLock = true;
-    }
+    // A zoom never adds a page.
+    if (_two == 'scroll') _pulled(cand, c, Offset.zero, abs: true);
     _setView(c, _Fit.free);
   }
 
@@ -5798,27 +5822,31 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       pk.screen = _raw[e.pointer] ?? e.localPosition;
       _tick.value++;
     }
-    if (_touches.containsKey(e.pointer)) {
+    final was = _touches[e.pointer];
+    if (was != null) {
       _touches[e.pointer] = e.localPosition;
       if (_mode == _Mode.gesture && (e.pointer == _gA || e.pointer == _gB)) {
         _pinch();
         return;
       }
-      // A finger that is not drawing scrolls a note of several pages.
+      // A finger that is not drawing moves the view. Where fingers write
+      // (a press off the page) only a note of several pages scrolls.
       if (_mode == _Mode.touchIdle &&
           e.pointer == _firstId &&
           _touches.length == 1 &&
-          _pages.length > 1) {
+          (_penOnly ? ref.read(oneFingerScrollProvider) : _pages.length > 1)) {
+        // Not e.delta: that one ignores the turn of a canvas.
+        final d = e.localPosition - was;
         _turnBegin();
         if (_isTurn) {
           final dt = e.timeStamp - _turnT;
           if (_turnT > Duration.zero && dt > Duration.zero) {
-            final a = _laidMode.isVertical ? e.delta.dy : e.delta.dx;
+            final a = _laidMode.isVertical ? d.dy : d.dx;
             _turnVel = _turnVel * 0.5 - 0.5 * a / (dt.inMicroseconds / 1e6);
           }
           _turnT = e.timeStamp;
         }
-        _panBy(e.delta, pull: true);
+        _panBy(d, pull: true);
         return;
       }
     }

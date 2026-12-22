@@ -210,9 +210,10 @@ void main() {
     Future<void> pull(double dy) async {
       final a = await t.startGesture(const Offset(300, 300), pointer: 1);
       final b = await t.startGesture(const Offset(400, 300), pointer: 2);
-      for (var k = 1; k <= 10; k++) {
-        await a.moveBy(Offset(0, dy / 10));
-        await b.moveBy(Offset(0, dy / 10));
+      // Small steps: one finger far ahead of the other would be a zoom.
+      for (var k = 1; k <= 40; k++) {
+        await a.moveBy(Offset(0, dy / 40));
+        await b.moveBy(Offset(0, dy / 40));
       }
       await a.up();
       await b.up();

@@ -1689,6 +1689,27 @@ final Map<String, void Function(Case)> runners = {
       if (r.error != null) 'error': r.error,
     }, c['expected']);
   },
+  'gestures.twoFinger': (c) {
+    final i = c['input'] as Map<String, dynamic>;
+    Offset at(String k) {
+      final p = i[k] as List;
+      return Offset((p[0] as num).toDouble(), (p[1] as num).toDouble());
+    }
+
+    _same(
+      gestureTwoFinger(
+        mode: i['mode'] as String,
+        pan: i['pan'] as bool,
+        zoom: i['zoom'] as bool,
+        turned: i['turned'] as bool,
+        a0: at('a0'),
+        b0: at('b0'),
+        a: at('a'),
+        b: at('b'),
+      ),
+      c['expected'],
+    );
+  },
   'gestures.axis': (c) {
     final i = c['input'] as Map<String, dynamic>;
     _same(

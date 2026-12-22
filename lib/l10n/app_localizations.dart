@@ -3179,7 +3179,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpOneFingerBody.
   ///
   /// In en, this message translates to:
-  /// **'Writes, unless writing with pen only applies. Then it only scrolls a note with several pages.'**
+  /// **'Writes, unless writing with pen only applies. Then it only moves the view, which One-finger scroll in Settings can turn off.'**
   String get helpOneFingerBody;
 
   /// No description provided for @helpTwoFingers.
@@ -3191,7 +3191,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpTwoFingersBody.
   ///
   /// In en, this message translates to:
-  /// **'Pinch to zoom and drag to move the view.'**
+  /// **'Pinch to zoom and drag to move the view. Once a drag starts, the zoom stays put until you lift your fingers.'**
   String get helpTwoFingersBody;
 
   /// No description provided for @helpThreeFingers.
@@ -3227,7 +3227,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpPenOnlyBody.
   ///
   /// In en, this message translates to:
-  /// **'Auto: once the pen has been seen on this device, fingers no longer write. On: fingers never write. Off: fingers always write. Fingers still zoom and move the view. Change it in Settings.'**
+  /// **'Auto: once the pen has been seen on this device, fingers no longer write. On: fingers never write. Off: fingers always write. Two fingers still zoom and move the view. Change it in Settings.'**
   String get helpPenOnlyBody;
 
   /// No description provided for @helpKeysHeader.
@@ -3829,6 +3829,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gesture settings'**
   String get settingsCategoryGestures;
+
+  /// No description provided for @oneFingerScroll.
+  ///
+  /// In en, this message translates to:
+  /// **'One-finger scroll'**
+  String get oneFingerScroll;
+
+  /// No description provided for @oneFingerScrollHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move the view with one finger while writing with pen only'**
+  String get oneFingerScrollHint;
 
   /// No description provided for @gestureTwoPinch.
   ///

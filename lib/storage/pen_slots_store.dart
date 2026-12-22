@@ -294,6 +294,32 @@ class PenSlotsStore {
     });
   }
 
+  static const _oneFingerScrollKey = 'oneFingerScroll';
+
+  bool? _oneFingerScrollSession;
+
+  /// One-finger scroll (spec/gestures.md); unset or a wrong type is on.
+  bool readOneFingerScroll() {
+    final session = _oneFingerScrollSession;
+    if (session != null) return session;
+    try {
+      return _prefs?.getBool(_oneFingerScrollKey) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> writeOneFingerScroll(bool v) {
+    _oneFingerScrollSession = v;
+    return _pending = _pending.then((_) async {
+      try {
+        await _prefs?.setBool(_oneFingerScrollKey, v);
+      } catch (_) {
+        // Save failed: the setting still applies for this session.
+      }
+    });
+  }
+
   static const _penOnlyKey = 'penOnlyMode';
   static const _seenKey = 'stylusSeen';
 
