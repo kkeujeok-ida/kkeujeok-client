@@ -2136,6 +2136,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get backgroundCornell => '코넬';
 
   @override
+  String get backgroundCornellLined => '줄 코넬';
+
+  @override
   String get backgroundLinedWide => '넓은 줄';
 
   @override

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../model/note.dart' show effectivePaper;
 import '../model/number.dart';
 
@@ -21,8 +23,12 @@ Map<String, dynamic> pageBackground(
   final lines = <List<num>>[], dots = <List<num>>[];
   // Centered positions along [len]: the leftover splits evenly to both edges
   // (spec page.background `ticks`), so the pattern mirrors about the middle.
-  List<num> ticks(double len, int step) {
-    final n = (len / step).floor(), m = (len - n * step) / 2;
+  // Dots keep more than [margin] free at both edges (`dotTicks`).
+  List<num> ticks(double len, int step, [int margin = 0]) {
+    final n = margin > 0
+            ? max(0, ((len - 2 * margin) / step).ceil() - 1)
+            : (len / step).floor(),
+        m = (len - n * step) / 2;
     return [
       for (var k = 0; k <= n; k++)
         if (m + step * k > 0 && m + step * k < len) round2(m + step * k),
@@ -39,33 +45,34 @@ Map<String, dynamic> pageBackground(
   }
 
   void dotted(int step) {
-    for (final y in ticks(height, step)) {
-      for (final x in ticks(width, step)) {
+    for (final y in ticks(height, step, 14)) {
+      for (final x in ticks(width, step, 14)) {
         dots.add([x, y]);
       }
     }
   }
 
-  void lined(int step) {
-    for (var y = 56; y <= h - step; y += step) {
+  void lined(int step, num bottom) {
+    for (var y = 56; y <= bottom - step; y += step) {
       lines.add([0, y, width, y]);
     }
   }
 
   switch (background) {
     case 'lined':
-      lined(28);
+      lined(28, h);
     case 'lined-wide':
-      lined(36);
+      lined(36, h);
     case 'grid':
       grid(28);
     case 'grid-s':
       grid(14);
-    case 'cornell':
-      final s = round2(h - 140);
-      if (h > 56) lines.add([0, 56, width, 56]);
-      if (s > 56 && w > 140) lines.add([140, 56, 140, s]);
-      if (s > 56) lines.add([0, s, width, s]);
+    case 'cornell' || 'cornell-lined':
+      final s = round2(h - 84);
+      if (h > 28) lines.add([0, 28, width, 28]);
+      if (s > 28 && w > 140) lines.add([140, 28, 140, s]);
+      if (s > 28) lines.add([0, s, width, s]);
+      if (background == 'cornell-lined') lined(28, s);
     case 'dot':
       dotted(28);
     case 'dot-s':

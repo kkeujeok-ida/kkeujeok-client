@@ -2236,6 +2236,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backgroundCornell => 'Cornell';
 
   @override
+  String get backgroundCornellLined => 'Lined Cornell';
+
+  @override
   String get backgroundLinedWide => 'Wide lined';
 
   @override

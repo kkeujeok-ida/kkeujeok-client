@@ -38,6 +38,7 @@ class ArtVisibilityScreen extends ConsumerWidget {
           ('grid-s', l.backgroundGridSmall),
           ('dot-s', l.backgroundDotSmall),
           ('cornell', l.backgroundCornell),
+          ('cornell-lined', l.backgroundCornellLined),
           ('lined-wide', l.backgroundLinedWide),
         ])
           (id, name, PaperPreview(kind: id, paper: 'white', landscape: false))

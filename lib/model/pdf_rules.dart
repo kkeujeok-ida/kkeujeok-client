@@ -19,6 +19,7 @@ const _patterns = {
   'grid-s',
   'dot-s',
   'cornell',
+  'cornell-lined',
   'lined-wide',
 };
 

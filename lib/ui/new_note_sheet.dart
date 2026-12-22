@@ -137,6 +137,7 @@ class _NewNoteSheetState extends ConsumerState<_NewNoteSheet> {
       'grid-s': l10n.backgroundGridSmall,
       'dot-s': l10n.backgroundDotSmall,
       'cornell': l10n.backgroundCornell,
+      'cornell-lined': l10n.backgroundCornellLined,
       'lined-wide': l10n.backgroundLinedWide,
     };
     final papers = {

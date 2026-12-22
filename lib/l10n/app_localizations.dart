@@ -3974,6 +3974,12 @@ abstract class AppLocalizations {
   /// **'Cornell'**
   String get backgroundCornell;
 
+  /// No description provided for @backgroundCornellLined.
+  ///
+  /// In en, this message translates to:
+  /// **'Lined Cornell'**
+  String get backgroundCornellLined;
+
   /// No description provided for @backgroundLinedWide.
   ///
   /// In en, this message translates to:
