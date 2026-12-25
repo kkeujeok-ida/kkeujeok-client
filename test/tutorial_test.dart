@@ -100,14 +100,19 @@ void main() {
     await settle(t);
   }
 
+  Rect holeOf(WidgetTester t) =>
+      (t
+                      .widget<CustomPaint>(
+                        find.byKey(const Key('tutorialHighlight')),
+                      )
+                      .painter!
+                  as dynamic)
+              .hole
+          as Rect;
+
+  // The + button is round: a circle 4dp outside it.
   void expectHighlights(WidgetTester t, GlobalKey key) {
-    final paint = t.widget<CustomPaint>(
-      find.byKey(const Key('tutorialHighlight')),
-    );
-    expect(
-      (paint.painter! as dynamic).hole,
-      t.getRect(find.byKey(key)).inflate(4),
-    );
+    expect(holeOf(t), t.getRect(find.byKey(key)).inflate(4));
   }
 
   Future<void> openNote(WidgetTester t) async {
@@ -171,15 +176,14 @@ void main() {
       of: find.byIcon(Icons.menu),
       matching: find.byType(IconButton),
     );
-    final paint = t.widget<CustomPaint>(
-      find.byKey(const Key('tutorialHighlight')),
-    );
-    expect((paint.painter! as dynamic).hole, t.getRect(button).inflate(4));
+    expect(holeOf(t).center, t.getRect(button).center);
+    expect(holeOf(t).width, holeOf(t).height); // a circle
   });
 
   testWidgets('first entry: four steps, then Done', (t) async {
     await start(t);
     expect(find.text(_newNote), findsOneWidget);
+    expect(find.text('1/4'), findsOneWidget);
     expectHighlights(t, TutorialKeys.fab);
     await tap(t, 'Next');
     expect(find.text(_folders), findsOneWidget);
@@ -189,6 +193,7 @@ void main() {
     await tap(t, 'Next');
     expect(find.text(_market), findsOneWidget);
     expect(find.text('Next'), findsNothing);
+    expect(find.text('4/4'), findsOneWidget);
     await tap(t, 'Done');
     expect(find.text(_market), findsNothing);
   });

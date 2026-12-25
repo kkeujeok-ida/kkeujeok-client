@@ -132,9 +132,11 @@ class _TutorialState extends State<_Tutorial> {
       orElse: () => present.last,
     );
     final last = current == present.last;
-    final hole = rects[current]!.inflate(KkjTokens.spacing1);
+    // A full-width row would otherwise lose its round end off screen.
+    final hole = _holeAround(rects[current]!)
+        .intersect((Offset.zero & size).deflate(KkjTokens.spacing1 / 2));
     const margin = KkjTokens.spacing4;
-    const gap = KkjTokens.spacing7; // room for the arrow
+    const gap = KkjTokens.spacing7 + KkjTokens.spacing4; // room for the arrow
     final roomBelow = size.height - pad.bottom - margin - gap - hole.bottom;
     final roomAbove = hole.top - gap - margin - pad.top;
     final below = roomBelow >= roomAbove;
@@ -151,17 +153,19 @@ class _TutorialState extends State<_Tutorial> {
       KkjTokens.spacingCoverColumnMin * 2,
       size.width - pad.horizontal - margin * 2,
     );
-    final left = (hole.center.dx - width / 2).clamp(
+    // Off-centre from the target, toward the middle of the screen.
+    final side = hole.center.dx < size.width / 2 ? 1 : -1;
+    final left = (hole.center.dx + side * width * 0.45 - width / 2).clamp(
       pad.left + margin,
       size.width - pad.right - margin - width,
     );
-    final x = hole.center.dx.clamp(left + margin, left + width - margin);
     final edge = below ? hole.bottom : hole.top;
     final dir = below ? 1.0 : -1.0;
     final button = TextButton.styleFrom(
       minimumSize: const Size.square(KkjTokens.spacingHitMinAndroid),
     );
     final text = widget.steps[current].text;
+    final count = '${present.indexOf(current) + 1}/${present.length}';
 
     return Stack(
       children: [
@@ -182,8 +186,8 @@ class _TutorialState extends State<_Tutorial> {
             key: const Key('tutorialHighlight'),
             painter: _Pointer(
               hole: hole,
-              from: Offset(x, edge + dir * gap),
-              to: Offset(x, edge + dir * KkjTokens.spacing1),
+              from: Offset(left + width / 2, edge + dir * gap),
+              to: Offset(hole.center.dx, edge + dir * KkjTokens.spacing1),
               color: Kk.colorAccent,
             ),
           ),
@@ -204,10 +208,8 @@ class _TutorialState extends State<_Tutorial> {
             // Large text scrolls inside the card instead of leaving the screen.
             constraints: BoxConstraints(maxHeight: height),
             child: Material(
-              color: Kk.componentsPopoverBackground,
-              borderRadius: BorderRadius.circular(
-                KkjLight.componentsPopoverRounded,
-              ),
+              color: Kk.componentsPopoverBackground.withValues(alpha: 0.7),
+              borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(
                   KkjLight.componentsPopoverPadding,
@@ -217,9 +219,7 @@ class _TutorialState extends State<_Tutorial> {
                   children: [
                     Semantics(
                       liveRegion: true,
-                      label:
-                          '${present.indexOf(current) + 1}/${present.length}, '
-                          '$text',
+                      label: '$count, $text',
                       excludeSemantics: true,
                       child: Text(
                         text,
@@ -235,14 +235,27 @@ class _TutorialState extends State<_Tutorial> {
                           onPressed: _finish,
                           child: Text(l10n.tutorialSkip),
                         ),
-                        TextButton(
-                          style: button,
-                          onPressed: last
-                              ? _finish
-                              : () => setState(() => _step = current + 1),
-                          child: Text(
-                            last ? l10n.tutorialDone : l10n.tutorialNext,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Read out with the step text above.
+                            ExcludeSemantics(
+                              child: Text(
+                                count,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                            const SizedBox(width: KkjTokens.spacing2),
+                            TextButton(
+                              style: button,
+                              onPressed: last
+                                  ? _finish
+                                  : () => setState(() => _step = current + 1),
+                              child: Text(
+                                last ? l10n.tutorialDone : l10n.tutorialNext,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -257,9 +270,33 @@ class _TutorialState extends State<_Tutorial> {
   }
 }
 
+/// Targets no thicker than this are buttons or bars; above it, cards and lists.
+const _thin = KkjTokens.spacingHitMinAndroid * 2;
+
+/// The lit area around [target]: a circle for a button, a stadium that holds
+/// all of a bar, a plain margin around anything bigger.
+Rect _holeAround(Rect target) {
+  final r = target.inflate(KkjTokens.spacing1);
+  if (target.shortestSide > _thin) return r;
+  if (r.longestSide <= r.shortestSide * 1.5) {
+    return Rect.fromCircle(center: r.center, radius: r.longestSide / 2);
+  }
+  // Longer ends so the round caps do not cut the target's corners.
+  final cap = r.shortestSide / 2;
+  final half = target.shortestSide / 2;
+  final extra = cap - math.sqrt(cap * cap - half * half);
+  return r.width > r.height
+      ? Rect.fromLTRB(r.left - extra, r.top, r.right + extra, r.bottom)
+      : Rect.fromLTRB(r.left, r.top - extra, r.right, r.bottom + extra);
+}
+
 RRect _round(Rect r) => RRect.fromRectAndRadius(
   r,
-  const Radius.circular(KkjLight.componentsCoverCardRounded),
+  Radius.circular(
+    r.shortestSide > _thin + KkjTokens.spacing2
+        ? KkjTokens.spacing5
+        : r.shortestSide / 2,
+  ),
 );
 
 /// Everything but the highlighted target.
@@ -296,13 +333,23 @@ class _Pointer extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = KkjTokens.spacing1 / 2;
-    final back = from.dy > to.dy ? KkjTokens.spacing2 : -KkjTokens.spacing2;
+      ..strokeWidth = KkjTokens.spacing1 / 2
+      ..strokeCap = StrokeCap.round;
+    // Leaves the card upright and swings into the target.
+    final bend = Offset(from.dx, to.dy + (from.dy - to.dy) * 0.25);
+    final d = to - bend;
+    final back = d / d.distance * -KkjTokens.spacing2;
+    final side = Offset(-back.dy, back.dx) * 0.8;
     canvas
       ..drawRRect(_round(hole), paint)
-      ..drawLine(from, to, paint)
-      ..drawLine(to, to + Offset(-KkjTokens.spacing2, back), paint)
-      ..drawLine(to, to + Offset(KkjTokens.spacing2, back), paint);
+      ..drawPath(
+        Path()
+          ..moveTo(from.dx, from.dy)
+          ..quadraticBezierTo(bend.dx, bend.dy, to.dx, to.dy),
+        paint,
+      )
+      ..drawLine(to, to + back + side, paint)
+      ..drawLine(to, to + back - side, paint);
   }
 
   @override
