@@ -1819,7 +1819,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get helpKeyArrows => '방향키: 화면 이동.';
 
   @override
-  String get hintFirstNote => '+로 첫 노트를 만들어 보세요';
+  String get tutorialNewNote => '여기서 새 노트를 만들어요';
+
+  @override
+  String get tutorialFolders => '폴더로 노트를 정리해요';
+
+  @override
+  String get tutorialSearch => '제목으로 노트를 찾아요';
+
+  @override
+  String get tutorialMarket => '속지, 표지, 브러시를 받아 쓸 수 있어요';
+
+  @override
+  String get tutorialSkip => '건너뛰기';
+
+  @override
+  String get tutorialNext => '다음';
+
+  @override
+  String get tutorialDone => '완료';
+
+  @override
+  String get tutorialReplay => '튜토리얼 다시 보기';
 
   @override
   String gestureValueSize(String v) {

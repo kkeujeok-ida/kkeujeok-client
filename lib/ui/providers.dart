@@ -362,7 +362,7 @@ final straightenProvider = NotifierProvider<StraightenNotifier, bool>(
 );
 
 /// Overridden in main() with the opened preferences.
-final hintStoreProvider = Provider<HintStore>((ref) => HintStore(null));
+final hintStoreProvider = Provider<HintStore>((ref) => HintStore.none());
 
 /// The hints still to show: a hint leaves for good once marked done.
 class HintsNotifier extends Notifier<Set<Hint>> {
@@ -379,6 +379,11 @@ class HintsNotifier extends Notifier<Set<Hint>> {
     if (!state.contains(h)) return;
     state = {...state}..remove(h);
     ref.read(hintStoreProvider).markDone(h);
+  }
+
+  void replayTutorials() {
+    state = {...state, ...tutorialHints};
+    ref.read(hintStoreProvider).reset(tutorialHints);
   }
 }
 

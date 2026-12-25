@@ -3386,11 +3386,53 @@ abstract class AppLocalizations {
   /// **'Arrow keys: move the view.'**
   String get helpKeyArrows;
 
-  /// No description provided for @hintFirstNote.
+  /// No description provided for @tutorialNewNote.
   ///
   /// In en, this message translates to:
-  /// **'Tap + to make your first note'**
-  String get hintFirstNote;
+  /// **'Create a new note here'**
+  String get tutorialNewNote;
+
+  /// No description provided for @tutorialFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Organize notes into folders'**
+  String get tutorialFolders;
+
+  /// No description provided for @tutorialSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Find notes by title'**
+  String get tutorialSearch;
+
+  /// No description provided for @tutorialMarket.
+  ///
+  /// In en, this message translates to:
+  /// **'Get papers, covers and brushes here'**
+  String get tutorialMarket;
+
+  /// No description provided for @tutorialSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get tutorialSkip;
+
+  /// No description provided for @tutorialNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get tutorialNext;
+
+  /// No description provided for @tutorialDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get tutorialDone;
+
+  /// No description provided for @tutorialReplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Show tutorials again'**
+  String get tutorialReplay;
 
   /// No description provided for @gestureValueSize.
   ///

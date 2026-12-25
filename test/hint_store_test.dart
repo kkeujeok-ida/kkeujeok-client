@@ -12,9 +12,13 @@ void main() {
       overrides: [hintStoreProvider.overrideWithValue(HintStore(prefs))],
     );
     final c = make();
-    expect(c.read(hintsProvider), {Hint.firstNote, Hint.penEdit});
+    expect(c.read(hintsProvider), Hint.values.toSet());
     c.read(hintsProvider.notifier).done(Hint.penEdit);
-    expect(c.read(hintsProvider), {Hint.firstNote});
-    expect(make().read(hintsProvider), {Hint.firstNote}); // after a restart
+    c.read(hintsProvider.notifier).done(Hint.library);
+    const left = {Hint.editor, Hint.market};
+    expect(c.read(hintsProvider), left);
+    expect(make().read(hintsProvider), left); // after a restart
+    c.read(hintsProvider.notifier).replayTutorials();
+    expect(make().read(hintsProvider), tutorialHints);
   });
 }

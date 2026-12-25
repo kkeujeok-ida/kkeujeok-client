@@ -8,6 +8,7 @@ import 'folder_sidebar.dart';
 import 'library.dart';
 import 'providers.dart';
 import 'settings.dart';
+import 'tutorial.dart';
 
 const double expandedMinWidth = 840; // dp: sidebar expanded at or above
 const double collapsedMinWidth = 600; // dp: collapsed rail at or above
@@ -114,6 +115,7 @@ class _ShellState extends State<Shell> {
                 ),
                 const Spacer(),
                 IconButton(
+                  key: TutorialKeys.marketRail,
                   tooltip: l10n.market,
                   constraints: _hitBox,
                   icon: const Icon(Icons.storefront_outlined),

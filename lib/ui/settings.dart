@@ -790,10 +790,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             MaterialPageRoute<void>(builder: (_) => ArtVisibilityScreen(kind)),
           ),
         ),
-      'help': action(
-        l10n.helpTitle,
-        () => Navigator.of(context)
-            .push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+      // "Show tutorials again" sits in this item: spec/settings.md has none of
+      // its own.
+      'help': Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          action(
+            l10n.helpTitle,
+            () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute<void>(builder: (_) => const HelpScreen())),
+          ),
+          action(
+            l10n.tutorialReplay,
+            () => ref.read(hintsProvider.notifier).replayTutorials(),
+          ),
+        ],
       ),
       'privacy': Semantics(
         button: true,
@@ -904,7 +916,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'toolVisibility': '${l10n.toolVisibilityTitle} ${l10n.iconTitle}',
       'paperVisibility': l10n.paperVisibilityTitle,
       'coverVisibility': l10n.coverVisibilityTitle,
-      'help': l10n.helpTitle,
+      'help': '${l10n.helpTitle} ${l10n.tutorialReplay}',
       'privacy': l10n.privacyPolicy,
       'exportLog': l10n.syncLogExport,
       'penDiag': l10n.penDiagTitle,

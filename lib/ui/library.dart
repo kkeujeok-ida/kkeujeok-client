@@ -43,6 +43,7 @@ import 'cannot_open_sheet.dart';
 import 'cover_art.dart';
 import 'custom_assets.dart' show UserImage;
 import 'library_fab.dart';
+import 'tutorial.dart';
 import 'library_sort.dart';
 import 'new_canvas_sheet.dart';
 import 'new_note_sheet.dart';
@@ -554,6 +555,35 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     if (mounted) unawaited(_takeShared());
   }
 
+  void _maybeTutorial() {
+    if (!mounted ||
+        !ref.read(hintsProvider).contains(Hint.library) ||
+        _selecting ||
+        _route?.isCurrent != true || // never over a dialog or another screen
+        (Scaffold.maybeOf(context)?.isDrawerOpen ?? false)) {
+      return;
+    }
+    final l = AppLocalizations.of(context);
+    final hints = ref.read(hintsProvider.notifier);
+    showTutorial(context, [
+      (targets: [TutorialKeys.fab], text: l.tutorialNewNote),
+      (
+        // New folder lives inside the +, so that is the last resort.
+        targets: [
+          TutorialKeys.folderCard,
+          TutorialKeys.folderRow,
+          TutorialKeys.fab,
+        ],
+        text: l.tutorialFolders,
+      ),
+      (targets: [TutorialKeys.search], text: l.tutorialSearch),
+      (
+        targets: [TutorialKeys.marketRow, TutorialKeys.marketRail],
+        text: l.tutorialMarket,
+      ),
+    ], () => hints.done(Hint.library));
+  }
+
   Future<void> _newNote() => _guarded(() async {
     // A created note is already in the list; no reload needed.
     final note = await showNewNoteSheet(context);
@@ -878,13 +908,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         !recv.scanning &&
         // Drive is still being set up: what it holds may be about to show.
         root.status != RootStatus.preparing;
-    // The first-note hint is gone for good once a note exists.
-    if (async.hasValue &&
-        entries.isNotEmpty &&
-        ref.read(hintsProvider).contains(Hint.firstNote)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) ref.read(hintsProvider.notifier).done(Hint.firstNote);
-      });
+    // Checked again on every build, so it also opens on return from settings.
+    if (ref.watch(hintsProvider).contains(Hint.library) &&
+        async.hasValue &&
+        !ref.watch(folderTreeProvider).isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeTutorial());
     }
     final cards = <Widget>[
       if (up != null)
@@ -894,25 +922,30 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           onOpen: () =>
               ref.read(currentFolderProvider.notifier).select(up.parentId),
         ),
-      for (final f in subfolders)
+      for (final (i, f) in subfolders.indexed)
         // A list row runs the full width, like a note row.
-        _FolderCard(
-          key: ValueKey('folder-card-${f.id}'),
-          folder: f,
-          onOpen: () => _selecting
-              ? _toggleSelectFolder(f.id)
-              : ref.read(currentFolderProvider.notifier).select(f.id),
-          canDrop: (d) => d is LibraryFolder
-              ? d.id != f.id && !tree.isInside(f.id, d.id)
-              : d is _NoteDrag,
-          onDrop: (d) => _dropItem(d, f.id),
-          selecting: _selecting,
-          selected: _selectedFolders.contains(f.id),
-          onToggleSelect: () => _toggleSelectFolder(f.id),
-          noteCount: tree.noteCount(f.id),
-          onRename: () => renameFolderDialog(context, ref, f),
-          onMove: () => moveFolderDialog(context, ref, f),
-          onDelete: () => deleteFolderDialog(context, ref, f),
+        KeyedSubtree(
+          key: i == 0
+              ? TutorialKeys.folderCard
+              : ValueKey('folder-slot-${f.id}'),
+          child: _FolderCard(
+            key: ValueKey('folder-card-${f.id}'),
+            folder: f,
+            onOpen: () => _selecting
+                ? _toggleSelectFolder(f.id)
+                : ref.read(currentFolderProvider.notifier).select(f.id),
+            canDrop: (d) => d is LibraryFolder
+                ? d.id != f.id && !tree.isInside(f.id, d.id)
+                : d is _NoteDrag,
+            onDrop: (d) => _dropItem(d, f.id),
+            selecting: _selecting,
+            selected: _selectedFolders.contains(f.id),
+            onToggleSelect: () => _toggleSelectFolder(f.id),
+            noteCount: tree.noteCount(f.id),
+            onRename: () => renameFolderDialog(context, ref, f),
+            onMove: () => moveFolderDialog(context, ref, f),
+            onDelete: () => deleteFolderDialog(context, ref, f),
+          ),
         ),
       if (root.status == RootStatus.failed)
         ?switch (root.errorClass) {
@@ -1023,22 +1056,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     child: Text(
                       l10n.folderEmpty,
                       style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                  ),
-                if (emptyFolder &&
-                    (folder == null || folder == 'root') &&
-                    ref.watch(hintsProvider).contains(Hint.firstNote))
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      widget.headerStartInset + KkjTokens.spacing3,
-                      KkjTokens.spacing2,
-                      KkjTokens.spacing3,
-                      0,
-                    ),
-                    child: Text(
-                      l10n.hintFirstNote,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: Kk.colorInkSecondary),
                     ),
                   ),
                 Expanded(
@@ -2072,15 +2089,18 @@ class _SearchHeaderState extends ConsumerState<_SearchHeader> {
                             ),
                           ),
                         )
-                      : IconButton(
-                          key: const Key('searchOpen'),
-                          tooltip: l10n.searchOpen,
-                          constraints: const BoxConstraints(
-                            minWidth: box,
-                            minHeight: box,
+                      : KeyedSubtree(
+                          key: TutorialKeys.search,
+                          child: IconButton(
+                            key: const Key('searchOpen'),
+                            tooltip: l10n.searchOpen,
+                            constraints: const BoxConstraints(
+                              minWidth: box,
+                              minHeight: box,
+                            ),
+                            icon: const Icon(Icons.search),
+                            onPressed: _show,
                           ),
-                          icon: const Icon(Icons.search),
-                          onPressed: _show,
                         ),
                 ),
               ),

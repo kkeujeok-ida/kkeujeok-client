@@ -7,6 +7,7 @@ import '../library/folder_service.dart';
 import '../library/library_rules.dart';
 import 'folder_actions.dart';
 import 'providers.dart';
+import 'tutorial.dart';
 
 enum _Action { rename, move, delete }
 
@@ -130,6 +131,7 @@ class _SectionState extends ConsumerState<FolderSidebarSection> {
         ),
         if (widget.onMarket case final open?)
           _RowFrame(
+            key: TutorialKeys.marketRow,
             depth: 0,
             selected: false,
             label: l10n.market,
@@ -149,6 +151,7 @@ class _SectionState extends ConsumerState<FolderSidebarSection> {
             ),
           ),
         _RowFrame(
+          key: TutorialKeys.folderRow,
           depth: 0,
           selected: cur == 'root',
           label: l10n.folderTopLevel,
@@ -192,6 +195,7 @@ class _SectionState extends ConsumerState<FolderSidebarSection> {
 /// A tappable row at least one touch target high.
 class _RowFrame extends StatelessWidget {
   const _RowFrame({
+    super.key,
     required this.depth,
     required this.selected,
     required this.label,

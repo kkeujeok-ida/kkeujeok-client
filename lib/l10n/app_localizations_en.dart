@@ -1908,7 +1908,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpKeyArrows => 'Arrow keys: move the view.';
 
   @override
-  String get hintFirstNote => 'Tap + to make your first note';
+  String get tutorialNewNote => 'Create a new note here';
+
+  @override
+  String get tutorialFolders => 'Organize notes into folders';
+
+  @override
+  String get tutorialSearch => 'Find notes by title';
+
+  @override
+  String get tutorialMarket => 'Get papers, covers and brushes here';
+
+  @override
+  String get tutorialSkip => 'Skip';
+
+  @override
+  String get tutorialNext => 'Next';
+
+  @override
+  String get tutorialDone => 'Done';
+
+  @override
+  String get tutorialReplay => 'Show tutorials again';
 
   @override
   String gestureValueSize(String v) {

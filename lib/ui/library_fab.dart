@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'kk.dart';
+import 'tutorial.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
@@ -228,6 +229,7 @@ class _LibraryFabState extends State<LibraryFab> {
                           customBorder: const CircleBorder(),
                           onTap: () => _set(!_open),
                           child: SizedBox.square(
+                            key: TutorialKeys.fab,
                             dimension: KkjLight.componentsFabSize,
                             child: AnimatedRotation(
                               turns: _open ? 0.125 : 0, // + -> x
