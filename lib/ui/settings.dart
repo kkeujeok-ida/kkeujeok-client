@@ -24,6 +24,7 @@ import 'pen_palette_editor.dart';
 import 'pressure_curve_section.dart';
 import 'providers.dart';
 import 'tool_icons_screen.dart';
+import 'toolbar_style_preview.dart';
 import 'tool_visibility_screen.dart';
 import 'art_visibility_screen.dart';
 import '../storage/user_assets.dart';
@@ -703,11 +704,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         l10n.puckReset,
         () => ref.read(puckPosProvider.notifier).set(null),
       ),
-      'toolbarStyle': segmented(
-        l10n.toolbarStyle,
-        {'slots': l10n.toolbarStyleSlots, 'split': l10n.toolbarStyleSplit},
-        ref.watch(toolbarOptionsProvider)['style'] as String,
-        ref.read(toolbarOptionsProvider.notifier).setStyle,
+      'toolbarStyle': ToolbarStyleChoice(
+        title: l10n.toolbarStyle,
+        labels: {
+          'slots': l10n.toolbarStyleSlots,
+          'split': l10n.toolbarStyleSplit,
+        },
+        current: ref.watch(toolbarOptionsProvider)['style'] as String,
+        onPick: ref.read(toolbarOptionsProvider.notifier).setStyle,
       ),
       'toolArea': segmented(
         l10n.toolArea,
