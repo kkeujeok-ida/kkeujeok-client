@@ -20,6 +20,7 @@ import '../library/library_sync.dart';
 import '../library/trash_service.dart';
 import '../library/library_rules.dart' show libraryRenameNote, librarySetCover;
 import '../market/diary.dart' show diaryCover;
+import '../model/split_pens.dart';
 import '../model/toolbar_options.dart';
 import '../model/custom_rules.dart' show userCoverPrefix;
 import '../model/eraser.dart';
@@ -1146,12 +1147,16 @@ class ToolbarOptionsNotifier extends Notifier<Map<String, dynamic>> {
   @override
   Map<String, dynamic> build() => ref.read(toolbarOptionsStoreProvider).read();
 
+  void setStyle(String style) => _put({...state, 'style': style});
+
   /// Sets the tool area of the current style only.
-  void setToolArea(String mode) {
-    state = readToolbarOptions({
-      ...state,
-      'toolArea': {...state['toolArea'] as Map, state['style']: mode},
-    });
+  void setToolArea(String mode) => _put({
+    ...state,
+    'toolArea': {...state['toolArea'] as Map, state['style']: mode},
+  });
+
+  void _put(Map<String, dynamic> next) {
+    state = readToolbarOptions(next);
     ref.read(toolbarOptionsStoreProvider).write(state);
   }
 }
@@ -1159,6 +1164,35 @@ class ToolbarOptionsNotifier extends Notifier<Map<String, dynamic>> {
 final toolbarOptionsProvider =
     NotifierProvider<ToolbarOptionsNotifier, Map<String, dynamic>>(
       ToolbarOptionsNotifier.new,
+    );
+
+/// The split toolbar's pens, selection and color cells, stored at once.
+class SplitPensNotifier extends Notifier<Map<String, dynamic>> {
+  @override
+  Map<String, dynamic> build() => ref
+      .read(penSlotsStoreProvider)
+      .readSplitPensState(ref.read(penPaletteProvider));
+
+  void _put(Map<String, dynamic> next) {
+    state = next;
+    ref.read(penSlotsStoreProvider).writeSplitPensState(next);
+  }
+
+  /// A `pen.splitOps` op.
+  void apply(Map<String, Object?> op) => _put(applySplitOp(state, op));
+
+  /// A picked color for the current pen; the cells stay as they are.
+  void setColor(String hex) {
+    final pens = [...state['pens'] as List];
+    final i = state['selected'] as int;
+    pens[i] = {...pens[i] as Map, 'color': hex.toLowerCase()};
+    _put({...state, 'pens': pens});
+  }
+}
+
+final splitPensProvider =
+    NotifierProvider<SplitPensNotifier, Map<String, dynamic>>(
+      SplitPensNotifier.new,
     );
 
 /// Index of the selected pen slot: session state, never stored.

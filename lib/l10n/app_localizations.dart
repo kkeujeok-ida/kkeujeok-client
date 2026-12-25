@@ -2288,6 +2288,48 @@ abstract class AppLocalizations {
   /// **'Tools'**
   String get toolsButton;
 
+  /// No description provided for @toolbarStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Toolbar style'**
+  String get toolbarStyle;
+
+  /// No description provided for @toolbarStyleSlots.
+  ///
+  /// In en, this message translates to:
+  /// **'Pen slots'**
+  String get toolbarStyleSlots;
+
+  /// No description provided for @toolbarStyleSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Pens and colors'**
+  String get toolbarStyleSplit;
+
+  /// No description provided for @splitAddColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Add color'**
+  String get splitAddColor;
+
+  /// No description provided for @splitColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Color: {name}'**
+  String splitColorLabel(String name);
+
+  /// No description provided for @splitWidthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Width {width} pt'**
+  String splitWidthLabel(String width);
+
+  /// No description provided for @splitOpacityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Opacity {percent}'**
+  String splitOpacityLabel(String percent);
+
   /// No description provided for @toolArea.
   ///
   /// In en, this message translates to:

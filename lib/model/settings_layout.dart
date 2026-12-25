@@ -19,6 +19,7 @@ const _sections = <(String, List<String>)>[
   (
     'tools',
     [
+      'toolbarStyle',
       'toolArea',
       'visibleTools',
       'penPalette',

@@ -63,16 +63,21 @@ class _EagerPan extends PanGestureRecognizer {
 /// A hue ring with a saturation/brightness square inside and a HEX field;
 /// pops `#rrggbb` (lower case) on [Apply] and null on [Cancel]. Its own
 /// dialog: the content scrolls, so the HEX field stays above the keyboard.
-Future<String?> showPenColorPicker(BuildContext context, String initial) =>
-    showDialog<String>(
-      context: context,
-      builder: (_) => _PenColorPicker(initial),
-    );
+/// A non-null [canDelete] adds [Delete] (off when false), which pops ''.
+Future<String?> showPenColorPicker(
+  BuildContext context,
+  String initial, {
+  bool? canDelete,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _PenColorPicker(initial, canDelete),
+);
 
 class _PenColorPicker extends StatefulWidget {
-  const _PenColorPicker(this.initial);
+  const _PenColorPicker(this.initial, this.canDelete);
 
   final String initial;
+  final bool? canDelete;
 
   @override
   State<_PenColorPicker> createState() => _PenColorPickerState();
@@ -208,6 +213,11 @@ class _PenColorPickerState extends State<_PenColorPicker> {
         ],
       ),
       actions: [
+        if (widget.canDelete case final can?)
+          TextButton(
+            onPressed: can ? () => Navigator.of(context).pop('') : null,
+            child: Text(l10n.delete),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.colorPickerCancel),

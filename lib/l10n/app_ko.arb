@@ -525,6 +525,13 @@
     }
   },
   "toolsButton": "도구",
+  "toolbarStyle": "툴바 스타일",
+  "toolbarStyleSlots": "펜 슬롯",
+  "toolbarStyleSplit": "펜과 색 따로",
+  "splitAddColor": "색 추가",
+  "splitColorLabel": "색: {name}",
+  "splitWidthLabel": "두께 {width} pt",
+  "splitOpacityLabel": "불투명도 {percent}",
   "toolArea": "도구 영역",
   "toolAreaInline": "툴바에 펼쳐놓기",
   "toolAreaPopup": "눌러서 펼치기",

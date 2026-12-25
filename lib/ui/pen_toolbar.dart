@@ -37,6 +37,7 @@ import 'pen_advanced.dart';
 import 'pen_color_picker.dart';
 import 'providers.dart';
 import 'received.dart';
+import 'split_controls.dart';
 
 /// The floating rounded bar: handle (drag to move, tap for the position menu) | pen slots
 /// (scroll, reorder) | [+] | undo/redo | tools. Tapping the selected slot
@@ -102,6 +103,7 @@ class PenToolbar extends StatefulWidget {
     this.toolsPopup = false,
     this.toolsKey,
     this.leftHanded = false,
+    this.splitExtent,
   });
 
   /// Width of everything but the slot list: padding, grip, [+], the divider,
@@ -202,6 +204,10 @@ class PenToolbar extends StatefulWidget {
   final GlobalKey? toolsKey; // anchors the tool bubble and tool settings
   final bool leftHanded;
 
+  /// Non-null: the split toolbar. [slots] are its pens (no reorder, no [+]),
+  /// followed by [SplitControls] in this much room.
+  final double? splitExtent;
+
   @override
   State<PenToolbar> createState() => _PenToolbarState();
 }
@@ -292,48 +298,50 @@ class _PenToolbarState extends State<PenToolbar> {
     final selected = active && i == widget.selectedSlot;
     final color = _colorName(l10n, pen);
     final width = pen.width.toStringAsFixed(1);
+    final split = widget.splitExtent != null;
+    final item = Semantics(
+      label:
+          switch (pen.tool) {
+            'highlighter' => l10n.highlighterSlotLabel(color, width),
+            'pen' => l10n.penSlotLabel(color, width),
+            _ => l10n.kindSlotLabel(_kindName(l10n, pen.tool), color, width),
+          } +
+          (pen.lineMode ? ', ${l10n.lineDrawOn}' : ''),
+      button: true,
+      selected: selected,
+      onTap: () => widget.onSlotTap?.call(i),
+      customSemanticsActions: {
+        if (!split && i > 0)
+          CustomSemanticsAction(label: l10n.moveSlotEarlier): () =>
+              widget.onMove?.call(i, i - 1),
+        if (!split && i < widget.slots.length - 1)
+          CustomSemanticsAction(label: l10n.moveSlotLater): () =>
+              widget.onMove?.call(i, i + 1),
+      },
+      excludeSemantics: true,
+      child: InkResponse(
+        focusNode: i == widget.selectedSlot ? widget.slotFocus : null,
+        onTap: () => widget.onSlotTap?.call(i),
+        containedInkWell: true,
+        highlightShape: BoxShape.rectangle,
+        focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(KkjLight.componentsToolbarRounded),
+        child: _PenSlot(
+          pen: pen,
+          selected: selected,
+          vertical: _v,
+          fromRight: widget.fromRight,
+        ),
+      ),
+    );
+    // Split pens are rebuilt each time, so they are keyed by place.
+    if (split) return KeyedSubtree(key: ValueKey(i), child: item);
     return ReorderableDelayedDragStartListener(
       key: ObjectKey(pen), // each slot is its own Pen object
       index: i,
-      child: Semantics(
-        label:
-            switch (pen.tool) {
-              'highlighter' => l10n.highlighterSlotLabel(color, width),
-              'pen' => l10n.penSlotLabel(color, width),
-              _ => l10n.kindSlotLabel(_kindName(l10n, pen.tool), color, width),
-            } +
-            (pen.lineMode ? ', ${l10n.lineDrawOn}' : ''),
-        button: true,
-        selected: selected,
-        onTap: () => widget.onSlotTap?.call(i),
-        customSemanticsActions: {
-          if (i > 0)
-            CustomSemanticsAction(label: l10n.moveSlotEarlier): () =>
-                widget.onMove?.call(i, i - 1),
-          if (i < widget.slots.length - 1)
-            CustomSemanticsAction(label: l10n.moveSlotLater): () =>
-                widget.onMove?.call(i, i + 1),
-        },
-        excludeSemantics: true,
-        child: InkResponse(
-          focusNode: i == widget.selectedSlot ? widget.slotFocus : null,
-          onTap: () => widget.onSlotTap?.call(i),
-          containedInkWell: true,
-          highlightShape: BoxShape.rectangle,
-          focusColor: Colors.transparent,
-          hoverColor: Colors.transparent,
-          highlightColor: Colors.transparent,
-          borderRadius: BorderRadius.circular(
-            KkjLight.componentsToolbarRounded,
-          ),
-          child: _PenSlot(
-            pen: pen,
-            selected: selected,
-            vertical: _v,
-            fromRight: widget.fromRight,
-          ),
-        ),
-      ),
+      child: item,
     );
   }
 
@@ -629,10 +637,10 @@ class _PenToolbarState extends State<PenToolbar> {
     );
   }
 
-  /// The bubble with every tool, a row (a column beside a vertical bar).
-  void _openTools() {
+  /// Where a bubble of the button holding [key] points, read at each layout.
+  PenBubbleAnchor Function() _anchorOf(GlobalKey? key) {
     var last = PenBubbleAnchor(Rect.zero, Rect.zero, vertical: _v);
-    PenBubbleAnchor anchor() {
+    return () {
       Rect? rect(GlobalKey? key) {
         final box = key?.currentContext?.findRenderObject() as RenderBox?;
         return box != null && box.attached
@@ -642,13 +650,13 @@ class _PenToolbarState extends State<PenToolbar> {
 
       final bar = mounted ? rect(_bar) : null;
       if (bar == null) return last;
-      return last = PenBubbleAnchor(
-        rect(widget.toolsKey) ?? bar,
-        bar,
-        vertical: _v,
-      );
-    }
+      return last = PenBubbleAnchor(rect(key) ?? bar, bar, vertical: _v);
+    };
+  }
 
+  /// The bubble with every tool, a row (a column beside a vertical bar).
+  void _openTools() {
+    final anchor = _anchorOf(widget.toolsKey);
     final l10n = AppLocalizations.of(context);
     showDialog<void>(
       context: context,
@@ -705,22 +713,25 @@ class _PenToolbarState extends State<PenToolbar> {
           children: [
             _Handle(widget: widget, vertical: v),
             _slots(l10n),
-            IconButton(
-              tooltip: l10n.addPenSlot,
-              constraints: BoxConstraints(
-                minWidth: v ? _hit : KkjLight.componentsPenSlotAddSize,
-                minHeight: _hit,
-              ),
-              iconSize: _icon,
-              style: _compact.copyWith(
-                minimumSize: WidgetStatePropertyAll(
-                  Size(v ? _hit : KkjLight.componentsPenSlotAddSize, _hit),
+            if (widget.splitExtent case final extent?)
+              SplitControls(vertical: v, extent: extent, anchorOf: _anchorOf)
+            else
+              IconButton(
+                tooltip: l10n.addPenSlot,
+                constraints: BoxConstraints(
+                  minWidth: v ? _hit : KkjLight.componentsPenSlotAddSize,
+                  minHeight: _hit,
                 ),
+                iconSize: _icon,
+                style: _compact.copyWith(
+                  minimumSize: WidgetStatePropertyAll(
+                    Size(v ? _hit : KkjLight.componentsPenSlotAddSize, _hit),
+                  ),
+                ),
+                color: Kk.componentsPenSlotAddIcon,
+                icon: const Icon(Icons.add),
+                onPressed: widget.onAdd,
               ),
-              color: Kk.componentsPenSlotAddIcon,
-              icon: const Icon(Icons.add),
-              onPressed: widget.onAdd,
-            ),
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: v ? 0 : KkjLight.componentsToolbarGroupGap,

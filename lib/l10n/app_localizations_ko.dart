@@ -1175,6 +1175,33 @@ class AppLocalizationsKo extends AppLocalizations {
   String get toolsButton => '도구';
 
   @override
+  String get toolbarStyle => '툴바 스타일';
+
+  @override
+  String get toolbarStyleSlots => '펜 슬롯';
+
+  @override
+  String get toolbarStyleSplit => '펜과 색 따로';
+
+  @override
+  String get splitAddColor => '색 추가';
+
+  @override
+  String splitColorLabel(String name) {
+    return '색: $name';
+  }
+
+  @override
+  String splitWidthLabel(String width) {
+    return '두께 $width pt';
+  }
+
+  @override
+  String splitOpacityLabel(String percent) {
+    return '불투명도 $percent';
+  }
+
+  @override
   String get toolArea => '도구 영역';
 
   @override

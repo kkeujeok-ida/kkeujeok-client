@@ -69,6 +69,7 @@ import 'package:kkeujeok/sync/has_unsent.dart';
 import 'package:kkeujeok/sync/merge.dart';
 import 'package:kkeujeok/sync/sync_log_entry.dart';
 import 'package:kkeujeok/ui/toolbar_dock.dart';
+import 'package:kkeujeok/model/split_pens.dart';
 import 'package:kkeujeok/model/toolbar_options.dart';
 import 'package:kkeujeok/model/toolbar_pos.dart';
 import 'package:kkeujeok/sync/sync_rules.dart';
@@ -222,7 +223,10 @@ Map<String, BrushAssetFacts?> _brushFacts(Object? facts) => {
 
 void _toolIconValidate(Case c) {
   final code = validateToolIcon((c['input'] as Map)['svg'] as String);
-  _same(code == null ? {'ok': true} : {'ok': false, 'code': code}, c['expected']);
+  _same(
+    code == null ? {'ok': true} : {'ok': false, 'code': code},
+    c['expected'],
+  );
 }
 
 void _toolIconParse(Case c) {
@@ -431,8 +435,7 @@ final Map<String, void Function(Case)> runners = {
       _same(_roundTrip(c['input']), _written(c['expected'])),
   'note.unknownFields': (c) =>
       _same(_roundTrip(c['input']), _written(c['expected'])),
-  'note.sticky': (c) =>
-      _same(_roundTrip(c['input']), _written(c['expected'])),
+  'note.sticky': (c) => _same(_roundTrip(c['input']), _written(c['expected'])),
   'ops.sticky': (c) =>
       (c['input'] as Map).containsKey('steps') ? _runHistory(c) : _runOp(c),
   'note.formatVersion': (c) {
@@ -1427,7 +1430,8 @@ final Map<String, void Function(Case)> runners = {
     final i = c['input'] as Map<String, dynamic>;
     _same(
       marketChoices(i['kind'] as String, (i['local'] as List).cast<String>(), [
-        for (final r in i['records'] as List) (r as Map).cast<String, Object?>(),
+        for (final r in i['records'] as List)
+          (r as Map).cast<String, Object?>(),
       ]),
       c['expected'],
     );
@@ -1777,23 +1781,20 @@ final Map<String, void Function(Case)> runners = {
   },
   'puck.hit': (c) {
     final i = c['input'] as Map<String, dynamic>;
-    _same(
-      {
-        'id': puckHit(
-          [
-            for (final m in i['items'] as List)
-              (
-                id: m['id'] as String,
-                ring: (m['ring'] as num).toInt(),
-                angle: (m['angle'] as num).toDouble(),
-              ),
-          ],
-          (i['dx'] as num).toDouble(),
-          (i['dy'] as num).toDouble(),
-        ),
-      },
-      c['expected'],
-    );
+    _same({
+      'id': puckHit(
+        [
+          for (final m in i['items'] as List)
+            (
+              id: m['id'] as String,
+              ring: (m['ring'] as num).toInt(),
+              angle: (m['angle'] as num).toDouble(),
+            ),
+        ],
+        (i['dx'] as num).toDouble(),
+        (i['dy'] as num).toDouble(),
+      ),
+    }, c['expected']);
   },
   'puck.value': (c) {
     final i = c['input'] as Map<String, dynamic>;
@@ -1926,10 +1927,25 @@ final Map<String, void Function(Case)> runners = {
     ]);
     _same({'visible': r.visible, 'counts': r.counts}, c['expected']);
   },
-  'toolbar.options': (c) => _same(
-    readToolbarOptions((c['input'] as Map)['stored']),
-    c['expected'],
-  ),
+  'pen.splitRead': (c) {
+    final i = c['input'] as Map;
+    final palette = {
+      for (final e in (i['palette'] as Map).entries)
+        e.key as String: (e.value as List).cast<String>(),
+    };
+    _same(readSplitPens(i['stored'], palette), c['expected']);
+  },
+  'pen.splitOps': (c) {
+    final i = c['input'] as Map;
+    _same({
+      'state': applySplitOp(
+        (i['state'] as Map).cast<String, dynamic>(),
+        (i['op'] as Map).cast<String, Object?>(),
+      ),
+    }, c['expected']);
+  },
+  'toolbar.options': (c) =>
+      _same(readToolbarOptions((c['input'] as Map)['stored']), c['expected']),
   'toolbar.snap': (c) {
     final i = c['input'] as Map<String, dynamic>;
     Size sz(String k) => Size(
@@ -2182,9 +2198,6 @@ void _runOp(Case c) {
 // adds the runner, the entry has to go (a stale entry fails the run).
 // The select.* rules have runners (Story 4.2); the ops.* edit rules (Story 4.1) arrive with the Android stories 4.4, 4.6. The erase rules have runners (Story 5.6): none pending.
 const pendingRules = <String>{
-  // Split toolbar (spec/toolbar-split.md): runners arrive with its Android stories.
-  'pen.splitRead',
-  'pen.splitOps',
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.

@@ -10,6 +10,7 @@ import '../model/page_view_mode.dart';
 import '../model/pen.dart';
 import '../model/pen_only.dart';
 import '../model/pen_palette.dart';
+import '../model/split_pens.dart';
 import '../model/toolbar_pos.dart';
 
 final _hex = RegExp(r'^#[0-9a-fA-F]{6}$');
@@ -88,6 +89,35 @@ class PenSlotsStore {
       lineMode: m['lineMode'] == true,
       market: m['market'] is String ? m['market'] as String : null,
     );
+  }
+
+  static const _splitKey = 'splitPens';
+  Map<String, dynamic>? _splitSession;
+
+  /// The split toolbar's pens and color cells (spec/toolbar-split.md), kept
+  /// apart from [_key]. [palette] fills what is missing.
+  Map<String, dynamic> readSplitPensState(Map<String, List<String>> palette) {
+    final session = _splitSession;
+    if (session != null) return session;
+    Object? stored;
+    try {
+      stored = jsonDecode(_prefs?.getString(_splitKey) ?? 'null');
+    } catch (_) {
+      // Wrong type or shape: treated as nothing stored.
+    }
+    return readSplitPens(stored, palette);
+  }
+
+  Future<void> writeSplitPensState(Map<String, dynamic> state) {
+    _splitSession = state;
+    final data = jsonEncode(state);
+    return _pending = _pending.then((_) async {
+      try {
+        await _prefs?.setString(_splitKey, data);
+      } catch (_) {
+        // Save failed: the pens still apply for this session.
+      }
+    });
   }
 
   static const _shapePenKey = 'shapePen';

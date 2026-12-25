@@ -703,6 +703,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         l10n.puckReset,
         () => ref.read(puckPosProvider.notifier).set(null),
       ),
+      'toolbarStyle': segmented(
+        l10n.toolbarStyle,
+        {'slots': l10n.toolbarStyleSlots, 'split': l10n.toolbarStyleSplit},
+        ref.watch(toolbarOptionsProvider)['style'] as String,
+        ref.read(toolbarOptionsProvider.notifier).setStyle,
+      ),
       'toolArea': segmented(
         l10n.toolArea,
         {'inline': l10n.toolAreaInline, 'popup': l10n.toolAreaPopup},
@@ -880,6 +886,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'oneFingerScroll': '${l10n.oneFingerScroll} ${l10n.oneFingerScrollHint}',
       for (final g in gestureIds) g: gestureName(g),
       'gesturesReset': l10n.gesturesReset,
+      'toolbarStyle':
+          '${l10n.toolbarStyle} ${l10n.toolbarStyleSlots} '
+          '${l10n.toolbarStyleSplit}',
       'toolArea':
           '${l10n.toolArea} ${l10n.toolAreaInline} ${l10n.toolAreaPopup}',
       'visibleTools': l10n.visibleToolsTitle,

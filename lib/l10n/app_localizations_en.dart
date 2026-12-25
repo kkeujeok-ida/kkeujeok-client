@@ -1239,6 +1239,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolsButton => 'Tools';
 
   @override
+  String get toolbarStyle => 'Toolbar style';
+
+  @override
+  String get toolbarStyleSlots => 'Pen slots';
+
+  @override
+  String get toolbarStyleSplit => 'Pens and colors';
+
+  @override
+  String get splitAddColor => 'Add color';
+
+  @override
+  String splitColorLabel(String name) {
+    return 'Color: $name';
+  }
+
+  @override
+  String splitWidthLabel(String width) {
+    return 'Width $width pt';
+  }
+
+  @override
+  String splitOpacityLabel(String percent) {
+    return 'Opacity $percent';
+  }
+
+  @override
   String get toolArea => 'Tool area';
 
   @override
