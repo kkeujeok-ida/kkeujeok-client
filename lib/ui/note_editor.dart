@@ -340,6 +340,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   final _pickBtn = GlobalKey();
   final _laserBtn = GlobalKey();
   final _toolsBtn = GlobalKey();
+  final _addBtn = GlobalKey();
   // Paint bucket options (spec/fill.md): a device choice, not stored in the note.
   int _fillTol = 16, _fillGap = 0;
   List<num>? _holdAnchor;
@@ -2280,7 +2281,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
   }
 
-  /// The puck's [color] on a split pen: there is no pen popover to open.
+  /// The puck's [color] on a split pen: its pen popover has no colors.
   Future<void> _pickPenColor() async {
     if (_leaving || _pointer != null || _mode != _Mode.none) return;
     final hex = await showPenColorPicker(context, _pen.color);
@@ -2302,7 +2303,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: math.max(0, maxW)),
         child: Text(
-          AppLocalizations.of(context).hintPenEdit,
+          _isSplit
+              ? AppLocalizations.of(context).hintSplitPenEdit
+              : AppLocalizations.of(context).hintPenEdit,
           textAlign: side ? TextAlign.start : TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: Kk.colorInkSecondary),
@@ -2369,8 +2372,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   void _slotTap(int i) {
     if (_pointer != null) return;
     if (_tool == _Tool.pen && i == _penIndex) {
-      // The split pen's settings window comes with a later story.
-      if (!_isSplit) _editPen(i);
+      _editPen(i);
       return;
     }
     _pickSlot(i);
@@ -2915,8 +2917,20 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   }
 
   /// [+]: a copy of the picked slot at the end, then its popover.
+  /// The split toolbar asks for the kind instead.
   Future<void> _addSlot() async {
     if (_leaving || _pointer != null || _mode != _Mode.none) return;
+    if (_isSplit) {
+      final kind = await showDialog<String>(
+        context: context,
+        useSafeArea: false, // the bubble is placed in window coordinates
+        builder: (_) => AddPenDialog(anchor: () => _toolAnchor(_addBtn)),
+      );
+      if (kind == null || !mounted) return;
+      _splitPens.apply({'type': 'addPen', 'tool': kind});
+      _setTool(_Tool.pen);
+      return;
+    }
     final i = _slots.add();
     _setTool(_Tool.pen);
     await _editPen(i);
@@ -2937,28 +2951,43 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
 
     ref.read(hintsProvider.notifier).done(Hint.penEdit);
+    final split = _isSplit;
     final delete = await showDialog<bool>(
       context: context,
       useSafeArea: false, // the bubble is placed in window coordinates
-      builder: (_) => PenEditDialog(index: index, anchor: anchor),
+      builder: (_) => split
+          ? ProviderScope(
+              overrides: [
+                penSlotsProvider.overrideWith(SplitPenSlotsNotifier.new),
+              ],
+              child: PenEditDialog(index: index, anchor: anchor, split: true),
+            )
+          : PenEditDialog(index: index, anchor: anchor),
     );
     if (!mounted) return;
     _slotFocus.requestFocus();
     if (delete != true) return;
-    final removed = _slots.remove(index);
-    if (removed == null) return;
+    final VoidCallback restore;
+    if (split) {
+      final pens = ref.read(splitPensProvider)['pens'] as List;
+      if (pens.length <= 1) return;
+      final pen = pens[index] as Map;
+      final splitPens = _splitPens; // the snackbar may outlive this editor
+      splitPens.apply({'type': 'deletePen', 'index': index});
+      restore = () => splitPens.restore(index, pen, index);
+    } else {
+      final removed = _slots.remove(index);
+      if (removed == null) return;
+      final slots = _slots;
+      restore = () => slots.restore(index, removed.pen, removed.selected);
+    }
     final l10n = AppLocalizations.of(context);
-    final slots = _slots; // the snackbar may outlive this editor
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         appSnackBar(
           content: Text(l10n.penSlotDeleted),
-          action: SnackBarAction(
-            label: l10n.undo,
-            onPressed: () =>
-                slots.restore(index, removed.pen, removed.selected),
-          ),
+          action: SnackBarAction(label: l10n.undo, onPressed: restore),
         ),
       );
   }
@@ -5082,7 +5111,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     win.width - pad.horizontal - 2 * KkjTokens.spacing3,
     PenToolbar.fixedWidth -
         _hiddenAlong +
-        (_isSplit ? SplitControls.along(_splitColors) - _addAlong(false) : 0) +
+        (_isSplit ? SplitControls.along(_splitColors) : 0) +
         _slotCell,
   );
 
@@ -5106,10 +5135,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final family = paletteFamily(_pen.tool);
     return ((state['colors'] as Map)[family] as List).length;
   }
-
-  /// The slot [+] the split controls take the place of.
-  double _addAlong(bool vertical) =>
-      vertical ? PenToolbar.buttonAlong : KkjLight.componentsPenSlotAddSize;
 
   /// Room along the bar for the pen list and, when split, its controls.
   double _barRoom(bool vertical, Size win, EdgeInsets pad, bool inRow) {
@@ -5135,10 +5160,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
 
   /// The split controls' length: all of it, or what the pens leave (scrolls).
   double _splitExtent(bool vertical, Size win, EdgeInsets pad, bool inRow) {
-    final room =
-        _barRoom(vertical, win, pad, inRow) +
-        _addAlong(vertical) -
-        _splitPensMin(vertical);
+    final room = _barRoom(vertical, win, pad, inRow) - _splitPensMin(vertical);
     return math.min(
       SplitControls.along(_splitColors),
       math.max(room, PenToolbar.buttonAlong),
@@ -5150,7 +5172,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     var room = _barRoom(vertical, win, pad, inRow);
     if (_isSplit) {
       room = math.max(
-        room + _addAlong(vertical) - _splitExtent(vertical, win, pad, inRow),
+        room - _splitExtent(vertical, win, pad, inRow),
         _splitPensMin(vertical),
       );
     }
@@ -5168,9 +5190,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       n * item,
       math.max(_maxSlots(vertical, win, pad, inRow), item),
     );
-    final more = _isSplit
-        ? _splitExtent(vertical, win, pad, inRow) - _addAlong(vertical)
-        : 0.0;
+    final more = _isSplit ? _splitExtent(vertical, win, pad, inRow) : 0.0;
     return vertical
         ? Size(
             PenToolbar.verticalWidth,
@@ -7404,7 +7424,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
               if (_layersOpen && isCanvas) _layerPanelOverlay(shown, win, pad),
               if (keyboard <= 0 &&
                   !dragging &&
-                  !_isSplit && // no pen popover to hint at
                   ref.watch(hintsProvider).contains(Hint.penEdit))
                 _penHint(shown, win, pad),
               Positioned(
@@ -7530,7 +7549,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       onHandleLongPressEnd: _dragEnd,
                       onHandleLongPressCancel: _dragCancel,
                       onSlotTap: (i) => _slotTap(shownSlots[i]),
-                      onAdd: _addSlot,
+                      addKey: _addBtn,
+                      onAdd: _isSplit && _pens.length >= maxSplitPens
+                          ? null
+                          : _addSlot,
                       // Null in split: the list's own semantic move actions
                       // would reorder the legacy slots.
                       onMove: _isSplit

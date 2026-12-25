@@ -1188,6 +1188,33 @@ class SplitPensNotifier extends Notifier<Map<String, dynamic>> {
     pens[i] = {...pens[i] as Map, 'color': hex.toLowerCase()};
     _put({...state, 'pens': pens});
   }
+
+  /// The settings of pen [index] the pen popover writes; color and widths stay.
+  void setSettings(int index, Pen pen) {
+    final pens = [...state['pens'] as List];
+    if (index < 0 || index >= pens.length) return;
+    final next = {...pens[index] as Map, 'usePressure': pen.usePressure};
+    for (final (key, value) in [
+      ('brush', pen.brush),
+      ('lineMode', pen.lineMode ? true : null),
+      ('market', pen.market),
+    ]) {
+      value == null ? next.remove(key) : next[key] = value;
+    }
+    _put({...state, 'pens': pens..[index] = next});
+  }
+
+  /// Undoes a `deletePen`: [pen] back at [index], with the selection it had.
+  void restore(int index, Map pen, int selected) {
+    final pens = [...state['pens'] as List];
+    if (pens.length >= maxSplitPens) return;
+    pens.insert(index.clamp(0, pens.length), pen);
+    _put({
+      ...state,
+      'pens': pens,
+      'selected': selected.clamp(0, pens.length - 1),
+    });
+  }
 }
 
 final splitPensProvider =
@@ -1223,10 +1250,8 @@ class PenSlotsNotifier extends Notifier<List<Pen>> {
   }
 
   /// Applies at once; the next stroke uses it.
-  Future<void> setUsePressure(int index, bool value) async {
-    if (index < 0 || index >= state.length) return;
-    await _put([...state]..[index] = state[index].withUsePressure(value));
-  }
+  Future<void> setUsePressure(int index, bool value) =>
+      _edit(index, (p) => p.withUsePressure(value));
 
   Future<void> setLineMode(int index, bool value) =>
       _edit(index, (p) => p.withLineMode(value));
@@ -1311,6 +1336,56 @@ class PenSlotsNotifier extends Notifier<List<Pen>> {
     final at = i.clamp(0, state.length);
     _put([...state]..insert(at, pen));
     _select(selected.clamp(0, state.length - 1));
+  }
+}
+
+/// The split pens seen as slots: overrides [penSlotsProvider] around the pen
+/// popover, so it and its side panels edit a split pen (spec/toolbar-split.md).
+class SplitPenSlotsNotifier extends PenSlotsNotifier {
+  @override
+  List<Pen> build() => [
+    for (final p in ref.watch(splitPensProvider)['pens'] as List)
+      splitPenOf(p as Map),
+  ];
+
+  SplitPensNotifier get _split => ref.read(splitPensProvider.notifier);
+
+  Pen _at(int i) =>
+      splitPenOf((ref.read(splitPensProvider)['pens'] as List)[i] as Map);
+
+  @override
+  Future<void> _edit(int index, Pen Function(Pen) f) async {
+    if (index < 0 || index >= state.length) return;
+    _split.setSettings(index, f(_at(index)));
+  }
+
+  @override
+  Future<void> setTool(int index, String tool) async {
+    _split
+      ..apply({'type': 'selectPen', 'index': index})
+      ..apply({'type': 'setKind', 'tool': tool});
+  }
+
+  @override
+  Future<void> applyPreset(int index, BrushPreset p) => _pick(index, p, null);
+
+  @override
+  Future<void> pickReceived(int index, BrushPreset p) => _pick(index, p, p.id);
+
+  Future<void> _pick(int index, BrushPreset p, String? market) async {
+    await setTool(index, p.tool);
+    await _edit(
+      index,
+      (pen) => Pen(
+        tool: pen.tool,
+        color: pen.color,
+        width: pen.width,
+        usePressure: p.usePressure,
+        brush: p.brush,
+        lineMode: pen.lineMode,
+        market: market,
+      ),
+    );
   }
 }
 

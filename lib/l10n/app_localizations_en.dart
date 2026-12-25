@@ -1248,6 +1248,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get toolbarStyleSplit => 'Pens and colors';
 
   @override
+  String get addPen => 'Add pen';
+
+  @override
+  String get addPenConfirm => 'Add';
+
+  @override
+  String get deletePen => 'Delete pen';
+
+  @override
+  String get hintSplitPenEdit =>
+      'Tap the selected pen again to change its kind and settings.';
+
+  @override
   String get splitAddColor => 'Add color';
 
   @override

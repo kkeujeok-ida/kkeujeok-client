@@ -2306,6 +2306,30 @@ abstract class AppLocalizations {
   /// **'Pens and colors'**
   String get toolbarStyleSplit;
 
+  /// No description provided for @addPen.
+  ///
+  /// In en, this message translates to:
+  /// **'Add pen'**
+  String get addPen;
+
+  /// No description provided for @addPenConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get addPenConfirm;
+
+  /// No description provided for @deletePen.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete pen'**
+  String get deletePen;
+
+  /// No description provided for @hintSplitPenEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the selected pen again to change its kind and settings.'**
+  String get hintSplitPenEdit;
+
   /// No description provided for @splitAddColor.
   ///
   /// In en, this message translates to:

@@ -283,4 +283,112 @@ void main() {
     expect(t.getSize(list).width, greaterThanOrEqualTo(3 * 32));
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('editor: add, set up and delete split pens', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'toolbarOptions': '{"style":"split"}',
+    });
+    var sp = await SharedPreferences.getInstance();
+    await pumpApp(
+      t,
+      noteData: data,
+      noteStore: store,
+      prefs: {'toolbarOptions': '{"style":"split"}'},
+      overrides: [
+        toolbarOptionsStoreProvider.overrideWithValue(ToolbarOptionsStore(sp)),
+      ],
+    );
+    sp = await SharedPreferences.getInstance(); // pumpApp reset the mock
+    await settle(t);
+    await t.tap(find.text('Alpha'));
+    await settle(t);
+    final c = ProviderScope.containerOf(t.element(find.byType(NoteEditor)));
+    List pens() => c.read(splitPensProvider)['pens'] as List;
+    final slots = sp.getString('penSlots');
+
+    Future<void> tapOn(Finder f) async {
+      await t.ensureVisible(f);
+      await t.tap(f);
+      await settle(t);
+    }
+
+    Future<void> close() async {
+      await t.tapAt(const Offset(10, 590));
+      await settle(t);
+    }
+
+    await tapOn(find.byTooltip('Add pen'));
+    await tapOn(find.bySemanticsLabel('Fountain pen'));
+    await tapOn(find.text('Add'));
+    expect(pens(), hasLength(4));
+    expect(c.read(splitPensProvider)['selected'], 3);
+
+    // Two fountain pens keep their own advanced settings.
+    for (final i in [3, 1]) {
+      c.read(splitPensProvider.notifier)
+        ..apply({'type': 'selectPen', 'index': i})
+        ..apply({'type': 'setOpacity', 'value': i == 3 ? 0.4 : 0.6})
+        ..apply({'type': 'editWidth', 'value': 1.0 + i});
+      await settle(t);
+      await tapOn(
+        find.bySemanticsLabel(RegExp('^Fountain pen')).at(i == 3 ? 1 : 0),
+      );
+      expect(find.text('Delete pen'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      await tapOn(find.text('Advanced brush settings'));
+      await tapOn(find.text('Width pressure curve').first);
+      await close();
+    }
+    final back = PenSlotsStore(sp).readSplitPensState(const {
+      'pen': ['#000000'],
+      'highlighter': ['#ffe066'],
+    });
+    for (final i in [1, 3]) {
+      final pen = (back['pens'] as List)[i] as Map;
+      expect((pen['brush'] as Map)['pressureCurve'], isNotNull);
+      expect((pen['brush'] as Map)['opacity'], i == 3 ? 0.4 : 0.6);
+      expect((pen['widths'] as List)[1], 1.0 + i);
+    }
+    expect(sp.getString('penSlots'), slots);
+
+    // The kind icon changes the kind; delete can be undone.
+    await tapOn(find.bySemanticsLabel(RegExp('^Fountain pen')).at(0));
+    await tapOn(find.bySemanticsLabel('Pencil'));
+    expect((pens()[1] as Map)['tool'], 'pencil');
+    await tapOn(find.text('Delete pen'));
+    expect(pens(), hasLength(3));
+    await tapOn(find.text('Undo'));
+    expect((pens()[1] as Map)['tool'], 'pencil');
+
+    while (pens().length < maxSplitPens) {
+      c.read(splitPensProvider.notifier).apply({
+        'type': 'addPen',
+        'tool': 'pen',
+      });
+    }
+    await settle(t);
+    expect(
+      t
+          .widget<IconButton>(
+            find.ancestor(
+              of: find.byTooltip('Add pen'),
+              matching: find.byType(IconButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+    while (pens().length > 1) {
+      c.read(splitPensProvider.notifier).apply({
+        'type': 'deletePen',
+        'index': 0,
+      });
+    }
+    await settle(t);
+    await tapOn(find.bySemanticsLabel(RegExp(r'^Pen,')));
+    await t.tap(find.text('Delete pen'), warnIfMissed: false);
+    await settle(t);
+    expect(pens(), hasLength(1));
+    expect(t.takeException(), isNull);
+  });
 }

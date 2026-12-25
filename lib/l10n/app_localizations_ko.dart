@@ -1184,6 +1184,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get toolbarStyleSplit => '펜과 색 따로';
 
   @override
+  String get addPen => '펜 추가';
+
+  @override
+  String get addPenConfirm => '추가';
+
+  @override
+  String get deletePen => '펜 삭제';
+
+  @override
+  String get hintSplitPenEdit => '선택한 펜을 한 번 더 누르면 종류와 설정을 바꿀 수 있어요';
+
+  @override
   String get splitAddColor => '색 추가';
 
   @override

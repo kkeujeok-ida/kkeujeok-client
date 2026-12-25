@@ -74,6 +74,7 @@ class PenToolbar extends StatefulWidget {
     this.onRedo,
     this.onSlotTap,
     this.onAdd,
+    this.addKey,
     this.onMove,
     this.slotFocus,
     this.eraserSelected = false,
@@ -154,6 +155,7 @@ class PenToolbar extends StatefulWidget {
   /// A tap on slot `i`; the editor picks it, or opens its popover if picked.
   final void Function(int i)? onSlotTap;
   final VoidCallback? onAdd;
+  final GlobalKey? addKey; // anchors the add-pen bubble
 
   /// Slot `from` was dropped at `to` (the index it ends up at).
   final void Function(int from, int to)? onMove;
@@ -204,8 +206,8 @@ class PenToolbar extends StatefulWidget {
   final GlobalKey? toolsKey; // anchors the tool bubble and tool settings
   final bool leftHanded;
 
-  /// Non-null: the split toolbar. [slots] are its pens (no reorder, no [+]),
-  /// followed by [SplitControls] in this much room.
+  /// Non-null: the split toolbar. [slots] are its pens (no reorder), and
+  /// [SplitControls] follow the [+] in this much room.
   final double? splitExtent;
 
   @override
@@ -713,25 +715,28 @@ class _PenToolbarState extends State<PenToolbar> {
           children: [
             _Handle(widget: widget, vertical: v),
             _slots(l10n),
-            if (widget.splitExtent case final extent?)
-              SplitControls(vertical: v, extent: extent, anchorOf: _anchorOf)
-            else
-              IconButton(
-                tooltip: l10n.addPenSlot,
-                constraints: BoxConstraints(
-                  minWidth: v ? _hit : KkjLight.componentsPenSlotAddSize,
-                  minHeight: _hit,
-                ),
-                iconSize: _icon,
-                style: _compact.copyWith(
-                  minimumSize: WidgetStatePropertyAll(
-                    Size(v ? _hit : KkjLight.componentsPenSlotAddSize, _hit),
-                  ),
-                ),
-                color: Kk.componentsPenSlotAddIcon,
-                icon: const Icon(Icons.add),
-                onPressed: widget.onAdd,
+            IconButton(
+              key: widget.addKey,
+              tooltip: widget.splitExtent == null
+                  ? l10n.addPenSlot
+                  : l10n.addPen,
+              disabledColor: Kk.colorInkDisabled,
+              constraints: BoxConstraints(
+                minWidth: v ? _hit : KkjLight.componentsPenSlotAddSize,
+                minHeight: _hit,
               ),
+              iconSize: _icon,
+              style: _compact.copyWith(
+                minimumSize: WidgetStatePropertyAll(
+                  Size(v ? _hit : KkjLight.componentsPenSlotAddSize, _hit),
+                ),
+              ),
+              color: Kk.componentsPenSlotAddIcon,
+              icon: const Icon(Icons.add),
+              onPressed: widget.onAdd,
+            ),
+            if (widget.splitExtent case final extent?)
+              SplitControls(vertical: v, extent: extent, anchorOf: _anchorOf),
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: v ? 0 : KkjLight.componentsToolbarGroupGap,
@@ -1217,9 +1222,14 @@ class PenEditDialog extends ConsumerStatefulWidget {
     this.anchor,
     this.shapeKind,
     this.onPickShape,
+    this.split = false,
   });
 
   final int index;
+
+  /// A split pen: color, width and opacity are on the toolbar, not here. Open
+  /// it under a [SplitPenSlotsNotifier] override.
+  final bool split;
 
   /// Non-null: the shape tool's own pen (spec/shape.md "Shape tool bar"), not
   /// slot [index]: a kind row, then color, width and opacity only.
@@ -1317,41 +1327,12 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
       ),
     ];
 
-    Widget switchButton(String tool, String text) {
-      final active = mine == null && pen.tool == tool;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          inMutuallyExclusiveGroup: true,
-          checked: active,
-          label: text,
-          onTap: () => notifier.setTool(i, tool),
-          excludeSemantics: true,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
-            onTap: () => notifier.setTool(i, tool),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: _cell),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: active ? Kk.colorAccentSoft : null,
-                  borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
-                ),
-                child: Center(
-                  child: CustomPaint(
-                    size: const Size(14.4, 21.6),
-                    painter: ToolIconPainter(
-                      penIcon(tool, '#000000', 1).silhouette,
-                      theme.colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+    Widget switchButton(String tool, String text) => _KindButton(
+      tool: tool,
+      label: text,
+      active: mine == null && pen.tool == tool,
+      onTap: () => notifier.setTool(i, tool),
+    );
 
     // Icon only, like the kinds; the name is semantics.
     Widget receivedButton(ReceivedBrush b) {
@@ -1428,6 +1409,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
     }
 
     void del() => Navigator.of(context).pop(true);
+    final deleteLabel = widget.split ? l10n.deletePen : l10n.deletePenSlot;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -1526,51 +1508,53 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                       ),
                     ),
                   ),
-                PenSliderRow(
-                  name: l10n.brushWidth,
-                  valueText: widthText,
-                  value: width,
-                  min: lo,
-                  max: hi,
-                  divisions: ((hi - lo) * 10).round(),
-                  onChanged: setWidth,
-                  onStep: (d) => setWidth(width + d / 10),
-                  decTip: l10n.widthDecrease,
-                  incTip: l10n.widthIncrease,
-                ),
-                if (pen.tool != 'highlighter' && pen.tool != 'tape')
+                if (!widget.split) ...[
                   PenSliderRow(
-                    name: l10n.brushOpacity,
-                    valueText: '${(tex.opacity * 100).round()}%',
-                    value: tex.opacity.clamp(0.05, 1.0),
-                    min: 0.05,
-                    max: 1,
-                    divisions: 19,
-                    onChanged: (x) =>
-                        setBrush({'opacity': (x * 100).round() / 100}),
-                    onStep: (d) => setBrush({
-                      'opacity':
-                          ((tex.opacity.clamp(0.05, 1.0) + d * 0.05) * 100)
-                              .round() /
-                          100,
-                    }),
+                    name: l10n.brushWidth,
+                    valueText: widthText,
+                    value: width,
+                    min: lo,
+                    max: hi,
+                    divisions: ((hi - lo) * 10).round(),
+                    onChanged: setWidth,
+                    onStep: (d) => setWidth(width + d / 10),
+                    decTip: l10n.widthDecrease,
+                    incTip: l10n.widthIncrease,
                   ),
-                const SizedBox(height: KkjTokens.spacing2),
-                _ColorGrid(cells),
-                if (recent.isNotEmpty) ...[
-                  const SizedBox(height: KkjTokens.spacing3),
-                  Text(l10n.recentColors, style: theme.textTheme.labelMedium),
-                  const SizedBox(height: KkjTokens.spacing1),
-                  _ColorGrid([
-                    for (var k = 0; k < recent.length; k++)
-                      _ColorCell(
-                        hex: recent[k],
-                        label: label(recent[k]),
-                        selected: pen.color.toLowerCase() == recent[k],
-                        onTap: () => pick(recent[k]),
-                        corners: _corners(recent.length, k),
-                      ),
-                  ]),
+                  if (pen.tool != 'highlighter' && pen.tool != 'tape')
+                    PenSliderRow(
+                      name: l10n.brushOpacity,
+                      valueText: '${(tex.opacity * 100).round()}%',
+                      value: tex.opacity.clamp(0.05, 1.0),
+                      min: 0.05,
+                      max: 1,
+                      divisions: 19,
+                      onChanged: (x) =>
+                          setBrush({'opacity': (x * 100).round() / 100}),
+                      onStep: (d) => setBrush({
+                        'opacity':
+                            ((tex.opacity.clamp(0.05, 1.0) + d * 0.05) * 100)
+                                .round() /
+                            100,
+                      }),
+                    ),
+                  const SizedBox(height: KkjTokens.spacing2),
+                  _ColorGrid(cells),
+                  if (recent.isNotEmpty) ...[
+                    const SizedBox(height: KkjTokens.spacing3),
+                    Text(l10n.recentColors, style: theme.textTheme.labelMedium),
+                    const SizedBox(height: KkjTokens.spacing1),
+                    _ColorGrid([
+                      for (var k = 0; k < recent.length; k++)
+                        _ColorCell(
+                          hex: recent[k],
+                          label: label(recent[k]),
+                          selected: pen.color.toLowerCase() == recent[k],
+                          onTap: () => pick(recent[k]),
+                          corners: _corners(recent.length, k),
+                        ),
+                    ]),
+                  ],
                 ],
                 if (!isShape) ...[
                   switchRow(l10n.usePressure, on, toggle),
@@ -1595,7 +1579,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                       enabled: canDelete,
                       onTap: canDelete ? del : null,
                       excludeSemantics: true,
-                      label: l10n.deletePenSlot,
+                      label: deleteLabel,
                       child: InkWell(
                         onTap: canDelete ? del : null,
                         child: ConstrainedBox(
@@ -1611,7 +1595,7 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                               ),
                               const SizedBox(width: KkjTokens.spacing1),
                               Text(
-                                l10n.deletePenSlot,
+                                deleteLabel,
                                 style: TextStyle(
                                   color: canDelete
                                       ? theme.colorScheme.error
@@ -1625,6 +1609,142 @@ class _PenEditDialogState extends ConsumerState<PenEditDialog> {
                     ),
                   ),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One icon button of a pen kind row (icon only; the name is semantics).
+class _KindButton extends StatelessWidget {
+  const _KindButton({
+    required this.tool,
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String tool, label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Semantics(
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      checked: active,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: _cell),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: active ? Kk.colorAccentSoft : null,
+              borderRadius: BorderRadius.circular(KkjTokens.roundedSm),
+            ),
+            child: Center(
+              child: CustomPaint(
+                size: const Size(14.4, 21.6),
+                painter: ToolIconPainter(
+                  penIcon(tool, '#000000', 1).silhouette,
+                  Theme.of(context).colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The split toolbar's [+] bubble (spec/toolbar-split.md): the kind icons, the
+/// picked kind's name and [Add]. Pops the kind.
+class AddPenDialog extends ConsumerStatefulWidget {
+  const AddPenDialog({super.key, this.anchor});
+
+  final PenBubbleAnchor Function()? anchor;
+
+  @override
+  ConsumerState<AddPenDialog> createState() => _AddPenDialogState();
+}
+
+class _AddPenDialogState extends ConsumerState<AddPenDialog> {
+  String? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final on = enabledPens(ref.watch(toolsOffProvider));
+    final kind = on.contains(_picked) ? _picked! : on.first;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).maybePop(),
+      },
+      child: PenBubble(
+        anchor: widget.anchor,
+        leftHanded: ref.watch(leftHandedProvider),
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          explicitChildNodes: true,
+          label: l10n.addPen,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(KkjLight.componentsPopoverPadding),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    container: true,
+                    role: SemanticsRole.radioGroup,
+                    child: Column(
+                      children: [
+                        for (final row in [_kindRow1, _kindRow2])
+                          Row(
+                            children: [
+                              for (final k in row.where(on.contains))
+                                _KindButton(
+                                  tool: k,
+                                  label: _kindName(l10n, k),
+                                  active: k == kind,
+                                  onTap: () => setState(() => _picked = k),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: KkjTokens.spacing3),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _kindName(l10n, kind),
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: () => Navigator.of(context).pop(kind),
+                        child: Text(l10n.addPenConfirm),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
