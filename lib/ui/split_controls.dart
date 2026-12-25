@@ -339,6 +339,8 @@ class _OpacitySlider extends StatelessWidget {
     final v = brushResolve(pen['tool'], pen['brush']).opacity.clamp(0.05, 1.0);
     return SizedBox(
       width: 240,
+      // A bare Slider takes all the height the bubble offers.
+      height: kMinInteractiveDimension,
       child: Slider(
         value: v,
         min: 0.05,

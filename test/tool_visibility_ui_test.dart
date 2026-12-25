@@ -126,6 +126,21 @@ void main() {
         if (p.tool != 'pen') p,
     ];
 
+    // The ⋯ panel sets the tool area; the toolbar follows at once.
+    await t.tap(find.byTooltip('More'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Show or hide tools'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Open on tap'));
+    await t.pumpAndSettle();
+    expect(box.read(toolbarOptionsProvider)['toolArea']['slots'], 'popup');
+    expect(find.byTooltip('Lasso'), findsNothing);
+    await t.tap(find.text('Show on toolbar'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(5, 500));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('Lasso'), findsOneWidget);
+
     // The current mode is turned off: back to the pen, its button gone.
     await t.tap(find.byTooltip('Lasso'));
     await t.pumpAndSettle();

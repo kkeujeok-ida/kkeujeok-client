@@ -188,6 +188,7 @@ void main() {
 
       await t.tap(find.bySemanticsLabel('Opacity 100%'));
       await t.pumpAndSettle();
+      expect(t.getSize(find.byType(Slider)).height, kMinInteractiveDimension);
       await t.tapAt(t.getCenter(find.byType(Slider)));
       await t.pumpAndSettle();
       await t.tapAt(const Offset(790, 590));

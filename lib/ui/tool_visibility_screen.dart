@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../l10n/app_localizations.dart';
 import '../model/pen.dart';
 import '../model/tool_visibility.dart';
+import '../model/toolbar_options.dart';
 import 'pen_toolbar.dart' show puckGlyph, puckToolName;
 import 'providers.dart';
 import 'received.dart';
@@ -32,7 +33,11 @@ Future<void> showToolVisibilityPanel(
               namesRoute: true,
               explicitChildNodes: true,
               label: AppLocalizations.of(context).toolVisibilityTitle,
-              child: const SingleChildScrollView(child: ToolVisibilityList()),
+              child: const SingleChildScrollView(
+                child: Column(
+                  children: [_ToolAreaChoice(), ToolVisibilityList()],
+                ),
+              ),
             ),
           ),
         ),
@@ -40,6 +45,30 @@ Future<void> showToolVisibilityPanel(
     ),
   ),
 );
+
+/// The current toolbar style's tool area, the same value as in settings.
+class _ToolAreaChoice extends ConsumerWidget {
+  const _ToolAreaChoice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: SegmentedButton<String>(
+        showSelectedIcon: false,
+        expandedInsets: EdgeInsets.zero,
+        segments: [
+          ButtonSegment(value: 'inline', label: Text(l10n.toolAreaInline)),
+          ButtonSegment(value: 'popup', label: Text(l10n.toolAreaPopup)),
+        ],
+        selected: {toolAreaOf(ref.watch(toolbarOptionsProvider))},
+        onSelectionChanged: (v) =>
+            ref.read(toolbarOptionsProvider.notifier).setToolArea(v.first),
+      ),
+    );
+  }
+}
 
 /// Settings: turn each pen kind and tool on or off (spec/tool-visibility.md).
 class ToolVisibilityScreen extends StatelessWidget {
