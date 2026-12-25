@@ -136,7 +136,7 @@ class _TutorialState extends State<_Tutorial> {
     final hole = _holeAround(rects[current]!)
         .intersect((Offset.zero & size).deflate(KkjTokens.spacing1 / 2));
     const margin = KkjTokens.spacing4;
-    const gap = KkjTokens.spacing7 + KkjTokens.spacing4; // room for the arrow
+    const gap = KkjTokens.spacing7 * 2; // room for the arrow's swing
     final roomBelow = size.height - pad.bottom - margin - gap - hole.bottom;
     final roomAbove = hole.top - gap - margin - pad.top;
     final below = roomBelow >= roomAbove;
@@ -236,15 +236,18 @@ class _TutorialState extends State<_Tutorial> {
                           child: Text(l10n.tutorialSkip),
                         ),
                         FilledButton(
-                          // Dark gold in both themes: white on the accent
-                          // yellow cannot be read.
+                          // The same in both themes: dark text on the yellow.
+                          // Drawn small; the touch target stays 48dp.
                           style: FilledButton.styleFrom(
-                            backgroundColor: KkjLight.colorAccentText,
-                            foregroundColor: KkjLight.colorSurfaceRaised,
+                            backgroundColor: KkjLight.colorAccent,
+                            foregroundColor: KkjLight.colorOnAccent,
                             shape: const StadiumBorder(),
-                            minimumSize: const Size.square(
-                              KkjTokens.spacingHitMinAndroid,
+                            minimumSize: const Size(0, KkjTokens.spacing6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KkjTokens.spacing3,
                             ),
+                            tapTargetSize: MaterialTapTargetSize.padded,
+                            visualDensity: VisualDensity.standard,
                           ),
                           onPressed: last
                               ? _finish
@@ -339,15 +342,19 @@ class _Pointer extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = KkjTokens.spacing1 / 2
       ..strokeCap = StrokeCap.round;
-    // An S: out of the card upright, into the target square to its edge.
-    final mid = (from.dy + to.dy) / 2;
+    // A deep S: each handle reaches past the other end and the first one
+    // swings away from the target. The last handle is straight above or below
+    // the tip, so the arrow meets the target square to its edge.
+    final run = to - from;
+    final first = Offset(from.dx - run.dx * 0.35, from.dy + run.dy * 1.3);
+    final second = Offset(to.dx, to.dy - run.dy * 1.3);
     final back = from.dy > to.dy ? KkjTokens.spacing2 : -KkjTokens.spacing2;
     canvas
       ..drawRRect(_round(hole), paint)
       ..drawPath(
         Path()
           ..moveTo(from.dx, from.dy)
-          ..cubicTo(from.dx, mid, to.dx, mid, to.dx, to.dy),
+          ..cubicTo(first.dx, first.dy, second.dx, second.dy, to.dx, to.dy),
         paint,
       )
       ..drawLine(to, to + Offset(-KkjTokens.spacing2, back), paint)
