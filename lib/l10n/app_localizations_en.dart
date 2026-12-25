@@ -1236,6 +1236,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get toolsButton => 'Tools';
+
+  @override
+  String get toolArea => 'Tool area';
+
+  @override
+  String get toolAreaInline => 'Show on toolbar';
+
+  @override
+  String get toolAreaPopup => 'Open on tap';
+
+  @override
   String get visibleToolsTitle => 'Tools shown at once';
 
   @override

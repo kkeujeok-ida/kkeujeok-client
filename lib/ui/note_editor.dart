@@ -81,6 +81,7 @@ import 'link_dialog.dart';
 import 'note_order.dart';
 import 'page_layout.dart';
 import '../model/puck_pos.dart';
+import '../model/toolbar_options.dart';
 import '../model/tool_visibility.dart';
 import 'pen_toolbar.dart';
 import '../storage/hint_store.dart';
@@ -334,6 +335,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   final _fillBtn = GlobalKey();
   final _pickBtn = GlobalKey();
   final _laserBtn = GlobalKey();
+  final _toolsBtn = GlobalKey();
   // Paint bucket options (spec/fill.md): a device choice, not stored in the note.
   int _fillTol = 16, _fillGap = 0;
   List<num>? _holdAnchor;
@@ -2843,7 +2845,10 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (_usePuck) return _puckAnchor();
     final pos = ref.read(toolbarPosProvider);
     final bar = _barRect(pos, _size, _safe);
-    final box = key.currentContext?.findRenderObject() as RenderBox?;
+    // With the tools behind one button, their own buttons are not on the bar.
+    final box =
+        (key.currentContext ?? _toolsBtn.currentContext)?.findRenderObject()
+            as RenderBox?;
     final tool = box != null && box.attached
         ? box.localToGlobal(Offset.zero) & box.size
         : bar;
@@ -5031,9 +5036,16 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     PenToolbar.fixedWidth - _hiddenAlong + _slotCell,
   );
 
-  /// The length the buttons of the tools that are off take away from the bar.
-  double get _hiddenAlong =>
-      otherTools.where(_isOff).length * PenToolbar.buttonAlong;
+  bool get _toolsPopup =>
+      toolAreaOf(ref.read(toolbarOptionsProvider)) == 'popup';
+
+  /// The length the tools that are off (or folded behind the one popup button)
+  /// take away from the bar.
+  double get _hiddenAlong {
+    var gone = otherTools.where(_isOff).length;
+    if (_toolsPopup && gone < otherTools.length) gone = otherTools.length - 1;
+    return gone * PenToolbar.buttonAlong;
+  }
 
   /// A vertical bar stays under the back button and the more menu.
   EdgeInsets _vIn(EdgeInsets pad) =>
@@ -6832,6 +6844,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     final tbPos = ref.watch(toolbarPosProvider);
     ref.watch(visibleToolsProvider); // _maxSlots reads it
     ref.watch(toolsOffProvider);
+    ref.watch(toolbarOptionsProvider); // _toolsPopup reads it
     ref.watch(penSlotsProvider);
     ref.watch(selectedPenSlotProvider);
     _fitTools();
@@ -7446,6 +7459,9 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                           ? null
                           : () => _setTool(_Tool.sticky),
                       slotFocus: _slotFocus,
+                      toolsPopup: _toolsPopup,
+                      toolsKey: _toolsBtn,
+                      leftHanded: ref.watch(leftHandedProvider),
                       canUndo: !readOnly && !locked && _history.undoDepth > 0,
                       canRedo: !readOnly && !locked && _history.redoDepth > 0,
                       onUndo: _undo,

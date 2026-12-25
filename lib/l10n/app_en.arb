@@ -591,6 +591,10 @@
       }
     }
   },
+  "toolsButton": "Tools",
+  "toolArea": "Tool area",
+  "toolAreaInline": "Show on toolbar",
+  "toolAreaPopup": "Open on tap",
   "visibleToolsTitle": "Tools shown at once",
   "visibleToolsLess": "Show fewer tools",
   "visibleToolsMore": "Show more tools",

@@ -524,6 +524,10 @@
       }
     }
   },
+  "toolsButton": "도구",
+  "toolArea": "도구 영역",
+  "toolAreaInline": "툴바에 펼쳐놓기",
+  "toolAreaPopup": "눌러서 펼치기",
   "visibleToolsTitle": "한 번에 볼 도구 수",
   "visibleToolsLess": "도구 수 줄이기",
   "visibleToolsMore": "도구 수 늘리기",

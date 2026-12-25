@@ -15,6 +15,7 @@ import 'storage/puck_pos_store.dart';
 import 'storage/smooth_store.dart';
 import 'storage/straighten_store.dart';
 import 'storage/theme_store.dart';
+import 'storage/toolbar_options_store.dart';
 import 'storage/tools_off_store.dart';
 import 'storage/new_note_defaults_store.dart';
 import 'model/text_metrics.dart';
@@ -68,6 +69,7 @@ Future<void> main() async {
       ),
       penSlotsStoreProvider.overrideWithValue(PenSlotsStore(prefs)),
       toolsOffStoreProvider.overrideWithValue(ToolsOffStore(prefs)),
+      toolbarOptionsStoreProvider.overrideWithValue(ToolbarOptionsStore(prefs)),
       sessionHintProvider.overrideWithValue(SessionHint(prefs)),
     ],
   );

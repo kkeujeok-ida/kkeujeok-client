@@ -2282,6 +2282,30 @@ abstract class AppLocalizations {
   /// **'Custom color {hex}'**
   String customColorSlotLabel(String hex);
 
+  /// No description provided for @toolsButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get toolsButton;
+
+  /// No description provided for @toolArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Tool area'**
+  String get toolArea;
+
+  /// No description provided for @toolAreaInline.
+  ///
+  /// In en, this message translates to:
+  /// **'Show on toolbar'**
+  String get toolAreaInline;
+
+  /// No description provided for @toolAreaPopup.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on tap'**
+  String get toolAreaPopup;
+
   /// No description provided for @visibleToolsTitle.
   ///
   /// In en, this message translates to:

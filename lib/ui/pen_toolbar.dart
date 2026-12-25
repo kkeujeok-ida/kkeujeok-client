@@ -99,6 +99,9 @@ class PenToolbar extends StatefulWidget {
     this.onSticky,
     this.onImage,
     this.hidden = const {},
+    this.toolsPopup = false,
+    this.toolsKey,
+    this.leftHanded = false,
   });
 
   /// Width of everything but the slot list: padding, grip, [+], the divider,
@@ -193,6 +196,11 @@ class PenToolbar extends StatefulWidget {
 
   /// Tool ids (spec/tool-visibility.md) whose buttons are left out.
   final Set<String> hidden;
+
+  /// The tools sit behind one button (`toolArea: popup`, spec/toolbar-split.md).
+  final bool toolsPopup;
+  final GlobalKey? toolsKey; // anchors the tool bubble and tool settings
+  final bool leftHanded;
 
   @override
   State<PenToolbar> createState() => _PenToolbarState();
@@ -403,6 +411,278 @@ class _PenToolbarState extends State<PenToolbar> {
     );
   }
 
+  /// The tool buttons, on the bar or in the popup bubble ([inBubble]: no
+  /// anchor keys, and a tap closes the bubble before it acts).
+  List<Widget> _tools(AppLocalizations l10n, {BuildContext? inBubble}) {
+    VoidCallback? tap(VoidCallback? f) => inBubble == null || f == null
+        ? f
+        : () {
+            Navigator.of(inBubble).pop();
+            f();
+          };
+    return [
+      if (!widget.hidden.contains('eraser'))
+        Builder(
+          builder: (_) {
+            final partial = widget.eraserMode == EraserMode.partial;
+            final mode = partial
+                ? l10n.eraserModePartial
+                : l10n.eraserModeStroke;
+            return Semantics(
+              value: mode,
+              child: IconButton(
+                key: inBubble != null ? null : widget.eraserKey,
+                tooltip: '${l10n.eraserTool} ($mode)',
+                isSelected: widget.eraserSelected,
+                constraints: const BoxConstraints(
+                  minWidth: _hit,
+                  minHeight: _hit,
+                ),
+                style: _compact.copyWith(
+                  backgroundColor: WidgetStatePropertyAll(
+                    widget.eraserSelected ? Kk.colorAccentSoft : null,
+                  ),
+                ),
+                iconSize: _icon,
+                icon: _EraserIcon(partial: partial),
+                onPressed: tap(widget.onEraser),
+              ),
+            );
+          },
+        ),
+      if (!widget.hidden.contains('lasso'))
+        IconButton(
+          tooltip: l10n.lassoTool,
+          isSelected: widget.lassoSelected,
+          constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+          style: _compact.copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              widget.lassoSelected ? Kk.colorAccentSoft : null,
+            ),
+          ),
+          iconSize: _icon,
+          icon: const Icon(Icons.highlight_alt),
+          onPressed: tap(widget.onLasso),
+        ),
+      if (!widget.hidden.contains('text'))
+        IconButton(
+          tooltip: l10n.textTool,
+          isSelected: widget.textSelected,
+          constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+          style: _compact.copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              widget.textSelected ? Kk.colorAccentSoft : null,
+            ),
+          ),
+          iconSize: _icon,
+          icon: const Icon(Icons.text_fields),
+          onPressed: tap(widget.onText),
+        ),
+      if (!widget.hidden.contains('shape'))
+        IconButton(
+          key: inBubble != null ? null : widget.shapeKey,
+          tooltip: l10n.shapeTool,
+          isSelected: widget.shapeSelected,
+          constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+          style: _compact.copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              widget.shapeSelected ? Kk.colorAccentSoft : null,
+            ),
+          ),
+          iconSize: _icon,
+          // Each shape is filled with the toolbar face (the accent soft
+          // when selected) so the one in front hides the overlap.
+          icon: _ToolGlyph(
+            'shapes',
+            fill: widget.shapeSelected
+                ? Color.alphaBlend(
+                    Kk.colorAccentSoft,
+                    Kk.componentsToolbarBackground,
+                  )
+                : Kk.componentsToolbarBackground,
+          ),
+          onPressed: tap(widget.onShape),
+        ),
+      if (!widget.hidden.contains('fill'))
+        IconButton(
+          key: inBubble != null ? null : widget.fillKey,
+          tooltip: l10n.fillTool,
+          isSelected: widget.fillSelected,
+          constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+          style: _compact.copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              widget.fillSelected ? Kk.colorAccentSoft : null,
+            ),
+          ),
+          iconSize: _icon,
+          icon: const Icon(Icons.format_color_fill),
+          onPressed: tap(widget.onFill),
+        ),
+      if (!widget.hidden.contains('pick'))
+        IconButton(
+          key: inBubble != null ? null : widget.eyedropperKey,
+          tooltip: l10n.eyedropperTool,
+          isSelected: widget.eyedropperSelected,
+          constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+          style: _compact.copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              widget.eyedropperSelected ? Kk.colorAccentSoft : null,
+            ),
+          ),
+          iconSize: _icon,
+          icon: const Icon(Icons.colorize),
+          onPressed: tap(widget.onEyedropper),
+        ),
+      if (!widget.hidden.contains('laser'))
+        IconButton(
+          key: inBubble != null ? null : widget.laserKey,
+          tooltip: l10n.laserTool,
+          isSelected: widget.laserSelected,
+          constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+          style: _compact.copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              widget.laserSelected ? Kk.colorAccentSoft : null,
+            ),
+          ),
+          iconSize: _icon,
+          icon: const Icon(Icons.flare),
+          onPressed: tap(widget.onLaser),
+        ),
+      if (!widget.hidden.contains('sticky'))
+        IconButton(
+          tooltip: l10n.stickyTool,
+          isSelected: widget.stickySelected,
+          constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+          disabledColor: Kk.colorInkDisabled,
+          style: _compact.copyWith(
+            backgroundColor: WidgetStatePropertyAll(
+              widget.stickySelected ? Kk.colorAccentSoft : null,
+            ),
+          ),
+          iconSize: _icon,
+          icon: const Icon(Icons.sticky_note_2_outlined),
+          onPressed: tap(widget.onSticky),
+        ),
+      if (!widget.hidden.contains('image'))
+        IconButton(
+          tooltip: l10n.imageTool,
+          constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+          disabledColor: Kk.colorInkDisabled,
+          iconSize: _icon,
+          style: _compact,
+          icon: const Icon(Icons.image_outlined),
+          onPressed: tap(widget.onImage),
+        ),
+    ];
+  }
+
+  /// The one button that stands for the tools: a menu glyph while a pen is
+  /// picked, else the picked tool's glyph.
+  Widget _toolsButton(AppLocalizations l10n) {
+    final w = widget;
+    final partial = w.eraserMode == EraserMode.partial;
+    final (String? name, Widget icon) = w.eraserSelected
+        ? (
+            '${l10n.eraserTool} (${partial ? l10n.eraserModePartial : l10n.eraserModeStroke})',
+            _EraserIcon(partial: partial),
+          )
+        : w.lassoSelected
+        ? (l10n.lassoTool, const Icon(Icons.highlight_alt))
+        : w.textSelected
+        ? (l10n.textTool, const Icon(Icons.text_fields))
+        : w.shapeSelected
+        ? (
+            l10n.shapeTool,
+            _ToolGlyph(
+              'shapes',
+              fill: Color.alphaBlend(
+                Kk.colorAccentSoft,
+                Kk.componentsToolbarBackground,
+              ),
+            ),
+          )
+        : w.fillSelected
+        ? (l10n.fillTool, const Icon(Icons.format_color_fill))
+        : w.eyedropperSelected
+        ? (l10n.eyedropperTool, const Icon(Icons.colorize))
+        : w.laserSelected
+        ? (l10n.laserTool, const Icon(Icons.flare))
+        : w.stickySelected
+        ? (l10n.stickyTool, const Icon(Icons.sticky_note_2_outlined))
+        : (null, const Icon(Icons.menu));
+    return Semantics(
+      value: name ?? '',
+      child: IconButton(
+        key: w.toolsKey,
+        tooltip: l10n.toolsButton,
+        isSelected: name != null,
+        constraints: const BoxConstraints(minWidth: _hit, minHeight: _hit),
+        style: _compact.copyWith(
+          backgroundColor: WidgetStatePropertyAll(
+            name != null ? Kk.colorAccentSoft : null,
+          ),
+        ),
+        iconSize: _icon,
+        icon: icon,
+        onPressed: _openTools,
+      ),
+    );
+  }
+
+  /// The bubble with every tool, a row (a column beside a vertical bar).
+  void _openTools() {
+    var last = PenBubbleAnchor(Rect.zero, Rect.zero, vertical: _v);
+    PenBubbleAnchor anchor() {
+      Rect? rect(GlobalKey? key) {
+        final box = key?.currentContext?.findRenderObject() as RenderBox?;
+        return box != null && box.attached
+            ? box.localToGlobal(Offset.zero) & box.size
+            : null;
+      }
+
+      final bar = mounted ? rect(_bar) : null;
+      if (bar == null) return last;
+      return last = PenBubbleAnchor(
+        rect(widget.toolsKey) ?? bar,
+        bar,
+        vertical: _v,
+      );
+    }
+
+    final l10n = AppLocalizations.of(context);
+    showDialog<void>(
+      context: context,
+      useSafeArea: false, // the bubble is placed in window coordinates
+      builder: (dialog) => CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              Navigator.of(dialog).maybePop(),
+        },
+        child: PenBubble(
+          anchor: anchor,
+          leftHanded: widget.leftHanded,
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: l10n.toolsButton,
+            child: SingleChildScrollView(
+              scrollDirection: _v ? Axis.vertical : Axis.horizontal,
+              padding: const EdgeInsets.all(
+                KkjLight.componentsToolbarPaddingInline,
+              ),
+              child: Flex(
+                direction: _v ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: MainAxisSize.min,
+                children: _tools(l10n, inBubble: dialog),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -452,182 +732,10 @@ class _PenToolbarState extends State<PenToolbar> {
                 child: ColoredBox(color: Kk.colorBorderHairline),
               ),
             ),
-            if (!widget.hidden.contains('eraser'))
-              Builder(
-                builder: (_) {
-                  final partial = widget.eraserMode == EraserMode.partial;
-                  final mode = partial
-                      ? l10n.eraserModePartial
-                      : l10n.eraserModeStroke;
-                  return Semantics(
-                    value: mode,
-                    child: IconButton(
-                      key: widget.eraserKey,
-                      tooltip: '${l10n.eraserTool} ($mode)',
-                      isSelected: widget.eraserSelected,
-                      constraints: const BoxConstraints(
-                        minWidth: _hit,
-                        minHeight: _hit,
-                      ),
-                      style: _compact.copyWith(
-                        backgroundColor: WidgetStatePropertyAll(
-                          widget.eraserSelected ? Kk.colorAccentSoft : null,
-                        ),
-                      ),
-                      iconSize: _icon,
-                      icon: _EraserIcon(partial: partial),
-                      onPressed: widget.onEraser,
-                    ),
-                  );
-                },
-              ),
-            if (!widget.hidden.contains('lasso'))
-              IconButton(
-                tooltip: l10n.lassoTool,
-                isSelected: widget.lassoSelected,
-                constraints: const BoxConstraints(
-                  minWidth: _hit,
-                  minHeight: _hit,
-                ),
-                style: _compact.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(
-                    widget.lassoSelected ? Kk.colorAccentSoft : null,
-                  ),
-                ),
-                iconSize: _icon,
-                icon: const Icon(Icons.highlight_alt),
-                onPressed: widget.onLasso,
-              ),
-            if (!widget.hidden.contains('text'))
-              IconButton(
-                tooltip: l10n.textTool,
-                isSelected: widget.textSelected,
-                constraints: const BoxConstraints(
-                  minWidth: _hit,
-                  minHeight: _hit,
-                ),
-                style: _compact.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(
-                    widget.textSelected ? Kk.colorAccentSoft : null,
-                  ),
-                ),
-                iconSize: _icon,
-                icon: const Icon(Icons.text_fields),
-                onPressed: widget.onText,
-              ),
-            if (!widget.hidden.contains('shape'))
-              IconButton(
-                key: widget.shapeKey,
-                tooltip: l10n.shapeTool,
-                isSelected: widget.shapeSelected,
-                constraints: const BoxConstraints(
-                  minWidth: _hit,
-                  minHeight: _hit,
-                ),
-                style: _compact.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(
-                    widget.shapeSelected ? Kk.colorAccentSoft : null,
-                  ),
-                ),
-                iconSize: _icon,
-                // Each shape is filled with the toolbar face (the accent soft
-                // when selected) so the one in front hides the overlap.
-                icon: _ToolGlyph(
-                  'shapes',
-                  fill: widget.shapeSelected
-                      ? Color.alphaBlend(
-                          Kk.colorAccentSoft,
-                          Kk.componentsToolbarBackground,
-                        )
-                      : Kk.componentsToolbarBackground,
-                ),
-                onPressed: widget.onShape,
-              ),
-            if (!widget.hidden.contains('fill'))
-              IconButton(
-                key: widget.fillKey,
-                tooltip: l10n.fillTool,
-                isSelected: widget.fillSelected,
-                constraints: const BoxConstraints(
-                  minWidth: _hit,
-                  minHeight: _hit,
-                ),
-                style: _compact.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(
-                    widget.fillSelected ? Kk.colorAccentSoft : null,
-                  ),
-                ),
-                iconSize: _icon,
-                icon: const Icon(Icons.format_color_fill),
-                onPressed: widget.onFill,
-              ),
-            if (!widget.hidden.contains('pick'))
-              IconButton(
-                key: widget.eyedropperKey,
-                tooltip: l10n.eyedropperTool,
-                isSelected: widget.eyedropperSelected,
-                constraints: const BoxConstraints(
-                  minWidth: _hit,
-                  minHeight: _hit,
-                ),
-                style: _compact.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(
-                    widget.eyedropperSelected ? Kk.colorAccentSoft : null,
-                  ),
-                ),
-                iconSize: _icon,
-                icon: const Icon(Icons.colorize),
-                onPressed: widget.onEyedropper,
-              ),
-            if (!widget.hidden.contains('laser'))
-              IconButton(
-                key: widget.laserKey,
-                tooltip: l10n.laserTool,
-                isSelected: widget.laserSelected,
-                constraints: const BoxConstraints(
-                  minWidth: _hit,
-                  minHeight: _hit,
-                ),
-                style: _compact.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(
-                    widget.laserSelected ? Kk.colorAccentSoft : null,
-                  ),
-                ),
-                iconSize: _icon,
-                icon: const Icon(Icons.flare),
-                onPressed: widget.onLaser,
-              ),
-            if (!widget.hidden.contains('sticky'))
-              IconButton(
-                tooltip: l10n.stickyTool,
-                isSelected: widget.stickySelected,
-                constraints: const BoxConstraints(
-                  minWidth: _hit,
-                  minHeight: _hit,
-                ),
-                disabledColor: Kk.colorInkDisabled,
-                style: _compact.copyWith(
-                  backgroundColor: WidgetStatePropertyAll(
-                    widget.stickySelected ? Kk.colorAccentSoft : null,
-                  ),
-                ),
-                iconSize: _icon,
-                icon: const Icon(Icons.sticky_note_2_outlined),
-                onPressed: widget.onSticky,
-              ),
-            if (!widget.hidden.contains('image'))
-              IconButton(
-                tooltip: l10n.imageTool,
-                constraints: const BoxConstraints(
-                  minWidth: _hit,
-                  minHeight: _hit,
-                ),
-                disabledColor: Kk.colorInkDisabled,
-                iconSize: _icon,
-                style: _compact,
-                icon: const Icon(Icons.image_outlined),
-                onPressed: widget.onImage,
-              ),
+            if (!widget.toolsPopup)
+              ..._tools(l10n)
+            else if (!otherTools.every(widget.hidden.contains))
+              _toolsButton(l10n),
           ],
         ),
       ),

@@ -1172,6 +1172,18 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get toolsButton => '도구';
+
+  @override
+  String get toolArea => '도구 영역';
+
+  @override
+  String get toolAreaInline => '툴바에 펼쳐놓기';
+
+  @override
+  String get toolAreaPopup => '눌러서 펼치기';
+
+  @override
   String get visibleToolsTitle => '한 번에 볼 도구 수';
 
   @override

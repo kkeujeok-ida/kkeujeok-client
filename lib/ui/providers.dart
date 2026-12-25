@@ -20,6 +20,7 @@ import '../library/library_sync.dart';
 import '../library/trash_service.dart';
 import '../library/library_rules.dart' show libraryRenameNote, librarySetCover;
 import '../market/diary.dart' show diaryCover;
+import '../model/toolbar_options.dart';
 import '../model/custom_rules.dart' show userCoverPrefix;
 import '../model/eraser.dart';
 import 'laser.dart' show LaserColor, LaserMode, LaserSettings;
@@ -34,6 +35,7 @@ import '../model/brush_preset.dart';
 import '../model/pen.dart';
 import '../model/pen_only.dart';
 import '../model/pressure_curve.dart';
+import '../storage/toolbar_options_store.dart';
 import '../storage/pressure_curve_store.dart';
 import '../model/puck_pos.dart';
 import '../model/toolbar_pos.dart';
@@ -1133,6 +1135,31 @@ class ToolsOffNotifier extends Notifier<List<String>> {
 final toolsOffProvider = NotifierProvider<ToolsOffNotifier, List<String>>(
   ToolsOffNotifier.new,
 );
+
+/// Overridden in main() with the opened preferences.
+final toolbarOptionsStoreProvider = Provider<ToolbarOptionsStore>(
+  (ref) => ToolbarOptionsStore(null),
+);
+
+/// Toolbar style and tool area (spec/toolbar-split.md `toolbar.options`).
+class ToolbarOptionsNotifier extends Notifier<Map<String, dynamic>> {
+  @override
+  Map<String, dynamic> build() => ref.read(toolbarOptionsStoreProvider).read();
+
+  /// Sets the tool area of the current style only.
+  void setToolArea(String mode) {
+    state = readToolbarOptions({
+      ...state,
+      'toolArea': {...state['toolArea'] as Map, state['style']: mode},
+    });
+    ref.read(toolbarOptionsStoreProvider).write(state);
+  }
+}
+
+final toolbarOptionsProvider =
+    NotifierProvider<ToolbarOptionsNotifier, Map<String, dynamic>>(
+      ToolbarOptionsNotifier.new,
+    );
 
 /// Index of the selected pen slot: session state, never stored.
 class SelectedPenSlotNotifier extends Notifier<int> {

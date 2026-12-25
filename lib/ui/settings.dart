@@ -8,6 +8,7 @@ import 'snack.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
+import '../model/toolbar_options.dart';
 import '../model/gestures.dart';
 import '../model/settings_layout.dart';
 import '../model/smooth.dart';
@@ -702,6 +703,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         l10n.puckReset,
         () => ref.read(puckPosProvider.notifier).set(null),
       ),
+      'toolArea': segmented(
+        l10n.toolArea,
+        {'inline': l10n.toolAreaInline, 'popup': l10n.toolAreaPopup},
+        toolAreaOf(ref.watch(toolbarOptionsProvider)),
+        ref.read(toolbarOptionsProvider.notifier).setToolArea,
+      ),
       'visibleTools': Builder(
         builder: (_) {
           final n = ref.watch(visibleToolsProvider);
@@ -873,6 +880,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       'oneFingerScroll': '${l10n.oneFingerScroll} ${l10n.oneFingerScrollHint}',
       for (final g in gestureIds) g: gestureName(g),
       'gesturesReset': l10n.gesturesReset,
+      'toolArea':
+          '${l10n.toolArea} ${l10n.toolAreaInline} ${l10n.toolAreaPopup}',
       'visibleTools': l10n.visibleToolsTitle,
       'noteDock': l10n.noteDock,
       'canvasDock': l10n.canvasDock,

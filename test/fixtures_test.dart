@@ -69,6 +69,7 @@ import 'package:kkeujeok/sync/has_unsent.dart';
 import 'package:kkeujeok/sync/merge.dart';
 import 'package:kkeujeok/sync/sync_log_entry.dart';
 import 'package:kkeujeok/ui/toolbar_dock.dart';
+import 'package:kkeujeok/model/toolbar_options.dart';
 import 'package:kkeujeok/model/toolbar_pos.dart';
 import 'package:kkeujeok/sync/sync_rules.dart';
 import 'package:kkeujeok/sync/version_list.dart';
@@ -1925,6 +1926,10 @@ final Map<String, void Function(Case)> runners = {
     ]);
     _same({'visible': r.visible, 'counts': r.counts}, c['expected']);
   },
+  'toolbar.options': (c) => _same(
+    readToolbarOptions((c['input'] as Map)['stored']),
+    c['expected'],
+  ),
   'toolbar.snap': (c) {
     final i = c['input'] as Map<String, dynamic>;
     Size sz(String k) => Size(
@@ -2178,7 +2183,6 @@ void _runOp(Case c) {
 // The select.* rules have runners (Story 4.2); the ops.* edit rules (Story 4.1) arrive with the Android stories 4.4, 4.6. The erase rules have runners (Story 5.6): none pending.
 const pendingRules = <String>{
   // Split toolbar (spec/toolbar-split.md): runners arrive with its Android stories.
-  'toolbar.options',
   'pen.splitRead',
   'pen.splitOps',
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
