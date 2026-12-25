@@ -1,5 +1,6 @@
 // Story 3.19: the editor over a conflict. A real `NoteStore` on a temp folder,
 // the real `QueueMergeStep` and the editor's own merge host.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
@@ -11,6 +12,7 @@ import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/model/note.dart';
 import 'package:kkeujeok/ops/ops.dart';
 import 'package:kkeujeok/render/page_painter.dart';
+import 'package:kkeujeok/storage/hint_store.dart';
 import 'package:kkeujeok/storage/note_data.dart';
 import 'package:kkeujeok/storage/note_store.dart';
 import 'package:kkeujeok/storage/sync_info.dart';
@@ -558,6 +560,35 @@ void main() {
       expect(onDisk().pages[0]['elements'], isEmpty);
       expect(assertive(blockedEn), hasLength(1));
       h.dispose();
+    });
+
+    testWidgets('the tutorial waits for the resolve sheet', (t) async {
+      seed(_base());
+      await t.runAsync(() => store.updateSync(_id(1), (s) => s));
+      await record(t);
+      // The sheet needs the other device's copy of the page.
+      final side = File(
+        '${file.parent.path}/sidecars/$_a-${_id(1)}.json',
+      )..parent.createSync(recursive: true);
+      side.writeAsStringSync(jsonEncode({'page': _base().pages[0]}));
+      await pumpApp(
+        t,
+        noteData: data,
+        noteStore: store,
+        overrides: [hintStoreProvider.overrideWithValue(HintStore(null))],
+      );
+      await settle(t);
+      await t.tap(find.text('Skip')); // the library's
+      await settle(t);
+      await t.tap(find.text('Lecture'));
+      await settle(t);
+      final highlight = find.byKey(const Key('tutorialHighlight'));
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(highlight, findsNothing);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.byType(Dialog), findsNothing);
+      expect(highlight, findsOneWidget);
     });
 
     testWidgets('a resolved conflict does not lock', (t) async {

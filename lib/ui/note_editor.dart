@@ -6649,6 +6649,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
         !ref.read(hintsProvider).contains(Hint.editor) ||
         _pointer != null ||
         _te != null ||
+        _sheetOpen || // the resolve sheet is loading or up
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
