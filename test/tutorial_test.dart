@@ -144,8 +144,11 @@ void main() {
     await g.moveBy(const Offset(120, 80));
     await g.up();
     await settle(t);
+    expect(t.getTopLeft(find.text('Tutorial')).dy, 16);
     await tap(t, 'Next');
     expectAround(t, find.byTooltip('Undo').first);
+    // Undo sits in the top left corner: the label steps down.
+    expect(t.getTopLeft(find.text('Tutorial')).dy, greaterThan(1000));
     await tap(t, 'Next');
     expectAround(t, find.byTooltip('Pages'));
     await tap(t, 'Next');

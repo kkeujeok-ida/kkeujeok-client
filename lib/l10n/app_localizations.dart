@@ -3446,6 +3446,12 @@ abstract class AppLocalizations {
   /// **'Share your own creations'**
   String get tutorialUpload;
 
+  /// No description provided for @tutorialLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tutorial'**
+  String get tutorialLabel;
+
   /// No description provided for @tutorialSkip.
   ///
   /// In en, this message translates to:

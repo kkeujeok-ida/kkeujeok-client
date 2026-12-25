@@ -167,6 +167,11 @@ class _TutorialState extends State<_Tutorial> {
     final text = widget.steps[current].text;
     final count = '${present.indexOf(current) + 1}/${present.length}';
 
+    // The corner the label takes; it moves down when the target is in it.
+    final labelUp = !hole.overlaps(
+      Rect.fromLTWH(pad.left + margin, pad.top + margin, 120, 32),
+    );
+
     return Stack(
       children: [
         Positioned.fill(
@@ -190,6 +195,24 @@ class _TutorialState extends State<_Tutorial> {
               to: Offset(hole.center.dx, edge + dir * KkjTokens.spacing1),
               color: Kk.colorAccent,
               shape: present.indexOf(current),
+            ),
+          ),
+        ),
+        Positioned(
+          left: pad.left + margin,
+          top: labelUp ? pad.top + margin : null,
+          bottom: labelUp ? null : pad.bottom + margin,
+          child: IgnorePointer(
+            child: Semantics(
+              header: true,
+              child: Text(
+                l10n.tutorialLabel,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: KkjLight.colorSurfaceRaised,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.none,
+                ),
+              ),
             ),
           ),
         ),

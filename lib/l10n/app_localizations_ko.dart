@@ -1849,6 +1849,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tutorialUpload => '직접 만든 것을 올려 나눠요';
 
   @override
+  String get tutorialLabel => '튜토리얼';
+
+  @override
   String get tutorialSkip => '건너뛰기';
 
   @override

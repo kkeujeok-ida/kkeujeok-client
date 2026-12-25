@@ -1937,6 +1937,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tutorialUpload => 'Share your own creations';
 
   @override
+  String get tutorialLabel => 'Tutorial';
+
+  @override
   String get tutorialSkip => 'Skip';
 
   @override
