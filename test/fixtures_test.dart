@@ -2177,6 +2177,10 @@ void _runOp(Case c) {
 // adds the runner, the entry has to go (a stale entry fails the run).
 // The select.* rules have runners (Story 4.2); the ops.* edit rules (Story 4.1) arrive with the Android stories 4.4, 4.6. The erase rules have runners (Story 5.6): none pending.
 const pendingRules = <String>{
+  // Split toolbar (spec/toolbar-split.md): runners arrive with its Android stories.
+  'toolbar.options',
+  'pen.splitRead',
+  'pen.splitOps',
   // Epic 25/26 (Stories 25.1, 26.1): runners arrive with 25.x and 26.x Android stories.
   'note.shape',
   // Story 35.8: fill.pick has its Android runner (35.11); the web runner is 35.12.
