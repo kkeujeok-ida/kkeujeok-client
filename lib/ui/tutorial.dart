@@ -189,6 +189,7 @@ class _TutorialState extends State<_Tutorial> {
               from: Offset(left + width / 2, edge + dir * gap),
               to: Offset(hole.center.dx, edge + dir * KkjTokens.spacing1),
               color: Kk.colorAccent,
+              shape: present.indexOf(current),
             ),
           ),
         ),
@@ -329,11 +330,58 @@ class _Pointer extends CustomPainter {
     required this.from,
     required this.to,
     required this.color,
+    required this.shape,
   });
 
   final Rect hole;
   final Offset from, to;
   final Color color;
+
+  /// Which curve: neighbouring steps never share one.
+  final int shape;
+
+  /// From [from] to [to]. Every curve ends with a handle straight above or
+  /// below the tip, so the arrow meets the target square to its edge.
+  Path _curve(Size size) {
+    final run = to - from;
+    final path = Path()..moveTo(from.dx, from.dy);
+    // Handles may swing wide, never off the screen.
+    double x(double v) =>
+        v.clamp(KkjTokens.spacing2, size.width - KkjTokens.spacing2);
+    void cubic(double x1, double y1, double x2, double y2, Offset end) =>
+        path.cubicTo(x(x1), y1, x(x2), y2, end.dx, end.dy);
+    final mid = from + run * 0.5;
+    switch (shape % 4) {
+      case 0: // a deep S
+        cubic(
+          from.dx - run.dx * 0.35,
+          from.dy + run.dy * 1.3,
+          to.dx,
+          to.dy - run.dy * 1.3,
+          to,
+        );
+      case 1: // a loop on the way
+        final side = run.dx < 0 ? -1.0 : 1.0;
+        final r = run.dy.abs() * 0.3;
+        final top = mid - Offset(0, run.dy.sign * r * 1.3);
+        cubic(from.dx, mid.dy, mid.dx - side * r, mid.dy, mid);
+        cubic(mid.dx + side * r, mid.dy, top.dx + side * r, top.dy, top);
+        cubic(top.dx - side * r, top.dy, mid.dx - side * r, mid.dy, mid);
+        cubic(mid.dx + side * r, mid.dy, to.dx, mid.dy, to);
+      case 2: // one wide bow, swung back away from the target
+        cubic(
+          from.dx - run.dx * 1.1,
+          from.dy + run.dy * 0.9,
+          to.dx,
+          from.dy,
+          to,
+        );
+      default: // two small waves
+        cubic(from.dx, mid.dy, mid.dx, from.dy, mid);
+        cubic(mid.dx, to.dy, to.dx, mid.dy, to);
+    }
+    return path;
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -342,26 +390,18 @@ class _Pointer extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = KkjTokens.spacing1 / 2
       ..strokeCap = StrokeCap.round;
-    // A deep S: each handle reaches past the other end and the first one
-    // swings away from the target. The last handle is straight above or below
-    // the tip, so the arrow meets the target square to its edge.
-    final run = to - from;
-    final first = Offset(from.dx - run.dx * 0.35, from.dy + run.dy * 1.3);
-    final second = Offset(to.dx, to.dy - run.dy * 1.3);
     final back = from.dy > to.dy ? KkjTokens.spacing2 : -KkjTokens.spacing2;
     canvas
       ..drawRRect(_round(hole), paint)
-      ..drawPath(
-        Path()
-          ..moveTo(from.dx, from.dy)
-          ..cubicTo(first.dx, first.dy, second.dx, second.dy, to.dx, to.dy),
-        paint,
-      )
+      ..drawPath(_curve(size), paint)
       ..drawLine(to, to + Offset(-KkjTokens.spacing2, back), paint)
       ..drawLine(to, to + Offset(KkjTokens.spacing2, back), paint);
   }
 
   @override
   bool shouldRepaint(_Pointer old) =>
-      old.hole != hole || old.from != from || old.color != color;
+      old.hole != hole ||
+      old.from != from ||
+      old.color != color ||
+      old.shape != shape;
 }
