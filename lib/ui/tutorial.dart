@@ -340,47 +340,34 @@ class _Pointer extends CustomPainter {
   /// Which curve: neighbouring steps never share one.
   final int shape;
 
-  /// From [from] to [to]. Every curve ends with a handle straight above or
-  /// below the tip, so the arrow meets the target square to its edge.
+  /// The first handle of each curve, as shares of the way from [from] to
+  /// [to], and how far the last handle stands off the tip.
+  static const _shapes = [
+    (x: 0.0, y: 0.9, tip: 0.9), // an S
+    (x: 0.4, y: 0.1, tip: 0.8), // one open arc
+    (x: -0.35, y: 0.7, tip: 0.6), // starts away from the target
+    (x: 0.1, y: 0.5, tip: 1.1), // drops in late
+  ];
+
+  /// One cubic. The last handle is straight above or below the tip, so the
+  /// arrow meets the target square to its edge.
   Path _curve(Size size) {
     final run = to - from;
-    final path = Path()..moveTo(from.dx, from.dy);
-    // Handles may swing wide, never off the screen.
-    double x(double v) =>
-        v.clamp(KkjTokens.spacing2, size.width - KkjTokens.spacing2);
-    void cubic(double x1, double y1, double x2, double y2, Offset end) =>
-        path.cubicTo(x(x1), y1, x(x2), y2, end.dx, end.dy);
-    final mid = from + run * 0.5;
-    switch (shape % 4) {
-      case 0: // a deep S
-        cubic(
-          from.dx - run.dx * 0.35,
-          from.dy + run.dy * 1.3,
-          to.dx,
-          to.dy - run.dy * 1.3,
-          to,
-        );
-      case 1: // a loop on the way
-        final side = run.dx < 0 ? -1.0 : 1.0;
-        final r = run.dy.abs() * 0.3;
-        final top = mid - Offset(0, run.dy.sign * r * 1.3);
-        cubic(from.dx, mid.dy, mid.dx - side * r, mid.dy, mid);
-        cubic(mid.dx + side * r, mid.dy, top.dx + side * r, top.dy, top);
-        cubic(top.dx - side * r, top.dy, mid.dx - side * r, mid.dy, mid);
-        cubic(mid.dx + side * r, mid.dy, to.dx, mid.dy, to);
-      case 2: // one wide bow, swung back away from the target
-        cubic(
-          from.dx - run.dx * 1.1,
-          from.dy + run.dy * 0.9,
-          to.dx,
-          from.dy,
-          to,
-        );
-      default: // two small waves
-        cubic(from.dx, mid.dy, mid.dx, from.dy, mid);
-        cubic(mid.dx, to.dy, to.dx, mid.dy, to);
-    }
-    return path;
+    final v = _shapes[shape % _shapes.length];
+    return Path()
+      ..moveTo(from.dx, from.dy)
+      ..cubicTo(
+        // Never off the screen.
+        (from.dx + run.dx * v.x).clamp(
+          KkjTokens.spacing2,
+          size.width - KkjTokens.spacing2,
+        ),
+        from.dy + run.dy * v.y,
+        to.dx,
+        to.dy - run.dy * v.tip,
+        to.dx,
+        to.dy,
+      );
   }
 
   @override
