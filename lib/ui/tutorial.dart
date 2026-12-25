@@ -344,7 +344,6 @@ class _Pointer extends CustomPainter {
   /// [to], and how far the last handle stands off the tip.
   static const _shapes = [
     (x: 0.0, y: 0.9, tip: 0.9), // an S
-    (x: 2.0, y: 0.4, tip: 1.1), // swings past the target and comes back
     (x: -0.35, y: 0.7, tip: 0.6), // starts away from the target
     (x: 0.1, y: 0.5, tip: 1.1), // drops in late
   ];
