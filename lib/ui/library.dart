@@ -565,13 +565,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     }
     final l = AppLocalizations.of(context);
     final hints = ref.read(hintsProvider.notifier);
+    final hasFolder =
+        ref.read(folderTreeProvider).value?.folders.isNotEmpty ?? false;
     showTutorial(context, [
       (targets: [TutorialKeys.fab], text: l.tutorialNewNote),
       (
         // New folder lives inside the +, so that is the last resort.
         targets: [
           TutorialKeys.folderCard,
-          TutorialKeys.folderRow,
+          if (hasFolder) TutorialKeys.folderRow,
           TutorialKeys.fab,
         ],
         text: l.tutorialFolders,

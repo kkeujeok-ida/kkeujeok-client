@@ -43,13 +43,22 @@ void showTutorial(
 
 /// Global rect of the widget with [key], or null when it is not on screen.
 Rect? _targetRect(GlobalKey key) {
-  final box = key.currentContext?.findRenderObject();
-  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-  final rect = box.localToGlobal(Offset.zero) & box.size;
-  final view = View.of(key.currentContext!);
+  final context = key.currentContext;
+  final rect = _globalRect(context?.findRenderObject());
+  if (context == null || rect == null) return null;
+  final view = View.of(context);
   final screen = Offset.zero & (view.physicalSize / view.devicePixelRatio);
-  return rect.overlaps(screen) ? rect : null;
+  if (!rect.overlaps(screen)) return null;
+  // A lazy list keeps rows built just outside its viewport.
+  final list = context.findAncestorStateOfType<ScrollableState>();
+  final port = _globalRect(list?.context.findRenderObject());
+  return port == null || rect.overlaps(port) ? rect : null;
 }
+
+Rect? _globalRect(RenderObject? box) =>
+    box is RenderBox && box.attached && box.hasSize
+    ? box.localToGlobal(Offset.zero) & box.size
+    : null;
 
 class _Tutorial extends StatefulWidget {
   const _Tutorial({required this.steps, required this.onSeen});
@@ -124,9 +133,20 @@ class _TutorialState extends State<_Tutorial> {
     );
     final last = current == present.last;
     final hole = rects[current]!.inflate(KkjTokens.spacing1);
-    final below = hole.center.dy < size.height / 2;
     const margin = KkjTokens.spacing4;
     const gap = KkjTokens.spacing7; // room for the arrow
+    final roomBelow = size.height - pad.bottom - margin - gap - hole.bottom;
+    final roomAbove = hole.top - gap - margin - pad.top;
+    final below = roomBelow >= roomAbove;
+    // A tall target can leave no room on either side: the card then keeps a
+    // usable height and covers part of the target.
+    final height = math.min(
+      math.max(
+        below ? roomBelow : roomAbove,
+        KkjTokens.spacingHitMinAndroid * 3,
+      ),
+      size.height - pad.vertical - margin * 2,
+    );
     final width = math.min(
       KkjTokens.spacingCoverColumnMin * 2,
       size.width - pad.horizontal - margin * 2,
@@ -171,18 +191,18 @@ class _TutorialState extends State<_Tutorial> {
         Positioned(
           left: left,
           width: width,
-          top: below ? edge + gap : null,
-          bottom: below ? null : size.height - edge + gap,
+          top: below
+              ? math.min(edge + gap, size.height - pad.bottom - margin - height)
+              : null,
+          bottom: below
+              ? null
+              : math.min(
+                  size.height - edge + gap,
+                  size.height - pad.top - margin - height,
+                ),
           child: ConstrainedBox(
             // Large text scrolls inside the card instead of leaving the screen.
-            constraints: BoxConstraints(
-              maxHeight: math.max(
-                KkjTokens.spacingHitMinAndroid * 2,
-                (below ? size.height - pad.bottom - edge : edge - pad.top) -
-                    gap -
-                    margin,
-              ),
-            ),
+            constraints: BoxConstraints(maxHeight: height),
             child: Material(
               color: Kk.componentsPopoverBackground,
               borderRadius: BorderRadius.circular(

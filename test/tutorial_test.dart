@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kkeujeok/l10n/app_localizations.dart';
 import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/ops/ops.dart';
 import 'package:kkeujeok/storage/hint_store.dart';
@@ -105,7 +106,7 @@ void main() {
     expectHighlights(t, TutorialKeys.fab);
     await tap(t, 'Next');
     expect(find.text(_folders), findsOneWidget);
-    expectHighlights(t, TutorialKeys.folderRow);
+    expectHighlights(t, TutorialKeys.fab); // no folders yet: the + button
     await tap(t, 'Next');
     expect(find.text(_search), findsOneWidget);
     await tap(t, 'Next');
@@ -138,6 +139,47 @@ void main() {
     expect(find.text(_search), findsOneWidget);
     expect(find.text('Next'), findsNothing);
     expect(find.text('Done'), findsOneWidget);
+  });
+
+  testWidgets('tall target keeps the card on screen; scrolled-out is absent', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(800, 360);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final tall = GlobalKey(), above = GlobalKey();
+    final scroll = ScrollController(initialScrollOffset: 100);
+    addTearDown(scroll.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Padding(
+          padding: const EdgeInsets.only(top: 100),
+          child: SingleChildScrollView(
+            controller: scroll,
+            child: Column(
+              children: [
+                SizedBox(key: above, width: 100, height: 50),
+                const SizedBox(height: 50),
+                SizedBox(key: tall, width: 100, height: 600),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    showTutorial(t.element(find.byKey(tall)), [
+      (targets: [above], text: 'scrolled out'),
+      (targets: [tall], text: 'tall'),
+    ], () {});
+    await t.pumpAndSettle();
+    expect(find.text('scrolled out'), findsNothing);
+    for (final label in ['Skip', 'Done']) {
+      final button = t.getRect(find.widgetWithText(TextButton, label));
+      expect(button.top, greaterThanOrEqualTo(0));
+      expect(button.bottom, lessThanOrEqualTo(360));
+    }
   });
 
   testWidgets('rotation: the highlight follows the target', (t) async {
