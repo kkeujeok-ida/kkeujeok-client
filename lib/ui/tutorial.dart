@@ -235,27 +235,31 @@ class _TutorialState extends State<_Tutorial> {
                           onPressed: _finish,
                           child: Text(l10n.tutorialSkip),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Read out with the step text above.
-                            ExcludeSemantics(
-                              child: Text(
-                                count,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
+                        FilledButton(
+                          // Dark gold in both themes: white on the accent
+                          // yellow cannot be read.
+                          style: FilledButton.styleFrom(
+                            backgroundColor: KkjLight.colorAccentText,
+                            foregroundColor: KkjLight.colorSurfaceRaised,
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size.square(
+                              KkjTokens.spacingHitMinAndroid,
                             ),
-                            const SizedBox(width: KkjTokens.spacing2),
-                            TextButton(
-                              style: button,
-                              onPressed: last
-                                  ? _finish
-                                  : () => setState(() => _step = current + 1),
-                              child: Text(
+                          ),
+                          onPressed: last
+                              ? _finish
+                              : () => setState(() => _step = current + 1),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
                                 last ? l10n.tutorialDone : l10n.tutorialNext,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: KkjTokens.spacing2),
+                              // Read out with the step text above.
+                              ExcludeSemantics(child: Text(count)),
+                            ],
+                          ),
                         ),
                       ],
                     ),
@@ -335,21 +339,19 @@ class _Pointer extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = KkjTokens.spacing1 / 2
       ..strokeCap = StrokeCap.round;
-    // Leaves the card upright and swings into the target.
-    final bend = Offset(from.dx, to.dy + (from.dy - to.dy) * 0.25);
-    final d = to - bend;
-    final back = d / d.distance * -KkjTokens.spacing2;
-    final side = Offset(-back.dy, back.dx) * 0.8;
+    // An S: out of the card upright, into the target square to its edge.
+    final mid = (from.dy + to.dy) / 2;
+    final back = from.dy > to.dy ? KkjTokens.spacing2 : -KkjTokens.spacing2;
     canvas
       ..drawRRect(_round(hole), paint)
       ..drawPath(
         Path()
           ..moveTo(from.dx, from.dy)
-          ..quadraticBezierTo(bend.dx, bend.dy, to.dx, to.dy),
+          ..cubicTo(from.dx, mid, to.dx, mid, to.dx, to.dy),
         paint,
       )
-      ..drawLine(to, to + back + side, paint)
-      ..drawLine(to, to + back - side, paint);
+      ..drawLine(to, to + Offset(-KkjTokens.spacing2, back), paint)
+      ..drawLine(to, to + Offset(KkjTokens.spacing2, back), paint);
   }
 
   @override

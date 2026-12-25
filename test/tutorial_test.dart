@@ -258,7 +258,12 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('scrolled out'), findsNothing);
     for (final label in ['Skip', 'Done']) {
-      final button = t.getRect(find.widgetWithText(TextButton, label));
+      final button = t.getRect(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+      );
       expect(button.top, greaterThanOrEqualTo(0));
       expect(button.bottom, lessThanOrEqualTo(360));
     }
