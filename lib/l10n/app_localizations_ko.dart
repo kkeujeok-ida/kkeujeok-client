@@ -1193,9 +1193,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get deletePen => '펜 삭제';
 
   @override
-  String get hintSplitPenEdit => '선택한 펜을 한 번 더 누르면 종류와 설정을 바꿀 수 있어요';
-
-  @override
   String get splitAddColor => '색 추가';
 
   @override
@@ -1831,6 +1828,27 @@ class AppLocalizationsKo extends AppLocalizations {
   String get tutorialMarket => '속지, 표지, 브러시를 받아 쓸 수 있어요';
 
   @override
+  String get tutorialTools => '펜과 도구를 골라요. 선택한 도구를 다시 누르면 설정이 열려요';
+
+  @override
+  String get tutorialUndo => '방금 한 작업을 되돌려요';
+
+  @override
+  String get tutorialPages => '페이지를 훑어보고 옮겨요';
+
+  @override
+  String get tutorialMore => '보기 방식, 내보내기 등은 여기에 있어요';
+
+  @override
+  String get tutorialProducts => '둘러보고, 마음에 드는 것을 눌러요';
+
+  @override
+  String get tutorialProductCard => '상품을 열면 받을 수 있어요';
+
+  @override
+  String get tutorialUpload => '직접 만든 것을 올려 나눠요';
+
+  @override
   String get tutorialSkip => '건너뛰기';
 
   @override
@@ -1851,9 +1869,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String gestureValuePercent(String v) {
     return '$v%';
   }
-
-  @override
-  String get hintPenEdit => '선택한 펜을 한 번 더 누르면 색과 두께를 바꿀 수 있어요';
 
   @override
   String get trash => '휴지통';

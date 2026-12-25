@@ -7,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design_tokens/build/tokens.dart';
 import '../l10n/app_localizations.dart';
+import '../storage/hint_store.dart';
 import '../ui/kk.dart';
 import '../ui/providers.dart';
 import '../ui/snack.dart';
+import '../ui/tutorial.dart';
 import 'api.dart';
 import 'browse.dart';
 import 'my_products.dart';
@@ -56,6 +58,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
   bool _blocked = false;
   String? _query; // null: the search input is closed
   int _published = 0; // an upload reads the browse lists again
+  bool _browsed = false; // the first product read ended
+  final _listKey = GlobalKey();
+  final _cardKey = GlobalKey();
+  final _uploadKey = GlobalKey();
 
   @override
   void initState() {
@@ -98,7 +104,10 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
 
   void _show(_View view) {
     _timer?.cancel();
-    setState(() => _view = view);
+    setState(() {
+      _view = view;
+      if (view != _View.ready) _browsed = false;
+    });
   }
 
   void _fail(MarketException e) => _show(switch (e.code) {
@@ -189,8 +198,28 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
     }
   }
 
+  void _maybeTutorial() {
+    if (!mounted ||
+        _view != _View.ready ||
+        !ref.read(hintsProvider).contains(Hint.market) ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final l = AppLocalizations.of(context);
+    final hints = ref.read(hintsProvider.notifier);
+    showTutorial(context, [
+      (targets: [_listKey], text: l.tutorialProducts),
+      (targets: [_cardKey], text: l.tutorialProductCard),
+      (targets: [_uploadKey], text: l.tutorialUpload),
+    ], () => hints.done(Hint.market));
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Checked on every build, so it waits out a dialog over the market.
+    if (ref.watch(hintsProvider).contains(Hint.market) && _browsed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeTutorial());
+    }
     final l = AppLocalizations.of(context);
     final termsUri = marketTermsUri(privacyUri(ref.watch(privacyUrlProvider)));
     final searching = _view == _View.ready && _query != null;
@@ -226,6 +255,7 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                   setState(() => _query = _query == null ? '' : null),
             ),
             IconButton(
+              key: _uploadKey,
               tooltip: _blocked ? l.marketErrorBlocked : l.marketUpload,
               icon: const Icon(Icons.add),
               onPressed: _blocked ? null : _upload,
@@ -242,6 +272,11 @@ class _MarketScreenState extends ConsumerState<MarketScreen> {
                 api: _api,
                 blocked: _blocked,
                 query: _query,
+                listKey: _listKey,
+                cardKey: _cardKey,
+                onLoaded: () {
+                  if (!_browsed) setState(() => _browsed = true);
+                },
                 onNickname: (n) => setState(() => _nickname = n),
                 // A 401 here goes straight to sign-in, so it cannot loop.
                 onLeave: (e) => e.code == 'unauthorized' ? _fail(e) : _load(),

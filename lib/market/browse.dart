@@ -35,10 +35,19 @@ class MarketBrowse extends StatefulWidget {
     required this.query,
     required this.onLeave,
     required this.onNickname,
+    this.listKey,
+    this.cardKey,
+    this.onLoaded,
   });
 
   final MarketApi api;
   final bool blocked;
+
+  /// Tutorial targets: the list and its first card, set only with products.
+  final Key? listKey, cardKey;
+
+  /// A product read ended, with products or a failure.
+  final VoidCallback? onLoaded;
 
   /// A nickname was set from a comment.
   final ValueChanged<String> onNickname;
@@ -173,6 +182,9 @@ class _MarketBrowseState extends State<MarketBrowse> {
             onMore: (kind, sort) => _select(kind, sort: sort, list: true),
             onLeave: widget.onLeave,
             onNickname: widget.onNickname,
+            listKey: widget.listKey,
+            cardKey: widget.cardKey,
+            onLoaded: widget.onLoaded,
           ),
         ),
       ],
@@ -214,9 +226,14 @@ class _Results extends StatefulWidget {
     required this.onMore,
     required this.onLeave,
     required this.onNickname,
+    required this.listKey,
+    required this.cardKey,
+    required this.onLoaded,
   });
 
   final ValueChanged<String> onNickname;
+  final Key? listKey, cardKey;
+  final VoidCallback? onLoaded;
   final MarketApi api;
   final bool blocked, grid;
   final String? kind, query;
@@ -287,6 +304,7 @@ class _ResultsState extends State<_Results> {
         if (cursor == null) _broken = false;
         _busy = false;
       });
+      widget.onLoaded?.call();
     } on MarketException catch (e) {
       if (!mounted || mine != _seq) return;
       if (_leaveCodes.contains(e.code)) return widget.onLeave(e);
@@ -294,6 +312,7 @@ class _ResultsState extends State<_Results> {
         _failed = (code: e.code, more: cursor != null);
         _busy = false;
       });
+      widget.onLoaded?.call();
     }
   }
 
@@ -397,6 +416,21 @@ class _ResultsState extends State<_Results> {
     final main = _main;
     final items = _items;
     final loading = widget.grid ? items == null : main == null;
+    final rows = main == null
+        ? null
+        : [
+            (l.marketRowPopular, main.popular, null, 'popular'),
+            (l.marketRowLatest, main.latest, null, 'new'),
+            (l.marketRowBrushes, main.brushes, 'brush', 'new'),
+            (l.marketRowPapers, main.papers, 'paper', 'new'),
+            (l.marketRowDiaries, main.diaries, 'diary', 'new'),
+            (l.marketRowIconpacks, main.iconpacks, 'iconpack', 'new'),
+          ];
+    // The first row with a card; -1 with none (or in the grid).
+    final firstRow = rows?.indexWhere((r) => r.$2.isNotEmpty) ?? -1;
+    final hasCards = firstRow >= 0 || (items?.isNotEmpty ?? false);
+    Widget first(Widget child) =>
+        KeyedSubtree(key: widget.cardKey, child: child);
     final fixed = <Widget>[
       if (_broken) marketPhotoFailed(l, _busy ? null : _load),
       if (failed != null && !failed.more) ...[
@@ -419,15 +453,8 @@ class _ResultsState extends State<_Results> {
         ),
       if (items != null && items.isEmpty && _next == null)
         live(widget.query == null ? l.marketBrowseEmpty : l.marketNoResults),
-      if (main != null)
-        for (final (title, cards, kind, sort) in [
-          (l.marketRowPopular, main.popular, null, 'popular'),
-          (l.marketRowLatest, main.latest, null, 'new'),
-          (l.marketRowBrushes, main.brushes, 'brush', 'new'),
-          (l.marketRowPapers, main.papers, 'paper', 'new'),
-          (l.marketRowDiaries, main.diaries, 'diary', 'new'),
-          (l.marketRowIconpacks, main.iconpacks, 'iconpack', 'new'),
-        ]) ...[
+      if (rows != null)
+        for (final (row, (title, cards, kind, sort)) in rows.indexed) ...[
           Row(
             children: [
               Expanded(
@@ -460,7 +487,12 @@ class _ResultsState extends State<_Results> {
                 children: [
                   for (final (i, c) in cards.indexed) ...[
                     if (i > 0) const SizedBox(width: _gap),
-                    SizedBox(width: cardWidth, child: card(c)),
+                    SizedBox(
+                      width: cardWidth,
+                      child: row == firstRow && i == 0
+                          ? first(card(c))
+                          : card(c),
+                    ),
                   ],
                 ],
               ),
@@ -480,7 +512,7 @@ class _ResultsState extends State<_Results> {
           ),
         ),
     ];
-    return ListView.builder(
+    final list = ListView.builder(
       padding: const EdgeInsets.all(KkjTokens.spacing4),
       itemCount: fixed.length + gridRows + tail.length,
       itemBuilder: (context, i) {
@@ -488,10 +520,12 @@ class _ResultsState extends State<_Results> {
         final r = i - fixed.length;
         if (r >= gridRows) return tail[r - gridRows];
         return gridRow([
-          for (final c in items!.skip(r * columns).take(columns)) card(c),
+          for (final (n, c) in items!.skip(r * columns).take(columns).indexed)
+            r == 0 && n == 0 ? first(card(c)) : card(c),
         ]);
       },
     );
+    return hasCards ? KeyedSubtree(key: widget.listKey, child: list) : list;
   }
 }
 

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kkeujeok/l10n/app_localizations.dart';
@@ -7,8 +8,10 @@ import 'package:kkeujeok/model/kkj_codec.dart';
 import 'package:kkeujeok/ops/ops.dart';
 import 'package:kkeujeok/storage/hint_store.dart';
 import 'package:kkeujeok/storage/note_data.dart';
+import 'package:kkeujeok/storage/toolbar_options_store.dart';
 import 'package:kkeujeok/ui/providers.dart';
 import 'package:kkeujeok/ui/tutorial.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'shell_test.dart' show pumpApp;
 
@@ -62,13 +65,20 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  Future<void> start(WidgetTester t, {double width = 900}) async {
+  Future<void> start(
+    WidgetTester t, {
+    double width = 900,
+    List<dynamic> overrides = const [],
+  }) async {
     await pumpApp(
       t,
       width: width,
       noteData: data,
       prefs: {'language': 'en'},
-      overrides: [hintStoreProvider.overrideWithValue(HintStore(null))],
+      overrides: [
+        hintStoreProvider.overrideWithValue(HintStore(null)),
+        ...overrides,
+      ],
     );
     await settle(t);
   }
@@ -99,6 +109,73 @@ void main() {
       t.getRect(find.byKey(key)).inflate(4),
     );
   }
+
+  Future<void> openNote(WidgetTester t) async {
+    await tap(t, 'Skip'); // the library's
+    await tap(t, 'Lecture');
+  }
+
+  void expectAround(WidgetTester t, Finder target) {
+    final paint = t.widget<CustomPaint>(
+      find.byKey(const Key('tutorialHighlight')),
+    );
+    final hole = (paint.painter! as dynamic).hole as Rect;
+    expect(hole.contains(t.getCenter(target)), isTrue);
+  }
+
+  testWidgets('editor: four steps; the pen draws nothing while open', (
+    t,
+  ) async {
+    await start(t);
+    await openNote(t);
+    expect(
+      find.text('Pick a pen or tool. Tap it again for settings'),
+      findsOneWidget,
+    );
+    final g = await t.startGesture(
+      const Offset(450, 1600),
+      kind: PointerDeviceKind.stylus,
+    );
+    await g.moveBy(const Offset(120, 80));
+    await g.up();
+    await settle(t);
+    await tap(t, 'Next');
+    expectAround(t, find.byTooltip('Undo').first);
+    await tap(t, 'Next');
+    expectAround(t, find.byTooltip('Pages'));
+    await tap(t, 'Next');
+    expectAround(t, find.byTooltip('More'));
+    await tap(t, 'Done');
+    final undo = find.ancestor(
+      of: find.byIcon(Icons.undo),
+      matching: find.byType(IconButton),
+    );
+    expect(t.widget<IconButton>(undo.first).onPressed, isNull); // no stroke
+  });
+
+  testWidgets('editor: folded tools, step 1 points at the tools button', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'toolbarOptions': '{"toolArea":{"slots":"popup"}}',
+    });
+    final sp = await SharedPreferences.getInstance();
+    await start(
+      t,
+      overrides: [
+        toolbarOptionsStoreProvider.overrideWithValue(ToolbarOptionsStore(sp)),
+      ],
+    );
+    await openNote(t);
+    final button = find.ancestor(
+      of: find.byIcon(Icons.menu),
+      matching: find.byType(IconButton),
+    );
+    final paint = t.widget<CustomPaint>(
+      find.byKey(const Key('tutorialHighlight')),
+    );
+    expect((paint.painter! as dynamic).hole, t.getRect(button).inflate(4));
+  });
 
   testWidgets('first entry: four steps, then Done', (t) async {
     await start(t);

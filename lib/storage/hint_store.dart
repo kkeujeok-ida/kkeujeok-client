@@ -2,7 +2,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// Which hints and screen tutorials are used up on this device
 /// (SharedPreferences).
-enum Hint { library, editor, market, penEdit }
+enum Hint { library, editor, market }
 
 /// The screen tutorials, cleared by "show again".
 const tutorialHints = {Hint.library, Hint.editor, Hint.market};

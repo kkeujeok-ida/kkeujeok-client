@@ -2324,12 +2324,6 @@ abstract class AppLocalizations {
   /// **'Delete pen'**
   String get deletePen;
 
-  /// No description provided for @hintSplitPenEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the selected pen again to change its kind and settings.'**
-  String get hintSplitPenEdit;
-
   /// No description provided for @splitAddColor.
   ///
   /// In en, this message translates to:
@@ -3410,6 +3404,48 @@ abstract class AppLocalizations {
   /// **'Get papers, covers and brushes here'**
   String get tutorialMarket;
 
+  /// No description provided for @tutorialTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a pen or tool. Tap it again for settings'**
+  String get tutorialTools;
+
+  /// No description provided for @tutorialUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo your last action'**
+  String get tutorialUndo;
+
+  /// No description provided for @tutorialPages.
+  ///
+  /// In en, this message translates to:
+  /// **'See and reorder pages'**
+  String get tutorialPages;
+
+  /// No description provided for @tutorialMore.
+  ///
+  /// In en, this message translates to:
+  /// **'View, export and more are here'**
+  String get tutorialMore;
+
+  /// No description provided for @tutorialProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse and tap what you like'**
+  String get tutorialProducts;
+
+  /// No description provided for @tutorialProductCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Open an item to get it'**
+  String get tutorialProductCard;
+
+  /// No description provided for @tutorialUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your own creations'**
+  String get tutorialUpload;
+
   /// No description provided for @tutorialSkip.
   ///
   /// In en, this message translates to:
@@ -3445,12 +3481,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{v}%'**
   String gestureValuePercent(String v);
-
-  /// No description provided for @hintPenEdit.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap the selected pen again to change its color and width.'**
-  String get hintPenEdit;
 
   /// No description provided for @trash.
   ///

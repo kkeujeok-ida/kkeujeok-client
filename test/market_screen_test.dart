@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:kkeujeok/l10n/app_localizations.dart';
 import 'package:kkeujeok/market/api.dart';
 import 'package:kkeujeok/market/market_screen.dart';
+import 'package:kkeujeok/storage/hint_store.dart';
 import 'package:kkeujeok/ui/providers.dart';
 
 import 'fake_auth_gateway.dart';
@@ -57,13 +58,18 @@ void main() {
     auth = FakeAuthGateway();
   });
 
-  Future<void> pump(WidgetTester t, {bool settle = true}) async {
+  Future<void> pump(
+    WidgetTester t, {
+    bool settle = true,
+    List<dynamic> overrides = const [],
+  }) async {
     await t.pumpWidget(
       ProviderScope(
         overrides: [
           marketApiUrlProvider.overrideWithValue('https://api.test'),
           marketHttpProvider.overrideWithValue(server.client),
           authGatewayProvider.overrideWithValue(auth),
+          ...overrides,
         ],
         child: const MaterialApp(
           locale: Locale('en'),
@@ -75,6 +81,59 @@ void main() {
     );
     if (settle) await t.pumpAndSettle();
   }
+
+  testWidgets('tutorial: an empty market shows only the upload step', (t) async {
+    server.override = (r) async => r.url.path == '/v1/market'
+        ? _json({
+            'popular': <Object>[],
+            'latest': <Object>[],
+            'brushes': <Object>[],
+            'papers': <Object>[],
+          })
+        : null;
+    await pump(t, overrides: [
+      hintStoreProvider.overrideWithValue(HintStore(null)),
+    ]);
+    expect(find.text('Share your own creations'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    await t.tap(find.text('Done'));
+    await t.pumpAndSettle();
+    expect(find.text('Share your own creations'), findsNothing);
+  });
+
+  testWidgets('tutorial: with products, list, card and upload', (t) async {
+    server.override = (r) async => r.url.path == '/v1/market'
+        ? _json({
+            'popular': [
+              {
+                'productId': 'p',
+                'kind': 'brush',
+                'title': 'Chalk',
+                'uploader': 'mina',
+                'version': 1,
+                'photoUrl': 'https://r2.test/p',
+                'likes': 0,
+                'downloads': 0,
+              },
+            ],
+            'latest': <Object>[],
+            'brushes': <Object>[],
+            'papers': <Object>[],
+          })
+        : null;
+    await pump(t, overrides: [
+      hintStoreProvider.overrideWithValue(HintStore(null)),
+    ]);
+    for (final (text, button) in [
+      ('Browse and tap what you like', 'Next'),
+      ('Open an item to get it', 'Next'),
+      ('Share your own creations', 'Done'),
+    ]) {
+      expect(find.text(text), findsOneWidget);
+      await t.tap(find.text(button));
+      await t.pumpAndSettle();
+    }
+  });
 
   testWidgets('terms gate, agree, then the top bar', (t) async {
     server.accepted = false;

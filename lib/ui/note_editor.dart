@@ -102,6 +102,7 @@ import 'pen_color_picker.dart';
 import '../model/pen_palette.dart';
 import 'puck.dart';
 import 'toolbar_dock.dart';
+import 'tutorial.dart';
 import 'export_screen.dart';
 import 'version_history.dart';
 
@@ -341,6 +342,11 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
   final _laserBtn = GlobalKey();
   final _toolsBtn = GlobalKey();
   final _addBtn = GlobalKey();
+  // Tutorial targets, per editor: two editors are mounted during a hop.
+  final _undoBtn = GlobalKey();
+  final _pagesBtn = GlobalKey();
+  final _moreBtn = GlobalKey();
+  final _puckBtn = GlobalKey();
   // Paint bucket options (spec/fill.md): a device choice, not stored in the note.
   int _fillTol = 16, _fillGap = 0;
   List<num>? _holdAnchor;
@@ -2213,6 +2219,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     ];
     return DrawingPuck(
       key: _puckKey,
+      buttonKey: _puckBtn,
       viewport: win,
       icon: (ink) => puckGlyph(tool, ink, _tool == _Tool.pen ? own : null),
       color: parseColor(color),
@@ -2288,52 +2295,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     if (hex == null || !mounted) return;
     _setPenColor(hex);
     ref.read(recentPenColorsProvider.notifier).useColor(hex);
-  }
-
-  /// The one-line pen hint beside the toolbar: below a top bar, above a bottom
-  /// bar, beside a side bar. Never takes a touch.
-  Widget _penHint(Rect bar, Size win, EdgeInsets pad) {
-    const gap = KkjTokens.spacing2;
-    final dock = ref.read(toolbarPosProvider).dock;
-    final side = dock == ToolbarDock.left || dock == ToolbarDock.right;
-    final maxW = side
-        ? 160.0
-        : math.min(360.0, win.width - 2 * gap - pad.horizontal);
-    final text = IgnorePointer(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: math.max(0, maxW)),
-        child: Text(
-          _isSplit
-              ? AppLocalizations.of(context).hintSplitPenEdit
-              : AppLocalizations.of(context).hintPenEdit,
-          textAlign: side ? TextAlign.start : TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: Kk.colorInkSecondary),
-        ),
-      ),
-    );
-    return switch (dock) {
-      ToolbarDock.left => Positioned(
-        left: bar.right + gap,
-        top: bar.top,
-        child: text,
-      ),
-      ToolbarDock.right => Positioned(
-        right: win.width - bar.left + gap,
-        top: bar.top,
-        child: text,
-      ),
-      ToolbarDock.bottom => Positioned(
-        left: bar.center.dx - maxW / 2,
-        bottom: win.height - bar.top + gap,
-        child: text,
-      ),
-      _ => Positioned(
-        left: bar.center.dx - maxW / 2,
-        top: bar.bottom + gap,
-        child: text,
-      ),
-    };
   }
 
   // The split toolbar (spec/toolbar-split.md) keeps its own pens: everything
@@ -2950,7 +2911,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
       return PenBubbleAnchor(tool, bar, vertical: pos.vertical);
     }
 
-    ref.read(hintsProvider.notifier).done(Hint.penEdit);
     final split = _isSplit;
     final delete = await showDialog<bool>(
       context: context,
@@ -6684,8 +6644,31 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
     }
   }
 
+  void _maybeTutorial() {
+    if (!mounted ||
+        !ref.read(hintsProvider).contains(Hint.editor) ||
+        _pointer != null ||
+        _te != null ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final l = AppLocalizations.of(context);
+    final hints = ref.read(hintsProvider.notifier);
+    showTutorial(context, [
+      // Only one of the three is mounted: popup button, bar or puck.
+      (targets: [_toolsBtn, _toolbarKey, _puckBtn], text: l.tutorialTools),
+      (targets: [_undoBtn], text: l.tutorialUndo),
+      (targets: [_pagesBtn], text: l.tutorialPages),
+      (targets: [_moreBtn], text: l.tutorialMore),
+    ], () => hints.done(Hint.editor));
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Checked on every build, so it waits out a dialog over the editor.
+    if (ref.watch(hintsProvider).contains(Hint.editor)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeTutorial());
+    }
     ref.listen(
       receiveStateProvider.select(
         (r) => r.receiving.contains(widget.note.noteId),
@@ -7379,6 +7362,7 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                       canRedo: !readOnly && !locked && _history.redoDepth > 0,
                       onUndo: _undo,
                       onRedo: _redo,
+                      undoKey: _undoBtn,
                     );
                     final right = _MoreMenu(
                       noteId: widget.note.noteId,
@@ -7395,6 +7379,8 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                           .read(pageViewModeProvider.notifier)
                           .set(f(ref.read(pageViewModeProvider))),
                       menu: _menu,
+                      pagesKey: _pagesBtn,
+                      moreKey: _moreBtn,
                       onPages: _openPages,
                       onVersionHistory: readOnly || receiving
                           ? null
@@ -7422,10 +7408,6 @@ class _NoteEditorState extends ConsumerState<NoteEditor>
                 ),
               ),
               if (_layersOpen && isCanvas) _layerPanelOverlay(shown, win, pad),
-              if (keyboard <= 0 &&
-                  !dragging &&
-                  ref.watch(hintsProvider).contains(Hint.penEdit))
-                _penHint(shown, win, pad),
               Positioned(
                 left: 0,
                 right: 0,
@@ -7620,8 +7602,10 @@ class _Corner extends StatelessWidget {
     this.canRedo = false,
     this.onUndo,
     this.onRedo,
+    this.undoKey,
   });
 
+  final Key? undoKey;
   final String tooltip;
   final VoidCallback onBack;
   final bool canUndo, canRedo;
@@ -7634,19 +7618,21 @@ class _Corner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    Widget history(IconData icon, String tip, VoidCallback? fn) => IconButton(
-      tooltip: tip,
-      constraints: const BoxConstraints(
-        minWidth: _toolbarHeight,
-        minHeight: _toolbarHeight,
-      ),
-      style: cornerButtonStyle,
-      padding: EdgeInsets.zero,
-      iconSize: 18,
-      disabledColor: Kk.colorInkDisabled,
-      icon: Icon(icon),
-      onPressed: fn,
-    );
+    Widget history(IconData icon, String tip, VoidCallback? fn, [Key? key]) =>
+        IconButton(
+          key: key,
+          tooltip: tip,
+          constraints: const BoxConstraints(
+            minWidth: _toolbarHeight,
+            minHeight: _toolbarHeight,
+          ),
+          style: cornerButtonStyle,
+          padding: EdgeInsets.zero,
+          iconSize: 18,
+          disabledColor: Kk.colorInkDisabled,
+          icon: Icon(icon),
+          onPressed: fn,
+        );
     return DecoratedBox(
       decoration: _cornerDecoration,
       child: Row(
@@ -7664,7 +7650,7 @@ class _Corner extends StatelessWidget {
             icon: const Icon(Icons.arrow_back),
             onPressed: onBack,
           ),
-          history(Icons.undo, l10n.undo, canUndo ? onUndo : null),
+          history(Icons.undo, l10n.undo, canUndo ? onUndo : null, undoKey),
           history(Icons.redo, l10n.redo, canRedo ? onRedo : null),
           if (onReset != null)
             IconButton(
@@ -7715,7 +7701,11 @@ class _MoreMenu extends StatelessWidget {
     required this.onToolVisibility,
     this.canvas = false,
     this.onExportPng,
+    this.pagesKey,
+    this.moreKey,
   });
+
+  final Key? pagesKey, moreKey;
 
   final VoidCallback onToolVisibility;
 
@@ -7764,6 +7754,7 @@ class _MoreMenu extends StatelessWidget {
             ),
           if (!canvas)
             IconButton(
+              key: pagesKey,
               tooltip: l10n.pageOverviewOpen,
               constraints: const BoxConstraints(
                 minWidth: _toolbarHeight,
@@ -7860,6 +7851,7 @@ class _MoreMenu extends StatelessWidget {
               ),
             ],
             builder: (context, controller, _) => IconButton(
+              key: moreKey,
               tooltip: l10n.moreMenu,
               constraints: const BoxConstraints(
                 minWidth: _toolbarHeight,

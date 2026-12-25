@@ -1257,10 +1257,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deletePen => 'Delete pen';
 
   @override
-  String get hintSplitPenEdit =>
-      'Tap the selected pen again to change its kind and settings.';
-
-  @override
   String get splitAddColor => 'Add color';
 
   @override
@@ -1920,6 +1916,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tutorialMarket => 'Get papers, covers and brushes here';
 
   @override
+  String get tutorialTools => 'Pick a pen or tool. Tap it again for settings';
+
+  @override
+  String get tutorialUndo => 'Undo your last action';
+
+  @override
+  String get tutorialPages => 'See and reorder pages';
+
+  @override
+  String get tutorialMore => 'View, export and more are here';
+
+  @override
+  String get tutorialProducts => 'Browse and tap what you like';
+
+  @override
+  String get tutorialProductCard => 'Open an item to get it';
+
+  @override
+  String get tutorialUpload => 'Share your own creations';
+
+  @override
   String get tutorialSkip => 'Skip';
 
   @override
@@ -1940,10 +1957,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String gestureValuePercent(String v) {
     return '$v%';
   }
-
-  @override
-  String get hintPenEdit =>
-      'Tap the selected pen again to change its color and width.';
 
   @override
   String get trash => 'Trash';

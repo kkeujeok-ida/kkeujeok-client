@@ -13,7 +13,6 @@ void main() {
     );
     final c = make();
     expect(c.read(hintsProvider), Hint.values.toSet());
-    c.read(hintsProvider.notifier).done(Hint.penEdit);
     c.read(hintsProvider.notifier).done(Hint.library);
     const left = {Hint.editor, Hint.market};
     expect(c.read(hintsProvider), left);

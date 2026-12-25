@@ -60,6 +60,7 @@ typedef _Placed = ({PuckItem item, int ring, double angle, Offset off});
 class DrawingPuck extends ConsumerStatefulWidget {
   const DrawingPuck({
     super.key,
+    this.buttonKey,
     required this.viewport,
     required this.icon,
     required this.color,
@@ -105,6 +106,9 @@ class DrawingPuck extends ConsumerStatefulWidget {
   static const peekTime = Duration(milliseconds: 250);
   static const slop = 8.0;
   static const dwellSlop = 10.0;
+
+  /// On the round button itself; the widget's own box is the whole viewport.
+  final Key? buttonKey;
 
   @override
   ConsumerState<DrawingPuck> createState() => DrawingPuckState();
@@ -430,6 +434,7 @@ class DrawingPuckState extends ConsumerState<DrawingPuck>
       width: puckDiameter,
       height: puckDiameter,
       child: Semantics(
+        key: widget.buttonKey,
         label: widget.label,
         button: true,
         excludeSemantics: true,
